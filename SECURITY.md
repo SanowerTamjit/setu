@@ -6,7 +6,7 @@ Setu stores server credentials and opens connections to production systems, so w
 
 **Please do not report security issues in public issues, discussions or pull requests.**
 
-Report privately through GitHub: go to the repository's **Security** tab and choose **Report a vulnerability** (GitHub private vulnerability reporting).
+Report privately through GitHub: open <https://github.com/SanowerTamjit/setu/security/advisories/new>, or go to the repository's **Security** tab and choose **Report a vulnerability** (GitHub private vulnerability reporting).
 
 Please include:
 

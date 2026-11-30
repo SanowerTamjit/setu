@@ -23,7 +23,7 @@ sha256sum -c SHA256SUMS --ignore-missing                       # the file is int
 gh attestation verify Setu-nightly-…-linux-x86_64.deb --repo SanowerTamjit/setu   # it was built by this repo's workflow
 ```
 
-Every file has a [build provenance attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations). It is signed with GitHub's keyless Sigstore signing, so it works today without any certificate. It proves the file came from this repository's Nightly workflow at that commit. It does not replace OS code signing, which is what makes macOS and Windows open the app without warnings.
+Every file has a [build provenance attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations). It is signed with GitHub's keyless Sigstore signing, so it works today without any certificate. It proves the file came from this repository's Nightly workflow at that commit. The signed attestation for the whole release is also attached as `setu-<version>.intoto.jsonl`, so it can be checked without reaching GitHub (`gh attestation verify <file> --bundle setu-<version>.intoto.jsonl --repo SanowerTamjit/setu`). It does not replace OS code signing, which is what makes macOS and Windows open the app without warnings.
 
 ## Installing an unsigned nightly
 
