@@ -124,6 +124,15 @@ export const FLAGS = [
     default: true,
     since: "0.2.0",
   },
+  {
+    id: "assistant",
+    title: "Assistant (bring your own model)",
+    description:
+      "The Assistant view: ask about terminal output, errors and commands, answered by a model you choose (Ollama or LM Studio on this computer, or an OpenAI-compatible or Anthropic API with your key). Secrets, private keys and, by default, host names are removed before anything is sent, and you can see exactly what goes. Suggested commands are never run: Insert types them for you to read first. Nothing is sent until you set a model up.",
+    stage: "experimental",
+    default: false,
+    since: "0.2.0",
+  },
 ] as const satisfies readonly FeatureFlag[];
 
 export type FlagId = (typeof FLAGS)[number]["id"];

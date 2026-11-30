@@ -2,8 +2,9 @@
 //!
 //! The web view only renders. Shells, SSH sessions, saved hosts and the
 //! vault run in Rust and talk to the UI through the commands in [`terminals`],
-//! [`ssh`], [`files`], [`hosts`], [`vault`], [`workflows`], [`tunnels`], [`monitor`], [`server`], [`problems`], [`memory`] and [`session`].
+//! [`ssh`], [`files`], [`hosts`], [`vault`], [`workflows`], [`tunnels`], [`monitor`], [`server`], [`problems`], [`assistant`], [`memory`] and [`session`].
 
+mod assistant;
 mod color_schemes;
 mod extensions;
 mod files;
@@ -78,6 +79,7 @@ pub fn run_with(extensions: Extensions) {
         .manage(monitor::Monitors::default())
         .manage(server::ServerSessions::default())
         .manage(problems::Problems::from_env())
+        .manage(assistant::Assistant::from_env())
         .setup(|app| {
             use tauri::{Emitter, Manager};
             if let Some(edition) = app.state::<Extensions>().edition() {
@@ -208,6 +210,13 @@ pub fn run_with(extensions: Extensions) {
             problems::problems_check,
             problems::problems_snooze,
             problems::problems_unsnooze,
+            assistant::assistant_status,
+            assistant::assistant_save,
+            assistant::assistant_set_key,
+            assistant::assistant_preview,
+            assistant::assistant_ask,
+            assistant::assistant_cancel,
+            assistant::assistant_test,
             server::server_services,
             server::server_service_details,
             server::server_service_logs,

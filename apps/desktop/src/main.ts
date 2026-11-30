@@ -17,6 +17,7 @@ import { openSettings } from "./settings-dialog";
 import "./settings-shells";
 import "./settings-features";
 import "./settings-prompts";
+import "./settings-assistant";
 import { registerExtensionPanel } from "./settings-extension";
 import { glyphTestCard, preloadSymbols, promptThemesOn } from "./prompt-themes";
 import { pasteAllowed } from "./paste-guard";
@@ -31,6 +32,9 @@ import { NetView } from "./net-view";
 import { MonitorView } from "./monitor-view";
 import { ServerView } from "./server-view";
 import { ProblemsView } from "./problems-view";
+import { AssistantView } from "./assistant-view";
+import { lastLines } from "./assistant-model";
+import { forgetAssistantSettings, onAssistantSettings } from "./settings-assistant";
 import { memoryRecording, onMemoryChange, refreshMemoryState, registerMemorySnippets } from "./work-memory";
 import { memorySettings, memoryView } from "./ipc";
 import { enabled } from "./features";
@@ -399,6 +403,35 @@ const problems = new ProblemsView(problemsEl, {
   badge: (text) => setBadge("problems", text),
 });
 
+const assistantEl = document.getElementById("assistant")!;
+const assistant = new AssistantView(assistantEl, {
+  terminalText: () => {
+    const pane = terminalOf(active);
+    if (!pane) return null;
+    const where = pane.isRemote ? (pane.label ?? "a server") : "this computer";
+    const selection = pane.term.getSelection();
+    if (selection.trim()) return { label: `Selected text from ${where}`, text: selection };
+    const buffer = pane.term.buffer.active;
+    const lines: string[] = [];
+    for (let i = 0; i < buffer.length; i++) lines.push(buffer.getLine(i)?.translateToString(true) ?? "");
+    return { label: `Terminal output from ${where}`, text: lastLines(lines) };
+  },
+  insert: (command) => {
+    const pane = terminalOf(active);
+    if (!pane) return false;
+    showView("terminals");
+    // Typed, not run: one line only, so nothing runs before Enter.
+    pane.term.paste(command.replace(/[\r\n]+/g, " ").trim());
+    pane.focus();
+    return true;
+  },
+  setup: () => {
+    forgetAssistantSettings();
+    return openSettings("assistant");
+  },
+});
+onAssistantSettings(() => void assistant.refresh());
+
 /** The count of errors and warnings on the Problems button, in both layouts. */
 function setBadge(id: "problems", text: string) {
   const b = railButtons.get(id);
@@ -417,7 +450,7 @@ function setBadge(id: "problems", text: string) {
 }
 
 // The hosts view, workflows, tunnels, network tools and the terminals share the space right of the rail.
-type View = "terminals" | "hosts" | "workflows" | "tunnels" | "network" | "monitor" | "server" | "problems";
+type View = "terminals" | "hosts" | "workflows" | "tunnels" | "network" | "monitor" | "server" | "problems" | "assistant";
 let view: View = "terminals";
 let sidebarWanted = true;
 const railButtons = new Map<string, HTMLButtonElement>();
@@ -436,11 +469,12 @@ function showView(next: View) {
   monitorEl.hidden = next !== "monitor";
   serverEl.hidden = next !== "server";
   problemsEl.hidden = next !== "problems";
+  assistantEl.hidden = next !== "assistant";
   terminalsEl.hidden = next !== "terminals";
   syncSidebar();
   sidebarButton.hidden = next !== "terminals";
   for (const [id, b] of railButtons) {
-    if (id === "hosts" || id === "terminals" || id === "workflows" || id === "tunnels" || id === "network" || id === "monitor" || id === "server" || id === "problems") b.classList.toggle("current", id === next);
+    if (id === "hosts" || id === "terminals" || id === "workflows" || id === "tunnels" || id === "network" || id === "monitor" || id === "server" || id === "problems" || id === "assistant") b.classList.toggle("current", id === next);
   }
   studio.render();
   if (hosts) {
@@ -461,6 +495,8 @@ function showView(next: View) {
     server.focus();
   } else if (next === "problems") {
     void problems.refresh().then(() => problems.focus());
+  } else if (next === "assistant") {
+    void assistant.refresh().then(() => assistant.focus());
   } else {
     active?.refit();
     active?.focus();
@@ -469,6 +505,7 @@ function showView(next: View) {
 
 function buildRail() {
   const rail = document.getElementById("rail")!;
+  railButtons.clear();
   const item = (id: string, name: IconName, label: string, run: () => void) => {
     const b = document.createElement("button");
     b.className = "rail-button";
@@ -495,6 +532,7 @@ function buildRail() {
     ...(enabled("monitoring") ? [item("monitor", "pulse", "Monitoring", () => showView("monitor"))] : []),
     ...(enabled("serverManagement") ? [item("server", "server", "Server management", () => showView("server"))] : []),
     ...(enabled("problems") ? [item("problems", "problems", "Problems", () => showView("problems"))] : []),
+    ...(enabled("assistant") ? [item("assistant", "assistant", "Assistant", () => showView("assistant"))] : []),
     item("keys", "key", "SSH keys and known hosts", () => void runCommand("keys.open")),
     item("snippets", "snippet", "Snippets", () => void showPalette("Snippet ")),
     item("vault", "vault", "Vault", () => void openVaultDialog().then(() => active?.focus())),
@@ -503,7 +541,7 @@ function buildRail() {
     item("palette", "command", "Commands (Ctrl+Shift+P)", () => void showPalette()),
     item("settings", "settings", "Settings (Ctrl+,)", () => void runCommand("settings.open")),
   );
-  railButtons.get("terminals")!.classList.add("current");
+  railButtons.get(view)?.classList.add("current");
   // A tab moved into its own window is just terminals.
   rail.hidden = !isMainWindow;
 }
@@ -548,6 +586,7 @@ const studio: Studio = new Studio({
   monitor: () => enabled("monitoring"),
   server: () => enabled("serverManagement"),
   problems: () => enabled("problems"),
+  assistant: () => enabled("assistant"),
   palette: () => void showPalette(),
   run: (id) => void runCommand(id),
   can: (id) => {
@@ -790,6 +829,19 @@ for (const c of [
   { id: "view.tunnels", title: "Go to tunnels", category: "View", keywords: "port forward socks proxy -L -R -D", when: () => enabled("tunnels"), run: () => showView("tunnels") },
   { id: "view.network", title: "Go to network tools", category: "View", keywords: "port check tcp ping dns lookup nslookup dig wake on lan wol", when: () => enabled("networkTools"), run: () => showView("network") },
   { id: "view.monitor", title: "Go to monitoring", category: "View", keywords: "cpu memory ram disk usage load network top metrics", when: () => enabled("monitoring"), run: () => showView("monitor") },
+  { id: "view.assistant", title: "Go to the assistant", category: "View", keywords: "ai llm chat ask explain help model ollama openai anthropic", when: () => enabled("assistant"), run: () => showView("assistant") },
+  {
+    id: "assistant.explain",
+    title: "Ask the assistant about this terminal's output or selection",
+    category: "Terminal",
+    keywords: "ai explain error llm help why failed",
+    when: () => enabled("assistant") && isTerminal(),
+    run: () => {
+      // Read the terminal before the view changes.
+      showView("assistant");
+      assistant.explainTerminal();
+    },
+  },
   { id: "view.problems", title: "Go to problems", category: "View", keywords: "health check failed services disk full alerts diagnostics issues reboot clock ntp", when: () => enabled("problems"), run: () => showView("problems") },
   { id: "view.server", title: "Go to server management", category: "View", keywords: "systemd systemctl services service journal logs journalctl start stop restart reload enable disable", when: () => enabled("serverManagement"), run: () => showView("server") },
   {
@@ -1123,7 +1175,15 @@ onSettingsChange((s, changed) => {
   if (changed.layout) applyLayout(s.layout);
   if (changed.shellProfiles) renderMenu();
   // The Features switch for work memory hides its tab and indicator at once.
-  if (changed.features) statusMemory.hidden = !memoryRecording();
+  if (changed.features) {
+    statusMemory.hidden = !memoryRecording();
+    // Views turned on or off appear or go at once.
+    buildRail();
+    studio.buildViews();
+    if (enabled("problems")) void problems.refresh();
+    studio.render();
+    if (view === "assistant" && !enabled("assistant")) showView("terminals");
+  }
 });
 
 async function boot() {
@@ -1131,6 +1191,10 @@ async function boot() {
   // Before the first terminal draws, so the GPU renderer caches real icons.
   await preloadSymbols();
   applyTheme(settings().theme);
+  // The rail and view buttons were drawn with the flags' defaults; draw
+  // them again with the person's choices (an experimental view is off by default).
+  buildRail();
+  studio.buildViews();
   applyLayout(settings().layout);
   // After settings: the work memory switch lives there.
   void refreshMemoryState();

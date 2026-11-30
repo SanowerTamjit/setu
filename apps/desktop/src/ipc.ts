@@ -260,7 +260,7 @@ export const sshConfigImport = (hosts: Host[], folder: string | null) =>
 // ---- Vault (src-tauri/src/vault.rs). Stored secrets never come back to the UI. ----
 
 export type VaultAvailability = "none" | "locked" | "unlocked";
-export type SecretKind = "sshPassword" | "keyPassphrase";
+export type SecretKind = "sshPassword" | "keyPassphrase" | "apiKey";
 
 export interface VaultEntry {
   kind: SecretKind;
@@ -1086,3 +1086,84 @@ export function problemsCheck(names: string[], onEvent: (e: CheckEvent) => void)
 /** Hides a problem for `minutes`; resolves to when it shows again (ms). */
 export const problemsSnooze = (id: string, minutes: number) => invoke<number>("problems_snooze", { id, minutes });
 export const problemsUnsnooze = (id: string) => invoke<void>("problems_unsnooze", { id });
+
+// ---- Assistant (src-tauri/src/assistant.rs) ----
+
+/** The protocol: OpenAI-compatible (OpenAI, Ollama, LM Studio…) or Anthropic. */
+export type AssistantKind = "openAi" | "anthropic";
+
+export interface AssistantProvider {
+  kind: AssistantKind;
+  baseUrl: string;
+  model: string;
+}
+
+export interface AssistantSettings {
+  provider: AssistantProvider | null;
+  /** Replace saved host names and IP addresses with [host-1]… before sending. */
+  hideHosts: boolean;
+}
+
+export interface AssistantStatus {
+  settings: AssistantSettings;
+  /** A key is saved in the vault for the provider's address. */
+  keySaved: boolean;
+  /** The provider runs on this computer. */
+  local: boolean;
+  vault: VaultAvailability;
+  /** Where requests go, e.g. https://api.openai.com:443. */
+  origin?: string;
+}
+
+export type AssistantRole = "user" | "assistant";
+
+export interface AssistantTurn {
+  role: AssistantRole;
+  text: string;
+  /** Terminal output or a selection the question is about. */
+  context?: { label: string; text: string } | null;
+}
+
+export interface HostAlias {
+  placeholder: string;
+  real: string;
+}
+
+export type CommandRisk = "reads" | "changes" | "destructive";
+
+export interface SuggestedCommand {
+  command: string;
+  risk: CommandRisk;
+  why: string;
+  /** Several lines: offered for copying only. */
+  multiline: boolean;
+}
+
+export interface AssistantPreview {
+  turns: { role: AssistantRole; text: string }[];
+  system: string;
+  masked: number;
+  aliases: HostAlias[];
+}
+
+export type AskEvent =
+  | { kind: "started"; masked: number; aliases: HostAlias[]; origin: string; model: string }
+  | { kind: "text"; text: string }
+  | { kind: "done"; commands: SuggestedCommand[] };
+
+export const assistantStatus = () => invoke<AssistantStatus>("assistant_status");
+export const assistantSave = (settings: AssistantSettings) => invoke<AssistantStatus>("assistant_save", { settings });
+/** Saves the API key in the vault (null removes it). */
+export const assistantSetKey = (key: string | null) => invoke<AssistantStatus>("assistant_set_key", { key });
+/** Exactly what would be sent for these turns. */
+export const assistantPreview = (turns: AssistantTurn[]) => invoke<AssistantPreview>("assistant_preview", { turns });
+export const assistantCancel = (id: number) => invoke<void>("assistant_cancel", { id });
+/** Sends a tiny question; resolves to the model's reply. */
+export const assistantTest = () => invoke<string>("assistant_test");
+
+/** Asks the model; the answer streams to `onEvent`. Resolves when it is complete. */
+export function assistantAsk(id: number, turns: AssistantTurn[], onEvent: (e: AskEvent) => void) {
+  const channel = new Channel<AskEvent>();
+  channel.onmessage = onEvent;
+  return invoke<void>("assistant_ask", { id, turns, onEvent: channel });
+}

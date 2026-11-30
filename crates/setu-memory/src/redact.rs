@@ -90,8 +90,9 @@ fn unquote(w: &str) -> &str {
     w.trim_matches(|c| c == '"' || c == '\'' || c == '`')
 }
 
-/// Whether a variable or flag name is about a secret.
-fn sensitive_name(name: &str) -> bool {
+/// Whether a variable or flag name is about a secret (`DB_PASSWORD`,
+/// `--api-key`, `token`).
+pub fn sensitive_name(name: &str) -> bool {
     let upper = name
         .trim_start_matches('-')
         .trim_start_matches("export ")
