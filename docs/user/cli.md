@@ -71,6 +71,7 @@ setu pack keygen --out acme-signing.key           # a new Ed25519 key, written 0
 setu pack sign --key acme-signing.key pack.json   # checks the manifest, writes <id>-<version>.setupack
 setu pack sign -k acme-signing.key pack.json -o out.setupack
 setu pack verify acme.tools-1.2.0.setupack        # signature, publisher, contents (--json for scripts)
+setu pack link https://example.com/acme.tools-1.2.0.setupack   # prints the setu://install link
 ```
 
 `keygen` and `sign` never overwrite an existing file. `verify` exits with status 2 and says why when the signature does not match or the pack is not valid.

@@ -2380,6 +2380,23 @@ button.link-button {
   word-break: break-all;
 }
 
+.pack-link-dialog {
+  width: min(600px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+}
+
+.pack-link-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pack-link-body p {
+  margin: 0;
+  line-height: 1.5;
+}
+
 .pack-warning {
   margin: 0;
   padding: 6px 10px;

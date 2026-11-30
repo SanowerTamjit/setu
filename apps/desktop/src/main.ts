@@ -39,7 +39,7 @@ import { memoryRecording, onMemoryChange, refreshMemoryState, registerMemorySnip
 import { memorySettings, memoryView } from "./ipc";
 import { enabled } from "./features";
 import { icon, type IconName } from "./icons";
-import { loadPacks, openRolePicker, registerSnippets } from "./packs";
+import { loadPacks, openRolePicker, registerSnippets, startPackLinks } from "./packs";
 import { loadSettings, onSettingsChange, settings, updateSettings, type LayoutName } from "./settings";
 import { applyTheme, THEMES } from "./themes";
 import { LAYOUTS } from "./layouts";
@@ -1213,6 +1213,8 @@ async function boot() {
   statusVersion.textContent = `Setu ${info.edition ? info.edition + " " : ""}${info.version} · ${info.os}`;
   void registerExtensionPanel();
   applyKeymap();
+  // After settings: whether install links are on is a feature flag.
+  startPackLinks();
   if (detachedToken !== null && (await receiveTab(detachedToken))) {
     restoring = false;
     renderTabs();

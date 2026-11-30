@@ -502,6 +502,10 @@ export interface PackInspected {
 export const packsList = () => invoke<PackView[]>("packs_list");
 export const packInspect = (text: string) => invoke<PackInspected>("pack_inspect", { text });
 export const packInstall = (text: string) => invoke<PackManifest>("pack_install", { text });
+/** setu://install links that arrived from the OS and are waiting for the window. */
+export const packLinksTake = () => invoke<string[]>("pack_links_take");
+/** Downloads and checks the signed pack a setu://install link points at. */
+export const packFetch = (link: string) => invoke<{ text: string; source: string; inspected: PackInspected }>("pack_fetch", { link });
 export const packRemove = (id: string) => invoke<void>("pack_remove", { id });
 
 // ---- Workflows (src-tauri/src/workflows.rs, crates/setu-workflow) ----

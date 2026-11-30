@@ -61,6 +61,17 @@ pub fn run() {
 pub fn run_with(extensions: Extensions) {
     tauri::Builder::default()
         // Rust-only: no capability grants the web view its commands.
+        // First: when Setu is already open, a second launch (a clicked
+        // setu:// link on Linux and Windows) hands its arguments to this
+        // instance, through the deep-link plugin, and exits.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            use tauri::Manager;
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .manage(extensions)
@@ -80,8 +91,24 @@ pub fn run_with(extensions: Extensions) {
         .manage(server::ServerSessions::default())
         .manage(problems::Problems::from_env())
         .manage(assistant::Assistant::from_env())
+        .manage(packs::PackLinks::default())
         .setup(|app| {
             use tauri::{Emitter, Manager};
+            {
+                use tauri_plugin_deep_link::DeepLinkExt;
+                let handle = app.handle().clone();
+                app.deep_link().on_open_url(move |event| {
+                    let links = event.urls().iter().map(|u| u.to_string()).collect();
+                    packs::links_arrived(&handle, links);
+                });
+                // Started by a link: keep it for the window.
+                if let Ok(Some(urls)) = app.deep_link().get_current() {
+                    packs::links_arrived(
+                        app.handle(),
+                        urls.iter().map(|u| u.to_string()).collect(),
+                    );
+                }
+            }
             if let Some(edition) = app.state::<Extensions>().edition() {
                 if let Some(window) = app.get_webview_window("main") {
                     let _ = window.set_title(&format!("Setu {edition}"));
@@ -147,6 +174,8 @@ pub fn run_with(extensions: Extensions) {
             packs::pack_inspect,
             packs::pack_install,
             packs::pack_remove,
+            packs::pack_links_take,
+            packs::pack_fetch,
             vault::vault_status,
             vault::vault_create,
             vault::vault_unlock,

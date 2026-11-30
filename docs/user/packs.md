@@ -29,6 +29,19 @@ There is no central authority: a publisher is known by their public key (`ed2551
 
 Unsigned `.json` packs still install, with a warning: Setu cannot tell who made them or whether they were changed, so install them only from a source you trust.
 
+## Install links
+
+> Experimental and off by default: turn on **Pack install links** in Settings → Features.
+
+A web page can offer a pack with a link like `setu://install?url=https://example.com/acme.docker-basics-0.3.0.setupack`. Clicking it opens Setu (or brings it to the front), which:
+
+1. downloads the pack over **HTTPS** (no redirects, at most 2 MB);
+2. accepts it **only if it is signed** and the signature checks;
+3. shows where it came from, the publisher's key, what it adds and any warning, exactly as for a file;
+4. installs it only when you press **Install**.
+
+The same publisher rules apply: a link cannot replace a pack you have with one signed by someone else. With links turned off, Setu says so and downloads nothing. Links work once Setu is installed from its package (`.deb`, `.rpm`, `.msi`, `.dmg`), which tells your system that `setu://` links open Setu.
+
 ## Publishing a pack
 
 Sign your pack with the [`setu` command line](cli.md#setu-pack):
@@ -38,6 +51,8 @@ setu pack keygen --out acme-signing.key        # once; prints your public key
 setu pack sign --key acme-signing.key pack.json # writes acme.docker-basics-0.3.0.setupack
 setu pack verify acme.docker-basics-0.3.0.setupack
 ```
+
+To offer it with a link, put the `.setupack` on an HTTPS server and make the link with `setu pack link https://example.com/acme.docker-basics-0.3.0.setupack`.
 
 Publish the public key that `keygen` printed alongside your packs. **Keep the key file private** (it is written 0600) and out of your repository: anyone who has it can sign packs as you, and if you lose it, people have to remove and reinstall your packs to accept a new key.
 
@@ -92,4 +107,4 @@ Unknown fields are refused, so a typo is caught instead of ignored.
 
 `manifest` is the exact text of the manifest above, as signed. The signature covers `setu-package-v1` and a zero byte, then that text. `setu pack sign` writes this file for you.
 
-Later releases add install links, layouts, runbooks and checks to packs, and a marketplace.
+Later releases add layouts, runbooks and checks to packs, and a marketplace.

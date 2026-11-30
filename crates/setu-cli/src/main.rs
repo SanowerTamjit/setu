@@ -69,6 +69,11 @@ enum PackCommand {
         #[arg(long, short)]
         out: Option<PathBuf>,
     },
+    /// Print the setu://install link for a pack published at URL
+    Link {
+        /// Where the signed package is published (https://…/name.setupack)
+        url: String,
+    },
     /// Check a pack file: its signature, publisher and contents
     Verify {
         /// A .setupack or .json file
@@ -132,6 +137,7 @@ fn main() -> ExitCode {
             PackCommand::Keygen { out } => pack::keygen(&out),
             PackCommand::Sign { key, manifest, out } => pack::sign(&key, &manifest, out),
             PackCommand::Verify { file, json } => pack::verify(&file, json),
+            PackCommand::Link { url } => pack::link(&url),
         },
         Command::Paths => paths_command(&ctx),
     };

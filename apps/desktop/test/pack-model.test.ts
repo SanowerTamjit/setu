@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { installNotes, shortKey } from "../src/pack-model";
+import { installNotes, shortKey, sourcePlace } from "../src/pack-model";
 import type { PackInspected, PackManifest } from "../src/ipc";
 
 const KEY = "ed25519:q83vEjRWeJASNFZ4kBI0VniQEjRWeJASNFZ4kBI0Vng=";
@@ -48,5 +48,12 @@ describe("installNotes", () => {
   it("says a signed file will pin an unsigned install", () => {
     const n = installNotes(inspected({ publisher: KEY, replaces: { version: "1.0.0", publisher: null, older: false } }));
     expect(n.warnings.join(" ")).toMatch(/only packs signed by this publisher/);
+  });
+});
+
+describe("sourcePlace", () => {
+  it("names the server", () => {
+    expect(sourcePlace("https://packs.example.com:8443/a.setupack")).toBe("packs.example.com:8443");
+    expect(sourcePlace("not a url")).toBe("not a url");
   });
 });

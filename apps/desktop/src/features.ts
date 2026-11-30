@@ -133,6 +133,15 @@ export const FLAGS = [
     default: false,
     since: "0.2.0",
   },
+  {
+    id: "packLinks",
+    title: "Pack install links (setu://install)",
+    description:
+      "Let a web page offer a pack with a setu://install link. Setu downloads it over HTTPS, accepts it only if it is signed, and shows who signed it and what it adds before you choose Install. Off: links are refused with a note.",
+    stage: "experimental",
+    default: false,
+    since: "0.2.0",
+  },
 ] as const satisfies readonly FeatureFlag[];
 
 export type FlagId = (typeof FLAGS)[number]["id"];
