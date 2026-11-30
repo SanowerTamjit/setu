@@ -1,6 +1,6 @@
 # The vault
 
-Setu can remember SSH passwords and private-key passphrases in an encrypted vault, so saved hosts connect without asking. The vault is optional: without it, Setu asks for passwords and passphrases at every connection, and saved hosts (`hosts.toml`) never contain secrets.
+Setu can remember SSH passwords, private-key passphrases and API keys (for [the assistant](assistant.md)) in an encrypted vault, so saved hosts connect without asking. The vault is optional: without it, Setu asks for passwords and passphrases at every connection, and saved hosts (`hosts.toml`) never contain secrets.
 
 ## Using it
 

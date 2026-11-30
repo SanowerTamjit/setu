@@ -52,6 +52,8 @@ const PATHS = {
   pulse: "M3 12h4l2.5-6 5 12 2.5-6h4",
   problems: "M12 4 2.8 19.5h18.4zM12 10v4.5M12 17h.01",
   info: "M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0zM12 11v5.5M12 8h.01",
+  // The assistant: a speech bubble with a spark in it.
+  assistant: "M4 5h16v11H10l-4.5 3.5V16H4zM12 7.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z",
   error: "M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0zM9 9l6 6M15 9l-6 6",
   power: "M12 3.5v8M7.2 6.6a7 7 0 1 0 9.6 0",
   workflow: "M3.5 4.5h6v5h-6zM14.5 4.5h6v5h-6zM9 17h6v4H9zM9.5 7h5M17.5 9.5v3.5H12V17M6.5 9.5v3.5H12",

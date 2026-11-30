@@ -11,7 +11,7 @@ import { el } from "./dom";
 import { icon, type IconName } from "./icons";
 import type { Tab } from "./tab";
 
-export type StudioView = "terminals" | "hosts" | "workflows" | "tunnels" | "network" | "monitor" | "server" | "problems";
+export type StudioView = "terminals" | "hosts" | "workflows" | "tunnels" | "network" | "monitor" | "server" | "problems" | "assistant";
 
 export type SessionKind = "local" | "ssh" | "files";
 
@@ -44,6 +44,7 @@ export interface StudioActions {
   monitor: () => boolean;
   server: () => boolean;
   problems: () => boolean;
+  assistant: () => boolean;
   palette: () => void;
   /** Runs a command by id; `can` says whether it applies right now. */
   run: (id: string) => void;
@@ -74,6 +75,7 @@ export class Studio {
   private readonly sessions: HTMLElement;
   private readonly sessionCount: HTMLElement;
   private readonly viewButtons = new Map<StudioView, HTMLButtonElement>();
+  private readonly views: HTMLElement;
   private readonly searchKeys: HTMLElement;
   private readonly headerMain: HTMLElement;
   private readonly headerActions: HTMLElement;
@@ -83,22 +85,8 @@ export class Studio {
     const brand = el("div", { className: "st-brand" }, icon("logo", 20), el("span", {}, "Setu"));
     const views = el("div", { className: "st-views", role: "tablist" });
     views.setAttribute("aria-label", "View");
-    for (const [id, label, name] of [
-      ["terminals", "Terminals", "terminal"],
-      ["hosts", "Hosts", "hosts"],
-      ...(actions.workflows() ? ([["workflows", "Workflows", "workflow"]] as const) : []),
-      ...(actions.tunnels() ? ([["tunnels", "Tunnels", "tunnel"]] as const) : []),
-      ...(actions.network() ? ([["network", "Network", "network"]] as const) : []),
-      ...(actions.monitor() ? ([["monitor", "Monitoring", "pulse"]] as const) : []),
-      ...(actions.server() ? ([["server", "Server", "server"]] as const) : []),
-      ...(actions.problems() ? ([["problems", "Problems", "problems"]] as const) : []),
-    ] as const) {
-      const b = el("button", { type: "button", className: "st-view" }, icon(name, 15), label);
-      b.setAttribute("role", "tab");
-      b.onclick = () => actions.showView(id);
-      this.viewButtons.set(id, b);
-      views.append(b);
-    }
+    this.views = views;
+    this.buildViews();
     this.searchKeys = el("kbd", { className: "st-search-keys" });
     const search = el(
       "button",
@@ -181,6 +169,31 @@ export class Studio {
     }
     badge.textContent = text;
     badge.hidden = !text;
+  }
+
+  /** The view buttons, for the features that are on (again after a Features change). */
+  buildViews() {
+    const actions = this.actions;
+    this.viewButtons.clear();
+    this.views.replaceChildren();
+    for (const [id, label, name] of [
+      ["terminals", "Terminals", "terminal"],
+      ["hosts", "Hosts", "hosts"],
+      ...(actions.workflows() ? ([["workflows", "Workflows", "workflow"]] as const) : []),
+      ...(actions.tunnels() ? ([["tunnels", "Tunnels", "tunnel"]] as const) : []),
+      ...(actions.network() ? ([["network", "Network", "network"]] as const) : []),
+      ...(actions.monitor() ? ([["monitor", "Monitoring", "pulse"]] as const) : []),
+      ...(actions.server() ? ([["server", "Server", "server"]] as const) : []),
+      ...(actions.problems() ? ([["problems", "Problems", "problems"]] as const) : []),
+      ...(actions.assistant() ? ([["assistant", "Assistant", "assistant"]] as const) : []),
+    ] as const) {
+      const b = el("button", { type: "button", className: "st-view", title: label }, icon(name, 15), el("span", { className: "st-view-label" }, label));
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-label", label);
+      b.onclick = () => actions.showView(id);
+      this.viewButtons.set(id, b);
+      this.views.append(b);
+    }
   }
 
   render() {

@@ -248,6 +248,19 @@ impl VaultState {
         Ok(true)
     }
 
+    /// Removes a stored secret if the vault is unlocked. Returns whether
+    /// the vault was unlocked (removing a secret that is not there is fine).
+    pub fn remove(&self, kind: SecretKind, target: &str) -> Result<bool, String> {
+        let mut inner = self.lock_inner();
+        self.reopen_from_keychain(&mut inner);
+        let Some(vault) = inner.vault.as_mut() else {
+            return Ok(false);
+        };
+        vault.remove(kind, target).map_err(|e| e.to_string())?;
+        inner.last_used = Instant::now();
+        Ok(true)
+    }
+
     /// Unlocked with the password: keep it, and save or clear the keychain
     /// entry when the user ticked or unticked "unlock automatically".
     fn set_unlocked(&self, vault: Vault, remember: Option<bool>) {

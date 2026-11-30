@@ -1,0 +1,37 @@
+[package]
+name = "setu-assist"
+description = "The opt-in assistant for Setu: bring your own model, secrets redacted before anything is sent, suggested commands that never run by themselves"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json = "1"
+setu-memory.workspace = true
+setu-server.workspace = true
+# HTTP to the model: hyper's HTTP/1.1 client over tokio-rustls (ring, the
+# system's trusted roots from setu-net). All of these are already in the
+# tree (hyper through reqwest in Tauri, rustls through russh and setu-net),
+# so this adds no new crate.
+hyper = { version = "1", default-features = false, features = ["client", "http1"] }
+hyper-util = { version = "0.1", default-features = false, features = ["tokio"] }
+http-body-util = "0.1"
+bytes = "1"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+setu-net.workspace = true
+url = "2"
+zeroize = "1"
+tokio = { version = "1", features = ["net", "time", "rt", "sync"] }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["rt", "macros", "net", "io-util", "time"] }
+
+[lints]
+workspace = true

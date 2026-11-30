@@ -28,7 +28,7 @@ function notify(status: VaultStatus) {
   for (const l of listeners) l(status);
 }
 
-const KIND_LABEL = { sshPassword: "Password", keyPassphrase: "Key passphrase" } as const;
+const KIND_LABEL = { sshPassword: "Password", keyPassphrase: "Key passphrase", apiKey: "API key" } as const;
 
 function when(seconds: number) {
   const d = new Date(seconds * 1000);
@@ -103,7 +103,7 @@ export function openVaultDialog(options: { unlockOnly?: boolean; reason?: string
       const cancel = el("button", { type: "button" }, "Not now");
       cancel.onclick = close;
       body.replaceChildren(
-        el("p", {}, "Save SSH passwords and key passphrases, encrypted with one master password."),
+        el("p", {}, "Save SSH passwords, key passphrases and API keys, encrypted with one master password."),
         ...(options.reason ? [el("div", { className: "dialog-message info" }, options.reason)] : []),
         field("Master password", pw),
         field("Confirm master password", confirm),

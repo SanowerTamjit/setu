@@ -95,6 +95,10 @@ pub enum SecretKind {
     SshPassword,
     /// A private key's passphrase; the target is the key file's path.
     KeyPassphrase,
+    /// An API key for a service Setu talks to, such as the assistant's
+    /// model; the target is `assistant:<scheme>://<host>:<port>`, so a key
+    /// is only ever sent to the server it was saved for.
+    ApiKey,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -530,6 +534,32 @@ mod tests {
         assert!(vault
             .get(SecretKind::KeyPassphrase, "ops@web-01:22")
             .is_none());
+    }
+
+    #[test]
+    fn api_keys_are_kept_apart_by_origin() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let mut vault = new_vault(dir.path());
+        let target = "assistant:https://api.example.com:443";
+        vault
+            .set(SecretKind::ApiKey, target, secret("key-1"))
+            .expect("set");
+        drop(vault);
+        let vault = Vault::open(&dir.path().join(VAULT_FILE), PW).expect("open");
+        assert_eq!(
+            vault
+                .get(SecretKind::ApiKey, target)
+                .as_deref()
+                .map(String::as_str),
+            Some("key-1")
+        );
+        assert!(vault
+            .get(
+                SecretKind::ApiKey,
+                "assistant:https://other.example.com:443"
+            )
+            .is_none());
+        assert!(vault.get(SecretKind::SshPassword, target).is_none());
     }
 
     #[test]

@@ -17,6 +17,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Assistant** (experimental, off by default): ask about an error, a log or a command and get an answer from a model you choose: Ollama or LM Studio on your own computer, or an OpenAI-compatible or Anthropic API with your own key, kept in the vault for that address only. **Use terminal output** attaches the selection or the last lines of the active terminal. Secrets, private keys and (unless you turn it off) host names and IP addresses are removed before anything is sent, and **Preview what is sent** shows exactly what goes. Suggested commands are labelled *Only reads*, *Makes changes* or *Dangerous*; **Insert** types one into the terminal without pressing Enter, and nothing is ever run for you. Turn it on in Settings → Features or Settings → Assistant. See `docs/user/assistant.md`.
+
 - **Problems**: one list of what needs attention across your saved hosts: failed services, disks or inodes filling up, a restart needed after updates and clocks out of sync, found by a read-only check of each host, together with Monitoring alerts and workflows whose last run failed. Filter by severity, host or words, open what each problem is about in one click, and snooze the ones you already know about. The rail shows how many errors and warnings there are. See `docs/user/problems.md`.
 - **Server management**: see a Linux server's systemd services (running, failed, stopped), open one to see its status and newest logs, and start, stop, restart, reload it or choose whether it starts at boot. Every change shows the exact command and asks first; **Use sudo** works where sudo needs no password, because Setu never types one into it. Stopping the service you log in with warns you first. See `docs/user/server-management.md`.
 - **Server processes and disks**: in the Server view, see a server's processes (busiest or biggest first) and stop one, gently or at once, after seeing the exact command; see how full each disk is and find the folders that fill it.
@@ -32,6 +34,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Turning a view on or off in Settings → Features (Workflows, Tunnels, Monitoring, the assistant…) now shows or hides it at once, without restarting Setu. In the Studio layout, the title bar makes room on narrower windows: the shortcut hint goes first, then the names of views other than the current one (their icons stay, with the name on hover).
 - Development: unit tests for the desktop UI (Vitest, run in CI), a `justfile` with one command for each everyday task (`just check` runs everything CI runs), and git hooks (`just install-hooks`) that refuse commits with private keys or tokens, unformatted Rust, failing UI tests or a missing sign-off.
 
 - A more restrained look: the Dark and Light themes now use neutral graphite and white surfaces with a blue accent instead of amber, and host cards, avatars, tags and buttons are quieter (one neutral avatar style, Connect as a secondary button, flat cards, smaller corners). High contrast is unchanged.

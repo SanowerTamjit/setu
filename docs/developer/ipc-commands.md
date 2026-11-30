@@ -156,6 +156,20 @@ The window never sends command text. Every command is built in `setu_server::ser
 | `problems_snooze` | Hides a finding id (one line, at most 600 characters) for 1 minute to 90 days; saved in `problems.json` (0600, atomic, at most 1000 entries) |
 | `problems_unsnooze` | Shows a snoozed finding again |
 
+## Assistant (`assistant.rs`)
+
+Nothing is sent until a provider is saved. Every request is built in Rust: the window's turns are capped and scrubbed by `setu_assist::prepare` (question 8000 characters, attached output the last 48 KB, at most 40 turns and 120 KB in all; secrets, private key blocks and, unless turned off, saved host names and IP addresses are replaced). The API key is read from the vault in Rust and never reaches the window.
+
+| Command | What it does |
+|---|---|
+| `assistant_status` | The saved settings (`assistant.json`), whether a key is saved for the provider's origin (`SecretKind::ApiKey`, target `assistant:<scheme>://<host>:<port>`), whether the provider is on this computer, the vault's state and the origin. Never the key |
+| `assistant_save` | Checks and saves the provider (`setu_assist::Provider::endpoint`: `https`, or `http` only for loopback; no user info, query or fragment; model one word, at most 120 characters) and the hide-host-names choice; `provider: null` turns the assistant off. 0600, atomic |
+| `assistant_set_key` | Saves (or with `null` removes) the API key for the saved provider's origin in the vault. The key must be printable ASCII without spaces, at most 512 bytes. Fails when the vault is locked |
+| `assistant_preview` | Returns exactly what `assistant_ask` would send for these turns (scrubbed turns, the instructions, how many secrets were masked, the host placeholders). Sends nothing |
+| `assistant_ask` | Scrubs the turns, then sends one streamed request to the provider (`setu_assist::http::ask`: rustls with the system's roots, 15 s to connect, 180 s idle, at most 4 MB, no redirects; the key in `Authorization: Bearer` or `x-api-key`, marked sensitive and masked out of any error text). Events over the window's channel: `started` (masked count, host placeholders, origin, model), `text` (each piece), `done` (the suggested commands with risk labels, real host names put back). At most four at a time; `id` names it for cancelling |
+| `assistant_cancel` | Stops the answer with that `id` |
+| `assistant_test` | Sends "Reply with the single word OK." to the saved provider and returns the reply (one line, at most 200 characters) |
+
 ## Adding a command
 
 See [How-to recipes](how-to.md#add-an-ipc-command).
