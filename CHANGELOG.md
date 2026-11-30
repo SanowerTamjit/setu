@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 
+- Updated the curve25519-dalek library used for SSH keys to 5.1.0, which fixes a wrong-result bug (RUSTSEC-2026-0620) in a fast code path for some newer processors.
 - Host names that could not be real addresses (with spaces, commas or `*`, `?`, `!`, `|`, `@`, `[`, `]`, `#`) are refused when importing, connecting and trusting a host key. Before, a crafted name in an imported file could make "trust this host" add a key trusted for every host.
 - Only a host key that a server actually presented can be trusted from the trust prompt.
 - On Windows, file names from a server like `C:name` or `name:stream` are refused, so a download cannot land outside the chosen folder.
