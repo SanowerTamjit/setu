@@ -16,7 +16,8 @@ Setu is an open-source (Apache-2.0) SSH client, terminal and ops workbench: a Ru
 | `crates/setu-assist` | The opt-in assistant: bring-your-own-model settings, scrubbing (secrets, keys, host names) before sending, streamed HTTPS request, risk labels for suggested commands |
 | `crates/setu-health` | Problems: the read-only health check over SSH and findings from checks, monitoring alerts and failed workflows |
 | `crates/setu-memory` | Work memory: commands kept (opt-in, secrets masked) and the snippet/workflow suggestions made from them |
-| `crates/setu-cli` | The `setu` CLI and `setu doctor` |
+| `crates/setu-pack` | Packs: the manifest, signed packages (Ed25519) and the installed-pack store with publisher pinning |
+| `crates/setu-cli` | The `setu` CLI, `setu doctor` and `setu pack` |
 | `apps/desktop/src-tauri` | Tauri commands: the only bridge between UI and Rust |
 | `apps/desktop/src` | TypeScript UI (no framework), xterm.js |
 | `docs/` | User guide (`docs/user`), developer guide (`docs/developer`), ADRs (`docs/adr`), security docs (`docs/security`) |

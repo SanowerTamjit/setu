@@ -1,0 +1,26 @@
+[package]
+name = "setu-pack"
+description = "Setu packs: the pack manifest (format 1), signed packages (Ed25519) and the installed-pack store with publisher pinning"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json = "1"
+# Ed25519 signatures. ed25519-dalek, base64 and getrandom are already in the
+# tree (russh, setu-vault), so this adds no new crate.
+ed25519-dalek = { version = "3", default-features = false, features = ["fast", "zeroize"] }
+base64 = "0.23"
+getrandom = "0.4"
+zeroize = "1"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

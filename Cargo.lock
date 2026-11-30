@@ -4734,10 +4734,12 @@ dependencies = [
  "serde_json",
  "setu-core",
  "setu-hosts",
+ "setu-pack",
  "setu-ssh",
  "setu-vault",
  "tempfile",
  "tokio",
+ "zeroize",
 ]
 
 [[package]]
@@ -4762,6 +4764,7 @@ dependencies = [
  "setu-memory",
  "setu-monitor",
  "setu-net",
+ "setu-pack",
  "setu-pty",
  "setu-server",
  "setu-ssh",
@@ -4830,6 +4833,19 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "x509-cert",
+]
+
+[[package]]
+name = "setu-pack"
+version = "0.0.1"
+dependencies = [
+ "base64 0.23.1",
+ "ed25519-dalek",
+ "getrandom 0.4.3",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "zeroize",
 ]
 
 [[package]]

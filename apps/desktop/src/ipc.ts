@@ -486,11 +486,21 @@ export interface PackManifest {
 
 export interface PackView extends PackManifest {
   builtIn: boolean;
+  /** The publisher's key (`ed25519:…`) for a signed pack; null when unsigned or built in. */
+  publisher: string | null;
+}
+
+/** What installing a pack file would do, checked in Rust before anything is written. */
+export interface PackInspected {
+  manifest: PackManifest;
+  /** Who signed it; null when the file is a plain, unsigned manifest. */
+  publisher: string | null;
+  /** The installed pack it would replace. */
+  replaces: { version: string; publisher: string | null; older: boolean } | null;
 }
 
 export const packsList = () => invoke<PackView[]>("packs_list");
-export const packInspect = (text: string) =>
-  invoke<{ manifest: PackManifest; replaces: string | null }>("pack_inspect", { text });
+export const packInspect = (text: string) => invoke<PackInspected>("pack_inspect", { text });
 export const packInstall = (text: string) => invoke<PackManifest>("pack_install", { text });
 export const packRemove = (id: string) => invoke<void>("pack_remove", { id });
 

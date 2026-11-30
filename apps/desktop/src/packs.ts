@@ -3,7 +3,8 @@
 
 import { registerProvider } from "./commands";
 import { el, errorText, modal } from "./dom";
-import { packInspect, packInstall, packRemove, packsList, type PackManifest, type PackView } from "./ipc";
+import { packInspect, packInstall, packRemove, packsList, type PackInspected, type PackView } from "./ipc";
+import { installNotes, shortKey } from "./pack-model";
 import { settings, updateSettings } from "./settings";
 import { registerSettingsSection } from "./settings-dialog";
 
@@ -96,7 +97,7 @@ export function openRolePicker(): Promise<void> {
 function readFile(): Promise<string | null> {
   return new Promise((resolve) => {
     // WebKitGTK only opens the file chooser for an input in the page.
-    const input = el("input", { type: "file", accept: ".json,application/json", hidden: true });
+    const input = el("input", { type: "file", accept: ".json,.setupack,application/json", hidden: true });
     document.body.append(input);
     input.onchange = async () => {
       resolve((await input.files?.[0]?.text()) ?? null);
@@ -150,6 +151,11 @@ function packCard(p: PackView, rerender: () => void, flash: (t: string, e?: bool
       { className: "pack-facts" },
       el("span", { className: "badge" }, `${n} ${n === 1 ? "snippet" : "snippets"}`),
       el("span", { className: "badge" }, p.permissions.length ? `Asks for: ${p.permissions.join(", ")}` : "Asks for no permissions"),
+      ...(p.builtIn
+        ? []
+        : p.publisher
+          ? [el("span", { className: "badge new", title: `Signed by ${p.publisher}` }, `Signed · ${shortKey(p.publisher)}`)]
+          : [el("span", { className: "badge changed", title: "Installed from an unsigned file" }, "Unsigned")]),
       ...(p.builtIn ? [] : [el("span", { className: "spacer" }), remove]),
     ),
   );
@@ -158,12 +164,13 @@ function packCard(p: PackView, rerender: () => void, flash: (t: string, e?: bool
 function installPreview(
   body: HTMLElement,
   text: string,
-  manifest: PackManifest,
-  replaces: string | null,
+  inspected: PackInspected,
   done: (installed: boolean) => void,
   flash: (t: string, e?: boolean) => void,
 ) {
-  const install = el("button", { type: "button", className: "primary" }, replaces ? `Replace version ${replaces}` : "Install");
+  const { manifest, publisher } = inspected;
+  const notes = installNotes(inspected);
+  const install = el("button", { type: "button", className: "primary" }, notes.action);
   const cancel = el("button", { type: "button" }, "Cancel");
   cancel.onclick = () => done(false);
   install.onclick = async () => {
@@ -185,6 +192,13 @@ function installPreview(
       { className: "pack-card install" },
       el("strong", {}, `${manifest.name} ${manifest.version}`),
       el("small", { className: "muted" }, manifest.id),
+      el(
+        "p",
+        { className: "pack-publisher" },
+        el("strong", {}, "Publisher: "),
+        ...(publisher ? [el("code", {}, publisher), el("br"), el("small", { className: "muted" }, notes.source)] : [notes.source]),
+      ),
+      ...notes.warnings.map((w) => el("p", { className: "pack-warning" }, w)),
       ...(manifest.description ? [el("p", { className: "pack-desc" }, manifest.description)] : []),
       el(
         "p",
@@ -220,8 +234,11 @@ registerSettingsSection({
       const text = await readFile();
       if (!text) return;
       try {
-        const { manifest, replaces } = await packInspect(text);
-        installPreview(body, text, manifest, replaces, async (installed) => {
+        const inspected = await packInspect(text);
+        const { manifest } = inspected;
+        // A message from an earlier file does not belong to this one.
+        message.hidden = true;
+        installPreview(body, text, inspected, async (installed) => {
           if (installed) await loadPacks();
           rerender();
           if (installed) {
@@ -244,7 +261,7 @@ registerSettingsSection({
       el("div", { className: "inline-field" }, el("span", {}, role ? role.name : "Not chosen"), change),
       el("h3", {}, "Packs"),
       ...packs.map((p) => packCard(p, rerender, flash)),
-      el("div", { className: "pack-install" }, install, el("small", { className: "muted" }, "A pack is one .json file. Snippets type a command into the terminal; you press Enter.")),
+      el("div", { className: "pack-install" }, install, el("small", { className: "muted" }, "A pack is one file: a signed .setupack, or a plain .json manifest. Snippets type a command into the terminal; you press Enter.")),
     );
   },
 });

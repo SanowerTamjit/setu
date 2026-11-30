@@ -2365,8 +2365,28 @@ button.link-button {
 
 .pack-facts {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+
+.pack-publisher {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.pack-publisher code {
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.pack-warning {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  line-height: 1.45;
+  color: var(--warn-text);
+  background: rgb(229 192 123 / 14%);
 }
 
 .pack-facts .spacer {
