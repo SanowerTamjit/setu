@@ -2,7 +2,7 @@
 
 Setu is a free, open-source terminal, SSH client and ops workbench for macOS, Linux and Windows. It works on first launch, keeps everything on your computer in plain files, and reads the SSH setup you already have.
 
-> Setu is **pre-alpha**: features and screens still change. This guide describes the current nightly build.
+> Setu is **pre-1.0**: features and screens still change. This guide describes the latest release and the nightly build.
 
 ## Start here
 

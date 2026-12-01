@@ -1,16 +1,22 @@
 # Setu
 
+[![Latest release](https://img.shields.io/github/v/release/SanowerTamjit/setu?label=release)](https://github.com/SanowerTamjit/setu/releases/latest)
+[![CI](https://github.com/SanowerTamjit/setu/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/SanowerTamjit/setu/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
 **Setu** (সেতু, "bridge") is a free, open-source terminal, SSH client and ops workbench for macOS, Linux and Windows. It is built for the people who look after servers: system engineers, administrators, DevOps/SRE, SecOps, NetOps and IT operations.
 
 It aims to replace the toolbox most operators juggle every day (a terminal, an SFTP client, a tunnel manager, a password vault, a monitoring tab, a folder of scripts and a wiki of runbooks) with one fast, local-first workbench. No account, no telemetry, no cloud required.
 
 ![Setu in the Studio layout](docs/user/images/layout-studio.png)
 
-> **Status: pre-1.0.** Phase 1 (MVP) is done and Phase 2 (Public 1.0) is almost there: steps 1 to 8 are built, and stable releases with auto-update come next. Version **0.1.0** is the first versioned release; it is ready to try, but not yet for production machines. See [what's next](#whats-next).
+> **Setu 0.1.0 is out**, the first versioned release. [Download it](https://github.com/SanowerTamjit/setu/releases/latest) for macOS, Linux or Windows, and see [what's in it](CHANGELOG.md#010---2026-12-01).
+>
+> Setu is still pre-1.0: ready to try, not yet for production machines. Phase 2 (Public 1.0) has steps 1 to 8 built; signed builds, a stable channel and auto-update come next. See [what's next](#whats-next).
 
 ## Install
 
-Download the newest build from the [Releases page](https://github.com/SanowerTamjit/setu/releases) (versioned releases), or the rolling [`nightly`](https://github.com/SanowerTamjit/setu/releases/tag/nightly) build for the very latest.
+**[Download the latest release](https://github.com/SanowerTamjit/setu/releases/latest)** (currently 0.1.0) and pick the file for your system. Files are named `Setu-<version>-<platform>.<ext>`.
 
 | System | Download |
 |---|---|
@@ -18,7 +24,9 @@ Download the newest build from the [Releases page](https://github.com/SanowerTam
 | macOS (Intel 10.13+; Apple silicon 11+) | `.dmg` |
 | Linux x86_64 (Ubuntu 22.04, Debian 12, Fedora 36 or newer) | `.deb`, `.rpm` or `.AppImage` |
 
-Each release also has the `setu` command-line tool, a `SHA256SUMS` file, build-provenance attestations and an SBOM, so you can check that a download is the one this repository built ([how](docs/developer/releasing.md)).
+Want the very latest changes instead? The rolling [`nightly`](https://github.com/SanowerTamjit/setu/releases/tag/nightly) pre-release is rebuilt from `master` every night; it may be less stable than a release.
+
+Each release also has the `setu` command-line tool (`setu-cli-…` archives), a `SHA256SUMS` file, build-provenance attestations and an SBOM, so you can check that a download is the one this repository built ([how](docs/developer/releasing.md)).
 
 > **The macOS and Windows builds are not code-signed yet**, so your system warns you the first time you open Setu. This is expected until signed builds arrive with 1.0.
 >
