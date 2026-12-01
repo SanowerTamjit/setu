@@ -8,6 +8,14 @@
 use setu_vault::keychain::{KeyStore, OsKeychain};
 use setu_vault::{KdfParams, Vault, VAULT_FILE};
 
+/// A random password made at run time: a password written in the source is
+/// flagged by code scanning, even in tests.
+fn random_pw() -> String {
+    let mut bytes = [0u8; 12];
+    getrandom::fill(&mut bytes).expect("random bytes");
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
 #[test]
 fn os_keychain_round_trip() {
     if std::env::var_os("SETU_TEST_OS_KEYCHAIN").is_none() {
@@ -16,8 +24,7 @@ fn os_keychain_round_trip() {
     }
     let dir = tempfile::tempdir().expect("tempdir");
     let path = dir.path().join(VAULT_FILE);
-    let vault =
-        Vault::create(&path, "correct horse battery", KdfParams::insecure_fast()).expect("create");
+    let vault = Vault::create(&path, &random_pw(), KdfParams::insecure_fast()).expect("create");
     let account = path.display().to_string();
     let store = OsKeychain;
     store.available().expect("keychain available");
