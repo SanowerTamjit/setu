@@ -9,7 +9,7 @@ Nightlies are untested snapshots for trying new work. They are not for productio
 | Platform | Desktop app | CLI |
 |----------|-------------|-----|
 | Linux x86_64 (glibc 2.35+, e.g. Ubuntu 22.04, Debian 12, Fedora 36) | `.AppImage`, `.deb`, `.rpm` | `setu-cli-…-linux-x86_64.tar.gz` |
-| macOS 10.13+ (Apple silicon and Intel, one universal build) | `.dmg` | `setu-cli-…-macos-universal.tar.gz` |
+| macOS (Intel 10.13+; Apple silicon 11+; one universal build) | `.dmg` | `setu-cli-…-macos-universal.tar.gz` |
 | Windows 10/11 x64 | `.msi`, `-setup.exe` | `setu-cli-…-windows-x86_64.zip` |
 
 There is also `SHA256SUMS`, a checksum for every file. The release notes say how each platform was signed.
