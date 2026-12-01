@@ -4,6 +4,7 @@
 //!   (a "TCP ping": it needs no administrator rights, unlike ICMP ping).
 //! - [`lookup`]: what addresses a name resolves to, using the system resolver.
 //! - [`wake`]: send a Wake-on-LAN magic packet.
+//! - [`fetch::get`]: a capped HTTPS download of a file someone linked to.
 //! - [`tls::check`]: look at a server's TLS certificate (who it is for, who
 //!   signed it, when it expires, whether this computer trusts it).
 //!
@@ -11,6 +12,7 @@
 //! that pass on text from a window cannot reach anything but a host name or
 //! address. Nothing is ever run in a shell.
 
+pub mod fetch;
 pub mod tls;
 
 use serde::Serialize;

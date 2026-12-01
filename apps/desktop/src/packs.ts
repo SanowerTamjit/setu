@@ -3,10 +3,12 @@
 
 import { registerProvider } from "./commands";
 import { el, errorText, modal } from "./dom";
-import { packInspect, packInstall, packRemove, packsList, type PackInspected, type PackView } from "./ipc";
-import { installNotes, shortKey } from "./pack-model";
+import { listen } from "@tauri-apps/api/event";
+import { enabled } from "./features";
+import { packFetch, packInspect, packInstall, packLinksTake, packRemove, packsList, type PackInspected, type PackView } from "./ipc";
+import { installNotes, shortKey, sourcePlace } from "./pack-model";
 import { settings, updateSettings } from "./settings";
-import { registerSettingsSection } from "./settings-dialog";
+import { openSettings, registerSettingsSection } from "./settings-dialog";
 
 export const ROLES = [
   { id: "sysadmin", name: "System administrator", note: "Servers, services, disks, logs, users and updates", ready: true },
@@ -161,6 +163,36 @@ function packCard(p: PackView, rerender: () => void, flash: (t: string, e?: bool
   );
 }
 
+/** What a pack is and who it is from, shown before it is installed. */
+function previewCard(inspected: PackInspected, source?: string) {
+  const { manifest, publisher } = inspected;
+  const notes = installNotes(inspected);
+  const shown = manifest.contributes.snippets.slice(0, 6);
+  return el(
+    "div",
+    { className: "pack-card install" },
+    el("strong", {}, `${manifest.name} ${manifest.version}`),
+    el("small", { className: "muted" }, manifest.id),
+    ...(source ? [el("p", { className: "pack-publisher" }, el("strong", {}, "From: "), el("code", {}, source))] : []),
+    el(
+      "p",
+      { className: "pack-publisher" },
+      el("strong", {}, "Publisher: "),
+      ...(publisher ? [el("code", {}, publisher), el("br"), el("small", { className: "muted" }, notes.source)] : [notes.source]),
+    ),
+    ...notes.warnings.map((w) => el("p", { className: "pack-warning" }, w)),
+    ...(manifest.description ? [el("p", { className: "pack-desc" }, manifest.description)] : []),
+    el(
+      "p",
+      {},
+      el("strong", {}, "Permissions: "),
+      manifest.permissions.length ? manifest.permissions.join(", ") : "none. It only adds snippets; nothing in it runs until you press Enter.",
+    ),
+    el("p", { className: "muted" }, `Adds ${manifest.contributes.snippets.length} snippets, such as:`),
+    el("ul", { className: "snippet-preview" }, ...shown.map((s) => el("li", {}, el("span", {}, s.title), el("code", {}, s.command)))),
+  );
+}
+
 function installPreview(
   body: HTMLElement,
   text: string,
@@ -168,7 +200,7 @@ function installPreview(
   done: (installed: boolean) => void,
   flash: (t: string, e?: boolean) => void,
 ) {
-  const { manifest, publisher } = inspected;
+  const { manifest } = inspected;
   const notes = installNotes(inspected);
   const install = el("button", { type: "button", className: "primary" }, notes.action);
   const cancel = el("button", { type: "button" }, "Cancel");
@@ -184,31 +216,9 @@ function installPreview(
       install.disabled = false;
     }
   };
-  const shown = manifest.contributes.snippets.slice(0, 6);
   body.replaceChildren(
     el("h3", {}, `Install ${manifest.name}?`),
-    el(
-      "div",
-      { className: "pack-card install" },
-      el("strong", {}, `${manifest.name} ${manifest.version}`),
-      el("small", { className: "muted" }, manifest.id),
-      el(
-        "p",
-        { className: "pack-publisher" },
-        el("strong", {}, "Publisher: "),
-        ...(publisher ? [el("code", {}, publisher), el("br"), el("small", { className: "muted" }, notes.source)] : [notes.source]),
-      ),
-      ...notes.warnings.map((w) => el("p", { className: "pack-warning" }, w)),
-      ...(manifest.description ? [el("p", { className: "pack-desc" }, manifest.description)] : []),
-      el(
-        "p",
-        {},
-        el("strong", {}, "Permissions: "),
-        manifest.permissions.length ? manifest.permissions.join(", ") : "none. It only adds snippets; nothing in it runs until you press Enter.",
-      ),
-      el("p", { className: "muted" }, `Adds ${manifest.contributes.snippets.length} snippets, such as:`),
-      el("ul", { className: "snippet-preview" }, ...shown.map((s) => el("li", {}, el("span", {}, s.title), el("code", {}, s.command)))),
-    ),
+    previewCard(inspected),
     el("div", { className: "actions" }, el("span", { className: "spacer" }), cancel, install),
   );
 }
@@ -265,3 +275,84 @@ registerSettingsSection({
     );
   },
 });
+
+// ---- setu://install links ----
+
+/** One dialog per link, one at a time. */
+function linkDialog(link: string): Promise<void> {
+  return new Promise((resolve) => {
+    const body = el("div", { className: "pack-link-body" });
+    const actions = el("div", { className: "actions" });
+    const dialog = el("div", { className: "dialog pack-link-dialog" }, el("h2", {}, "Install a pack from a link?"), body, actions);
+    const { close } = modal(dialog, resolve);
+    const closeButton = (label = "Close") => {
+      const b = el("button", { type: "button" }, label);
+      b.onclick = close;
+      return b;
+    };
+    const fail = (text: string) => {
+      body.replaceChildren(el("div", { className: "dialog-message error" }, text));
+      actions.replaceChildren(el("span", { className: "spacer" }), closeButton());
+    };
+
+    if (!enabled("packLinks")) {
+      const features = el("button", { type: "button", className: "primary" }, "Open Features");
+      features.onclick = () => {
+        close();
+        void openSettings("features");
+      };
+      body.replaceChildren(
+        el("p", {}, "A web page or app asked Setu to install a pack. Install links are an experimental feature and are turned off, so nothing was downloaded."),
+        el("p", { className: "muted" }, "To use them, turn on Pack install links in Settings → Features, then open the link again."),
+      );
+      actions.replaceChildren(el("span", { className: "spacer" }), closeButton(), features);
+      return;
+    }
+
+    body.replaceChildren(el("p", { className: "muted" }, "Downloading and checking the pack…"));
+    actions.replaceChildren(el("span", { className: "spacer" }), closeButton("Cancel"));
+    packFetch(link).then(
+      ({ text, source, inspected }) => {
+        const notes = installNotes(inspected);
+        const install = el("button", { type: "button", className: "primary" }, notes.action);
+        install.onclick = async () => {
+          install.disabled = true;
+          try {
+            const m = await packInstall(text);
+            await loadPacks();
+            body.replaceChildren(el("div", { className: "dialog-message info" }, `Installed ${m.name} ${m.version} from ${sourcePlace(source)}. Its snippets are in the command palette.`));
+            actions.replaceChildren(el("span", { className: "spacer" }), closeButton("Done"));
+          } catch (err) {
+            fail(errorText(err));
+          }
+        };
+        body.replaceChildren(previewCard(inspected, source));
+        actions.replaceChildren(el("span", { className: "spacer" }), closeButton("Cancel"), install);
+        install.focus();
+      },
+      (err) => fail(`Setu could not install from this link: ${errorText(err)}`),
+    );
+  });
+}
+
+let linksBusy = false;
+
+async function takeLinks() {
+  if (linksBusy) return;
+  linksBusy = true;
+  try {
+    for (;;) {
+      const links = await packLinksTake().catch(() => [] as string[]);
+      if (!links.length) break;
+      for (const link of links) await linkDialog(link);
+    }
+  } finally {
+    linksBusy = false;
+  }
+}
+
+/** Shows links that started Setu, and ones that arrive while it is open. */
+export function startPackLinks() {
+  void listen("pack-link", () => void takeLinks());
+  void takeLinks();
+}

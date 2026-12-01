@@ -9,6 +9,15 @@ export function shortKey(key: string): string {
   return b64.length <= 12 ? `ed25519:${b64}` : `ed25519:${b64.slice(0, 6)}…${b64.slice(-4)}`;
 }
 
+/** Where a linked pack comes from, for a heading: the server name, or the whole address if it does not parse. */
+export function sourcePlace(source: string): string {
+  try {
+    return new URL(source).host || source;
+  } catch {
+    return source;
+  }
+}
+
 export interface InstallNotes {
   /** The install button's label. */
   action: string;
@@ -33,7 +42,7 @@ export function installNotes(i: PackInspected): InstallNotes {
   const source = i.publisher
     ? r?.publisher
       ? "Signed by the same publisher as the installed version."
-      : "Signed by a publisher you have not installed from before. Setu will only accept later versions signed with the same key."
+      : "This is the first signed copy of this pack here. Setu will only accept later versions signed with the same key."
     : "Unsigned.";
   return {
     action: r ? `Replace version ${r.version}` : "Install",

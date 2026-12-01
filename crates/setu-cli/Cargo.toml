@@ -20,6 +20,7 @@ serde_json = "1"
 setu-core.workspace = true
 setu-hosts.workspace = true
 setu-pack.workspace = true
+setu-net.workspace = true
 setu-ssh.workspace = true
 setu-vault.workspace = true
 tokio = { version = "1", features = ["rt"] }

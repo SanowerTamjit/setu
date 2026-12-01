@@ -76,6 +76,8 @@ The web view talks to Rust only through Tauri commands, registered in `generate_
 |---|---|
 | `session_load`, `session_save`, `session_clear` | `session.json`: tabs to reopen (no secrets) |
 | `settings_load`, `settings_save` | `settings.json`, size-limited; the UI's `sanitize` checks it again on load |
+| `pack_links_take` | `setu://install` links that arrived from the OS (deep-link and single-instance plugins), queued in Rust (at most 4, `setu:` links only) until the window takes them; the `pack-link` event says one is waiting |
+| `pack_fetch` | Reads a `setu://install` link (`setu_pack::link`: only `url=`), checks the address (`setu_net::fetch::check_url`: https, or http to this computer; no user name or password), downloads it (no redirects, status 200 only, 2 MB, 30 s) and inspects it like a file. Refuses unsigned packs. Returns the text for `pack_install` after the person agrees |
 | `packs_list`, `pack_inspect`, `pack_install`, `pack_remove` | Packs: data only, checked in Rust before install (`setu-pack`): the signature of a `.setupack`, and that an installed signed pack is only replaced by one signed with the same key. Built-in ids cannot be replaced or removed |
 | `color_scheme_parse` | Reads colours from another terminal's scheme file (at most 2 MB, 100 schemes) |
 | `prompt_detect` | Whether Powerlevel10k, Oh My Zsh, Starship or Oh My Posh are set up; takes no input, returns no file contents |

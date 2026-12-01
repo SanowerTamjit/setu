@@ -47,6 +47,8 @@ tokio = { version = "1", features = ["time", "sync"] }
 # Private, randomly named folders for files edited in a local editor.
 tempfile = "3.20"
 tauri-plugin-notification = "2.8"
+tauri-plugin-deep-link = "2"
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 
 [lints]
 workspace = true

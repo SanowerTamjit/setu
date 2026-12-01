@@ -18,6 +18,8 @@ ed25519-dalek = { version = "3", default-features = false, features = ["fast", "
 base64 = "0.23"
 getrandom = "0.4"
 zeroize = "1"
+# Reading setu://install links (already in the tree).
+url = "2"
 
 [dev-dependencies]
 tempfile = "3"

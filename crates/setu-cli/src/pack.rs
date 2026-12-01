@@ -106,12 +106,26 @@ pub fn verify(file: &Path, json: bool) -> Result<ExitCode, String> {
     Ok(ExitCode::SUCCESS)
 }
 
+/// The install link for a published package. The address is checked the
+/// way Setu checks it when the link is opened.
+pub fn link(url: &str) -> Result<ExitCode, String> {
+    let checked = setu_net::fetch::check_url(url)?;
+    println!("{}", setu_pack::link::make(checked.url.as_str()));
+    Ok(ExitCode::SUCCESS)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const MANIFEST: &str = r#"{"format":1,"id":"acme.tools","name":"Acme tools","version":"1.2.0","kind":"snippets",
 "contributes":{"snippets":[{"id":"ps","title":"Containers","command":"docker ps"}]}}"#;
+
+    #[test]
+    fn links_only_for_https() {
+        assert!(link("https://example.com/a.setupack").is_ok());
+        assert!(link("http://example.com/a.setupack").is_err());
+    }
 
     #[test]
     fn keygen_sign_verify() {
