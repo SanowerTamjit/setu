@@ -11,7 +11,7 @@ Download the newest build for your system from the [`nightly` release](https://g
 | System | Download | Notes |
 |---|---|---|
 | Windows 10/11 (x64) | `.msi` or `-setup.exe` | Until the builds are code-signed, SmartScreen shows "Windows protected your PC": choose **More info → Run anyway**. |
-| macOS 10.13+ (Apple silicon and Intel) | `.dmg` | Drag Setu to Applications. The first time, right-click it and choose **Open**, then **Open** again. On macOS 15 and later use **System Settings → Privacy & Security → Open Anyway**. |
+| macOS (Intel 10.13+; Apple silicon 11+) | `.dmg` | Drag Setu to Applications. The first time, right-click it and choose **Open**, then **Open** again. On macOS 15 and later use **System Settings → Privacy & Security → Open Anyway**. |
 | Linux x86_64 (Ubuntu 22.04, Debian 12, Fedora 36 or newer) | `.deb`, `.rpm` or `.AppImage` | For the AppImage, `chmod +x` the file, then run it. |
 
 Every file is listed in `SHA256SUMS`, and each one has a build attestation that proves it came from this repository. [Checking a download](../developer/releasing.md#checking-a-download) shows how to verify them.
