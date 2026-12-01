@@ -36,7 +36,8 @@ Setu is a Rust core with thin clients on top. Everything that touches a network,
 | `setu-vault` | The encrypted vault (Argon2id + XChaCha20-Poly1305) and the optional OS keychain unlock | `vault.rs`, `file.rs`, `keychain.rs` |
 | `setu-workflow` | Workflows: the model and its checks, the plan (which steps run when), the async engine over a `Runner` trait, files and run history, templates, and the task board | `model.rs`, `plan.rs`, `engine.rs`, `store.rs`, `board.rs` |
 | `setu-memory` | Work memory: the command store, secret masking, and the snippet and workflow suggestions | `store.rs`, `redact.rs`, `suggest.rs` |
-| `setu-cli` | The `setu` binary: `doctor`, `hosts`, `hosts import`, `paths` | `main.rs`, `doctor.rs`, `hosts.rs` |
+| `setu-pack` | Packs: the manifest (format 1) and its checks, signed packages (`.setupack`, Ed25519 over `setu-package-v1\0` + the manifest text), signing key files, and the installed-pack store that pins each pack to its first publisher | `manifest.rs`, `package.rs`, `store.rs` |
+| `setu-cli` | The `setu` binary: `doctor`, `hosts`, `hosts import`, `pack keygen/sign/verify`, `paths` | `main.rs`, `doctor.rs`, `hosts.rs`, `pack.rs` |
 
 Crates do not know about Tauri. Anything a crate needs from the outside (the environment, a runner, a key store) comes in through a small trait, so it can be tested without a window, a server or a keychain: `setu_core::paths::Env`, `setu_workflow::Runner`, `setu_vault::keychain::KeyStore`.
 
@@ -59,7 +60,7 @@ Crates do not know about Tauri. Anything a crate needs from the outside (the env
 | `monitor.rs` | Watching hosts: one SSH connection each, a reading every few seconds, reconnect |
 | `nettools.rs` | Port check, DNS lookup, ping and Wake-on-LAN, here or through a saved host |
 | `memory.rs` | Work memory |
-| `packs.rs`, `color_schemes.rs`, `prompts.rs` | Packs, colour scheme import, prompt tool detection |
+| `packs.rs`, `color_schemes.rs`, `prompts.rs` | Packs (built-in ones, and the `setu-pack` store), colour scheme import, prompt tool detection |
 | `extensions.rs` | The settings page a build with extensions adds |
 
 The full list, with what each command checks, is in [IPC commands](ipc-commands.md).

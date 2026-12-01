@@ -76,7 +76,7 @@ The web view talks to Rust only through Tauri commands, registered in `generate_
 |---|---|
 | `session_load`, `session_save`, `session_clear` | `session.json`: tabs to reopen (no secrets) |
 | `settings_load`, `settings_save` | `settings.json`, size-limited; the UI's `sanitize` checks it again on load |
-| `packs_list`, `pack_inspect`, `pack_install`, `pack_remove` | Packs: data only, checked before install |
+| `packs_list`, `pack_inspect`, `pack_install`, `pack_remove` | Packs: data only, checked in Rust before install (`setu-pack`): the signature of a `.setupack`, and that an installed signed pack is only replaced by one signed with the same key. Built-in ids cannot be replaced or removed |
 | `color_scheme_parse` | Reads colours from another terminal's scheme file (at most 2 MB, 100 schemes) |
 | `prompt_detect` | Whether Powerlevel10k, Oh My Zsh, Starship or Oh My Posh are set up; takes no input, returns no file contents |
 

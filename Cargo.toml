@@ -24,6 +24,7 @@ setu-monitor = { path = "crates/setu-monitor", version = "0.0.1" }
 setu-server = { path = "crates/setu-server", version = "0.0.1" }
 setu-health = { path = "crates/setu-health", version = "0.0.1" }
 setu-assist = { path = "crates/setu-assist", version = "0.0.1" }
+setu-pack = { path = "crates/setu-pack", version = "0.0.1" }
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
 

@@ -62,6 +62,19 @@ setu hosts import --write --folder Imported  # put new hosts in another folder
 
 It follows the same rules as **Import** in the app (see [hosts.md](hosts.md)): hosts you already saved keep their folder, tags and notes and only take the new connection settings.
 
+## `setu pack`
+
+Make a signing key, sign a pack and check one. See [Publishing a pack](packs.md#publishing-a-pack).
+
+```sh
+setu pack keygen --out acme-signing.key           # a new Ed25519 key, written 0600; prints the public key
+setu pack sign --key acme-signing.key pack.json   # checks the manifest, writes <id>-<version>.setupack
+setu pack sign -k acme-signing.key pack.json -o out.setupack
+setu pack verify acme.tools-1.2.0.setupack        # signature, publisher, contents (--json for scripts)
+```
+
+`keygen` and `sign` never overwrite an existing file. `verify` exits with status 2 and says why when the signature does not match or the pack is not valid.
+
 ## `setu paths`
 
 Prints where Setu keeps its files on this machine (respecting `SETU_HOME`).

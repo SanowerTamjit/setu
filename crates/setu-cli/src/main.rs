@@ -9,6 +9,7 @@
 mod doctor;
 mod hosts;
 mod output;
+mod pack;
 
 use clap::{Parser, Subcommand};
 use setu_core::paths::{self, Os, ProcessEnv};
@@ -40,8 +41,42 @@ enum Command {
         #[command(subcommand)]
         command: Option<HostsCommand>,
     },
+    /// Make a signing key, sign a pack, or check a signed pack
+    Pack {
+        #[command(subcommand)]
+        command: PackCommand,
+    },
     /// Show where Setu keeps its files
     Paths,
+}
+
+#[derive(Debug, Subcommand)]
+enum PackCommand {
+    /// Make a new signing key for publishing packs (never overwrites a file)
+    Keygen {
+        /// Where to write the key file (kept private: 0600)
+        #[arg(long, short)]
+        out: PathBuf,
+    },
+    /// Sign a pack manifest (.json) into a signed package (.setupack)
+    Sign {
+        /// The signing key file from `setu pack keygen`
+        #[arg(long, short)]
+        key: PathBuf,
+        /// The pack manifest to sign
+        manifest: PathBuf,
+        /// Where to write the package (default: <id>-<version>.setupack)
+        #[arg(long, short)]
+        out: Option<PathBuf>,
+    },
+    /// Check a pack file: its signature, publisher and contents
+    Verify {
+        /// A .setupack or .json file
+        file: PathBuf,
+        /// Print the result as JSON
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -93,6 +128,11 @@ fn main() -> ExitCode {
             HostsCommand::List { search, json } => hosts::list(&ctx, search.as_deref(), json),
             HostsCommand::Import { write, folder } => hosts::import(&ctx, write, &folder),
         },
+        Command::Pack { command } => match command {
+            PackCommand::Keygen { out } => pack::keygen(&out),
+            PackCommand::Sign { key, manifest, out } => pack::sign(&key, &manifest, out),
+            PackCommand::Verify { file, json } => pack::verify(&file, json),
+        },
         Command::Paths => paths_command(&ctx),
     };
     match result {
@@ -136,6 +176,7 @@ fn paths_command(ctx: &doctor::Context) -> Result<ExitCode, String> {
         ("vault", config.join(setu_vault::VAULT_FILE)),
         ("session", config.join("session.json")),
         ("work memory", config.join("work-memory.json")),
+        ("packs", config.join("packs")),
         ("ssh config", ctx.home.join(".ssh").join("config")),
         ("known_hosts", ctx.home.join(".ssh").join("known_hosts")),
     ];
