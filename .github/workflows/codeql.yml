@@ -40,11 +40,3 @@ jobs:
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           category: /language:${{ matrix.language }}
-          output: sarif-results
-      # Keep the raw results for a week, so they can be read without access
-      # to the Security tab (for example by a reviewer or an assistant).
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: codeql-${{ matrix.language }}
-          path: sarif-results
-          retention-days: 7
