@@ -2,11 +2,11 @@
 
 This page takes you from download to your first SSH session and file upload. It should take a few minutes.
 
-> Setu is **pre-alpha**. The builds below are nightly snapshots: good for trying Setu, not yet for production machines.
+> Setu is **pre-1.0**: good for trying Setu, not yet for production machines.
 
 ## 1. Install Setu
 
-Download the newest build for your system from the [`nightly` release](https://github.com/SanowerTamjit/setu/releases/tag/nightly):
+Download the newest build for your system from the [latest release](https://github.com/SanowerTamjit/setu/releases/latest) (or the rolling [`nightly`](https://github.com/SanowerTamjit/setu/releases/tag/nightly) pre-release for the very latest changes):
 
 | System | Download | Notes |
 |---|---|---|

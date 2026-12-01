@@ -2,7 +2,7 @@
 
 `setu` works on the same files as the desktop app: your saved hosts, the vault and `~/.ssh`. Use it to check a machine's SSH setup, or to list and import hosts from a terminal or a script.
 
-The nightly builds include the CLI for each platform (`setu-cli-…` archives on the [Releases page](https://github.com/SanowerTamjit/setu/releases/tag/nightly)); unpack it and put `setu` on your `PATH`. Or build it from source:
+Each release and nightly build includes the CLI for each platform (`setu-cli-…` archives on the [Releases page](https://github.com/SanowerTamjit/setu/releases/latest)); unpack it and put `setu` on your `PATH`. Or build it from source:
 
 ```sh
 cargo install --path crates/setu-cli    # from a source checkout
