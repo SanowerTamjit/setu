@@ -13,10 +13,14 @@ setup:
     pnpm build:ui
 
 # Everything CI checks, in the same order: format, lint, tests, licenses and advisories
-check: fmt-check ui-check clippy test deny
+check: fmt-check ui-check release-check clippy test deny
 
 # Quick checks for the pre-commit hook: formatting and the UI (seconds, not minutes)
 quick: fmt-check ui-check
+
+# Release scripts: the version and changelog checks a release tag runs
+release-check:
+    bash scripts/release/version_test.sh
 
 # Format Rust code
 fmt:

@@ -1,7 +1,9 @@
-name: Nightly
+name: Nightly and releases
 
 # Builds the desktop app and the `setu` CLI for macOS, Linux and Windows
 # every night and publishes them as the rolling `nightly` pre-release.
+# Pushing a version tag (`v0.1.0`) builds the same files and publishes them
+# as that version's release, with its CHANGELOG.md section as the notes.
 #
 # Signing switches on by itself when the secrets exist (see
 # docs/developer/releasing.md). Without them the builds are still published:
@@ -11,6 +13,8 @@ name: Nightly
 on:
   schedule:
     - cron: "17 2 * * *" # 02:17 UTC
+  push:
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       force:
@@ -41,15 +45,36 @@ jobs:
     outputs:
       build: ${{ steps.check.outputs.build }}
       version: ${{ steps.check.outputs.version }}
+      kind: ${{ steps.check.outputs.kind }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - id: check
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           EVENT: ${{ github.event_name }}
           REPO: ${{ github.repository }}
+          REF_TYPE: ${{ github.ref_type }}
+          TAG: ${{ github.ref_name }}
         run: |
-          version="nightly-$(date -u +%Y%m%d)-${SHA:0:7}"
+          if [ "$EVENT" = push ] && [ "$REF_TYPE" = tag ]; then
+            # A version release. The tag must match the version in the
+            # files and have a changelog section, and it must point at a
+            # commit that is already on master (reviewed and merged).
+            version=$(scripts/release/version.sh check "$TAG")
+            status=$(gh api "repos/$REPO/compare/master...$SHA" --jq .status)
+            case "$status" in
+              identical | behind) ;;
+              *) echo "::error::$TAG points at ${SHA:0:7}, which is not on master ($status)"; exit 1 ;;
+            esac
+            echo "kind=release" >> "$GITHUB_OUTPUT"
+          else
+            version="nightly-$(date -u +%Y%m%d)-${SHA:0:7}"
+            echo "kind=nightly" >> "$GITHUB_OUTPUT"
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           build=true
           if [ "$EVENT" = schedule ]; then
@@ -250,9 +275,12 @@ jobs:
           retention-days: 7
 
   publish:
-    name: Publish the nightly release
+    name: Publish the ${{ needs.prepare.outputs.kind }} release
     needs: [prepare, build]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    if: >-
+      github.event_name != 'pull_request' &&
+      (github.ref == 'refs/heads/master' ||
+       (needs.prepare.outputs.kind == 'release' && startsWith(github.ref, 'refs/tags/v')))
     runs-on: ubuntu-latest
     permissions:
       contents: write # create the release
@@ -260,6 +288,8 @@ jobs:
       attestations: write
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
+      KIND: ${{ needs.prepare.outputs.kind }}
+      TAG: ${{ github.ref_name }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -304,6 +334,7 @@ jobs:
         run: cp "$BUNDLE" "release-out/setu-$VERSION.intoto.jsonl"
 
       - name: Replace the nightly release
+        if: env.KIND == 'nightly'
         run: |
           {
             echo "Nightly build of \`master\` at ${GITHUB_SHA:0:7}, built $(date -u '+%Y-%m-%d %H:%M UTC')."
@@ -324,3 +355,30 @@ jobs:
           gh release create nightly release-out/* \
             --target "$GITHUB_SHA" --prerelease \
             --title "Nightly $VERSION" --notes-file notes.md
+
+      # A version release is never replaced: if the tag already has a
+      # release, this fails and the maintainer decides what to do.
+      - name: Publish the version release
+        if: env.KIND == 'release'
+        run: |
+          {
+            scripts/release/version.sh notes "$TAG"
+            echo
+            echo "## Downloads"
+            echo
+            echo "Signing for this release:"
+            echo
+            sed 's/^/- /' signing.txt
+            echo
+            echo "Verify a download: \`sha256sum -c SHA256SUMS --ignore-missing\`, and"
+            echo "\`gh attestation verify <file> --repo ${{ github.repository }}\` to check it was built here."
+            echo "The \`.intoto.jsonl\` file is the signed attestation itself, for checking offline."
+            echo "The \`.spdx.json\` file lists every dependency in this release (SBOM)."
+            echo "Opening an unsigned build: docs/developer/releasing.md."
+          } > notes.md
+          args=(--verify-tag --title "Setu $VERSION" --notes-file notes.md --generate-notes)
+          case "$VERSION" in
+            *-*) args+=(--prerelease) ;; # -alpha.N, -beta.N, -rc.N
+            *) args+=(--latest) ;;
+          esac
+          gh release create "$TAG" release-out/* "${args[@]}"
