@@ -15,7 +15,7 @@ Download the newest build from the [Releases page](https://github.com/SanowerTam
 | System | Download |
 |---|---|
 | Windows 10/11 (x64) | `.msi` or `-setup.exe` |
-| macOS 10.13+ (Apple silicon and Intel) | `.dmg` |
+| macOS (Intel 10.13+; Apple silicon 11+) | `.dmg` |
 | Linux x86_64 (Ubuntu 22.04, Debian 12, Fedora 36 or newer) | `.deb`, `.rpm` or `.AppImage` |
 
 Each release also has the `setu` command-line tool, a `SHA256SUMS` file, build-provenance attestations and an SBOM, so you can check that a download is the one this repository built ([how](docs/developer/releasing.md)).
