@@ -16,8 +16,16 @@ fn os_keychain_round_trip() {
     }
     let dir = tempfile::tempdir().expect("tempdir");
     let path = dir.path().join(VAULT_FILE);
+    let password = format!(
+        "test-password-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("system time before UNIX_EPOCH")
+            .as_nanos()
+    );
     let vault =
-        Vault::create(&path, "correct horse battery", KdfParams::insecure_fast()).expect("create");
+        Vault::create(&path, &password, KdfParams::insecure_fast()).expect("create");
     let account = path.display().to_string();
     let store = OsKeychain;
     store.available().expect("keychain available");
