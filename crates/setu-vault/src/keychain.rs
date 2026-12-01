@@ -165,9 +165,14 @@ mod tests {
     #[test]
     fn memory_store_round_trip_and_failure() {
         let dir = tempfile::tempdir().expect("tempdir");
+        // A random password made at run time: a password written in the
+        // source is flagged by code scanning, even in tests.
+        let mut bytes = [0u8; 12];
+        getrandom::fill(&mut bytes).expect("random bytes");
+        let pw: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
         let vault = Vault::create(
             &dir.path().join(VAULT_FILE),
-            "correct horse battery",
+            &pw,
             KdfParams::insecure_fast(),
         )
         .expect("create");

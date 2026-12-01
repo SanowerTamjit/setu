@@ -441,12 +441,31 @@ mod tests {
     use super::*;
     use setu_vault::keychain::MemoryKeyStore;
 
-    const PW: &str = "correct horse battery";
+    /// The test vault's password, random and made at run time: a password
+    /// written in the source is flagged by code scanning, even in tests.
+    fn pw() -> &'static str {
+        static PW: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        PW.get_or_init(random_pw)
+    }
+
+    /// A fresh random password, for the same reason. `RandomState` is seeded
+    /// from the OS, which is plenty for a throwaway test password.
+    fn random_pw() -> String {
+        use std::hash::{BuildHasher, Hasher};
+        (0..2)
+            .map(|_| {
+                let h = std::collections::hash_map::RandomState::new()
+                    .build_hasher()
+                    .finish();
+                format!("{h:016x}")
+            })
+            .collect()
+    }
 
     fn setup() -> (tempfile::TempDir, Arc<MemoryKeyStore>, VaultState) {
         let dir = tempfile::tempdir().expect("tempdir");
         let path = dir.path().join(VAULT_FILE);
-        let mut vault = Vault::create(&path, PW, KdfParams::insecure_fast()).expect("create");
+        let mut vault = Vault::create(&path, pw(), KdfParams::insecure_fast()).expect("create");
         vault
             .set(
                 SecretKind::SshPassword,
@@ -460,7 +479,7 @@ mod tests {
     }
 
     fn unlock(state: &VaultState, remember: Option<bool>) {
-        let vault = Vault::open(&state.path().expect("path"), PW).expect("open");
+        let vault = Vault::open(&state.path().expect("path"), pw()).expect("open");
         state.set_unlocked(vault, remember);
     }
 
@@ -518,10 +537,8 @@ mod tests {
         let (_dir, store, state) = setup();
         unlock(&state, Some(true));
         // Change the password on the file without this app knowing.
-        let mut other = Vault::open(&state.path().expect("path"), PW).expect("open");
-        other
-            .change_password(PW, "another long password")
-            .expect("change");
+        let mut other = Vault::open(&state.path().expect("path"), pw()).expect("open");
+        other.change_password(pw(), &random_pw()).expect("change");
 
         let fresh = VaultState::new(state.path(), store.clone());
         fresh.startup_unlock();
@@ -560,9 +577,7 @@ mod tests {
         {
             let mut inner = state.lock_inner();
             let vault = inner.vault.as_mut().expect("unlocked");
-            vault
-                .change_password(PW, "another long password")
-                .expect("change");
+            vault.change_password(pw(), &random_pw()).expect("change");
         }
         let vault = state.lock_inner().vault.take().expect("vault");
         state.set_unlocked(vault, None);
