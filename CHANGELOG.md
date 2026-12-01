@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - On Windows, file names from a server like `C:name` or `name:stream` are refused, so a download cannot land outside the chosen folder.
 - Files edited in a local editor are copied to a private per-user folder (`$XDG_RUNTIME_DIR` or `~/.cache/setu/edit` on Linux) instead of the shared `/tmp`, and with no editor set, file types that would run instead of open (`.bat`, `.exe`, `.desktop`, `.command`, …) are refused.
 - Pack snippets must be one line, so picking one can never run a command before you press Enter.
+- Nightly releases now include their signed build-provenance attestation (`setu-<version>.intoto.jsonl`), so a download can be verified offline.
 - Release builds: GitHub Actions pinned to commit SHAs, signing secrets never given to pull-request builds, an SBOM with every nightly, and daily dependency advisory checks. See `docs/security/phase1-review.md`.
 
 ### Added
