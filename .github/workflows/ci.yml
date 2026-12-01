@@ -30,6 +30,17 @@ jobs:
           components: rustfmt
       - run: cargo fmt --all -- --check
 
+  release-scripts:
+    name: Release scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # Checks the tag and changelog logic, and that this commit's version
+      # has a dated CHANGELOG.md section (so it could be tagged as is).
+      - run: scripts/release/version_test.sh
+
   ui:
     name: Desktop UI (typecheck, unit tests, build)
     runs-on: ubuntu-latest

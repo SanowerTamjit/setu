@@ -4760,7 +4760,7 @@ dependencies = [
 
 [[package]]
 name = "setu-assist"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "bytes",
  "http-body-util",
@@ -4781,7 +4781,7 @@ dependencies = [
 
 [[package]]
 name = "setu-cli"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "clap",
  "serde",
@@ -4799,7 +4799,7 @@ dependencies = [
 
 [[package]]
 name = "setu-core"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -4807,7 +4807,7 @@ dependencies = [
 
 [[package]]
 name = "setu-desktop"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "plist",
  "serde",
@@ -4839,7 +4839,7 @@ dependencies = [
 
 [[package]]
 name = "setu-health"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4851,7 +4851,7 @@ dependencies = [
 
 [[package]]
 name = "setu-hosts"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "serde",
  "tempfile",
@@ -4861,7 +4861,7 @@ dependencies = [
 
 [[package]]
 name = "setu-memory"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4872,7 +4872,7 @@ dependencies = [
 
 [[package]]
 name = "setu-monitor"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4880,7 +4880,7 @@ dependencies = [
 
 [[package]]
 name = "setu-net"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "bytes",
  "http-body-util",
@@ -4899,7 +4899,7 @@ dependencies = [
 
 [[package]]
 name = "setu-pack"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek",
@@ -4913,7 +4913,7 @@ dependencies = [
 
 [[package]]
 name = "setu-pty"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "portable-pty",
  "serde",
@@ -4923,7 +4923,7 @@ dependencies = [
 
 [[package]]
 name = "setu-server"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "serde",
@@ -4933,7 +4933,7 @@ dependencies = [
 
 [[package]]
 name = "setu-ssh"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "rand",
  "russh",
@@ -4948,7 +4948,7 @@ dependencies = [
 
 [[package]]
 name = "setu-vault"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "argon2",
  "base64 0.23.1",
@@ -4964,7 +4964,7 @@ dependencies = [
 
 [[package]]
 name = "setu-workflow"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",

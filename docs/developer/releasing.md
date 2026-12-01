@@ -1,6 +1,6 @@
-# Nightly builds and signing
+# Nightly builds, releases and signing
 
-Every night at 02:17 UTC, the [Nightly workflow](../../.github/workflows/nightly.yml) builds `master` for macOS, Linux and Windows. It replaces the **`nightly`** pre-release on the [Releases page](https://github.com/SanowerTamjit/setu/releases/tag/nightly). If nothing changed since the last nightly, it skips the build. A maintainer can also run it by hand: **Actions → Nightly → Run workflow**.
+Every night at 02:17 UTC, the [Nightly workflow](../../.github/workflows/nightly.yml) builds `master` for macOS, Linux and Windows. It replaces the **`nightly`** pre-release on the [Releases page](https://github.com/SanowerTamjit/setu/releases/tag/nightly). If nothing changed since the last nightly, it skips the build. A maintainer can also run it by hand: **Actions → Nightly and releases → Run workflow**. The same workflow builds a version release when a `v…` tag is pushed (see [Versioned releases](#versioned-releases-and-release-notes)).
 
 Nightlies are untested snapshots for trying new work. They are not for production machines.
 
@@ -74,20 +74,37 @@ Nothing to add. Linux packages are verified with `SHA256SUMS` and the provenance
 
 ## Testing changes to the pipeline
 
-A pull request that changes `.github/workflows/nightly.yml`, `scripts/release/` or `tauri.conf.json` runs the three builds and uploads their files as workflow artifacts (kept 7 days). It never publishes. Only scheduled or manual runs on `master` publish the release.
+A pull request that changes `.github/workflows/nightly.yml`, `scripts/release/` or `tauri.conf.json` runs the three builds and uploads their files as workflow artifacts (kept 7 days). It never publishes. Only scheduled or manual runs on `master` publish the nightly, and only a pushed version tag publishes a version release.
 
 ## Versioned releases and release notes
 
-Nightlies are snapshots; a versioned release (`v0.1.0`, …) is a promise. Before tagging one:
+Nightlies are snapshots; a versioned release (`v0.1.0`, …) is a promise. Versions follow [Semantic Versioning](https://semver.org/). Until 1.0, a minor version (`0.2.0`) can change how things work; a patch version (`0.1.1`) only fixes.
 
-1. Move everything under **Unreleased** in `CHANGELOG.md` to a new `## [0.1.0] - YYYY-MM-DD` heading. Sections, in this order: **Security**, **Added**, **Changed**, **Fixed**, **Removed**. Each line says what changed for users, in plain words.
-2. Bump `version` in `Cargo.toml` (`[workspace.package]`), `apps/desktop/package.json` and `apps/desktop/src-tauri/tauri.conf.json` together.
-3. Check that `audit.yml` (advisories) is green on the release commit, and that flags due to retire are removed (`docs/developer/feature-flags.md`).
-4. Tag the commit `vX.Y.Z`. The release notes are the version's `CHANGELOG.md` section, followed by GitHub's generated list of pull requests, grouped by label (`.github/release.yml`: `security`, `feature`, `bug`, `documentation`, `dependencies`; `no-changelog` hides a PR).
-5. Security fixes get a GitHub security advisory (Security → Advisories) published with the release, crediting the reporter.
+### Preparing it (a normal pull request)
+
+1. Move everything under **Unreleased** in `CHANGELOG.md` to a new `## [X.Y.Z] - YYYY-MM-DD` heading, and update the link references at the bottom. Sections, in this order: **Security**, **Added**, **Changed**, **Fixed**, **Removed**. Each line says what changed for users, in plain words. A short paragraph under the heading can say what to know before upgrading.
+2. Set the same version in `Cargo.toml` (`[workspace.package]` and the `setu-*` entries under `[workspace.dependencies]`) and `apps/desktop/package.json`, then run `cargo metadata --format-version 1 > /dev/null` to update `Cargo.lock`. The desktop app takes its version from Cargo (`tauri.conf.json` has none).
+3. Run `just release-check` (CI runs it too). It fails unless the version has a dated changelog section.
+4. Check that `audit.yml` (advisories) is green, and that flags due to retire are removed (`docs/developer/feature-flags.md`).
+
+### Publishing it (the maintainer)
+
+Once that pull request is merged, tag the merge commit on `master` and push the tag:
+
+```sh
+git switch master && git pull
+git tag -s v0.1.0 -m "Setu 0.1.0"    # -s signs the tag; use -a if you have no signing key
+git push origin v0.1.0
+```
+
+The tag starts **Nightly and releases**. Before building, it checks that the tag is `vX.Y.Z` (or `-alpha.N`, `-beta.N`, `-rc.N`), that `Cargo.toml`, `package.json` and `CHANGELOG.md` agree with it, and that the commit is on `master`; otherwise nothing is built. It then builds the same files as a nightly, named `Setu-0.1.0-<platform>.<ext>`, and publishes a release for the tag. Its notes are the version's `CHANGELOG.md` section, how each platform was signed, and GitHub's generated list of pull requests, grouped by label (`.github/release.yml`: `security`, `feature`, `bug`, `documentation`, `dependencies`; `no-changelog` hides a PR). A version with `-` in it is marked as a pre-release; any other becomes the **Latest** release.
+
+An existing release is never replaced. If a build fails for a passing reason (a runner hiccup), re-run the failed jobs. If the code needs a fix, merge it and release a new version (`v0.1.1`) rather than moving the tag.
+
+Security fixes get a GitHub security advisory (Security → Advisories) published with the release, crediting the reporter.
 
 Every release ships the same proofs as nightlies: `SHA256SUMS`, a Sigstore provenance attestation for each file, and an SPDX SBOM (`*.spdx.json`) listing every dependency.
 
 ## Keeping signing secrets safe
 
-Signing secrets are only given to builds of `master` and manual runs, never to pull-request builds. For one more layer, create a `release` environment (**Settings → Environments → New environment**) that only `master` may use, move the `APPLE_*` and `WINDOWS_*` secrets into it, and add `environment: release` to the nightly `build` job.
+Signing secrets are only given to builds of `master`, manual runs and pushed version tags (only people with write access can push a tag, and the build refuses a tag that is not on `master`), never to pull-request builds. For one more layer, create a `release` environment (**Settings → Environments → New environment**) that only `master` may use, move the `APPLE_*` and `WINDOWS_*` secrets into it, and add `environment: release` to the `build` job of `nightly.yml`.

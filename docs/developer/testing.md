@@ -61,8 +61,9 @@ Unit tests do not show that a screen works. For UI changes, run the app (`just a
 | Minimum supported Rust version | Builds with the MSRV from `Cargo.toml` |
 | Dependency review | New dependencies with known vulnerabilities or disallowed licenses |
 | Changelog reminder | Flags a PR that changes code without touching `CHANGELOG.md` |
+| Release scripts | `scripts/release/version_test.sh`: the tag, version and changelog checks a release runs, and that this commit's version has a dated changelog section |
 
-Also: CodeQL (`codeql.yml`), a daily advisory audit (`audit.yml`), OpenSSF Scorecard (`scorecard.yml`), and the nightly builds (`nightly.yml`, see [releasing](releasing.md)).
+Also: CodeQL (`codeql.yml`), a daily advisory audit (`audit.yml`), OpenSSF Scorecard (`scorecard.yml`), and the nightly and version release builds (`nightly.yml`, see [releasing](releasing.md)).
 
 ## When a test fails
 

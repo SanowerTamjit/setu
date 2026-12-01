@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-01
+
+The first versioned release. Everything Setu does so far is listed here; earlier builds were nightly snapshots only.
+
+Upgrading from a nightly built before 1 December 2026: this version opens vaults made by any earlier build, but once you save an assistant API key in the vault, those older nightlies can no longer open it. Go back to an older nightly only before saving an API key.
+
+The macOS and Windows downloads are not code-signed yet, so the first launch shows a warning; `docs/developer/releasing.md` says how to open them.
+
 ### Security
 
 - Updated the curve25519-dalek library used for SSH keys to 5.1.0, which fixes a wrong-result bug (RUSTSEC-2026-0620) in a fast code path for some newer processors.
@@ -19,10 +27,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Versioned releases**: each version (starting with this one) is published on the Releases page with installers for macOS, Linux and Windows, the `setu` CLI, and the same `SHA256SUMS`, provenance attestations and SBOM as the nightlies. Its notes are this changelog's section for that version.
 - **Pack install links** (experimental, off by default): a web page can offer a signed pack with a `setu://install` link. Setu downloads it over HTTPS, refuses it unless it is signed, and shows who signed it and what it adds before you press Install. `setu pack link` makes the link. See `docs/user/packs.md`.
 - **Signed packs**: install a pack signed by its publisher (`.setupack`). Setu checks the signature first, shows who signed it, and remembers that publisher, so a later version signed by anyone else, or not signed at all, is refused, the way SSH remembers a server's key. Settings → Packs marks each pack Signed or Unsigned and warns before an unsigned or older version is installed. `setu pack keygen`, `setu pack sign` and `setu pack verify` let you publish your own. See `docs/user/packs.md`.
 - **Assistant** (experimental, off by default): ask about an error, a log or a command and get an answer from a model you choose: Ollama or LM Studio on your own computer, or an OpenAI-compatible or Anthropic API with your own key, kept in the vault for that address only. **Use terminal output** attaches the selection or the last lines of the active terminal. Secrets, private keys and (unless you turn it off) host names and IP addresses are removed before anything is sent, and **Preview what is sent** shows exactly what goes. Suggested commands are labelled *Only reads*, *Makes changes* or *Dangerous*; **Insert** types one into the terminal without pressing Enter, and nothing is ever run for you. Turn it on in Settings → Features or Settings → Assistant. See `docs/user/assistant.md`.
-
 - **Problems**: one list of what needs attention across your saved hosts: failed services, disks or inodes filling up, a restart needed after updates and clocks out of sync, found by a read-only check of each host, together with Monitoring alerts and workflows whose last run failed. Filter by severity, host or words, open what each problem is about in one click, and snooze the ones you already know about. The rail shows how many errors and warnings there are. See `docs/user/problems.md`.
 - **Server management**: see a Linux server's systemd services (running, failed, stopped), open one to see its status and newest logs, and start, stop, restart, reload it or choose whether it starts at boot. Every change shows the exact command and asks first; **Use sudo** works where sudo needs no password, because Setu never types one into it. Stopping the service you log in with warns you first. See `docs/user/server-management.md`.
 - **Server processes and disks**: in the Server view, see a server's processes (busiest or biggest first) and stop one, gently or at once, after seeing the exact command; see how full each disk is and find the folders that fill it.
@@ -35,22 +43,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Tunnels**: save SSH port forwards and start them with one click: a local port that reaches a database or admin page inside a server's network (like `ssh -L`), a SOCKS proxy for browsing through a host (like `ssh -D`), or a port on the server that reaches your computer (like `ssh -R`). Each tunnel shows whether it is running and how many connections it carries, can start when Setu opens, and reconnects by itself when the connection drops. Tunnels listen only on your own computer unless you choose otherwise. See `docs/user/tunnels.md`.
 - Documentation: a **user guide** (`docs/user/`: getting started, every feature, keyboard shortcuts, settings and files, troubleshooting, with screenshots) and a **developer guide** (`docs/developer/`: building, architecture, IPC commands, testing, how-to recipes and how to keep the docs current). Start at `docs/README.md`.
 - Extension points for builds of Setu that add their own hooks: an audit trail (SSH logins, file copies, finished workflow runs, refused commands), a command policy checked before each workflow step runs on a host, an access policy checked before every SSH login, a session recorder for SSH terminals (the terminal always says when a session is recorded, and keystrokes are never given to it), and a settings page of their own that can open a sign-in page in your browser. The open-source app ships with none, so nothing changes for you. See `docs/developer/extending.md`.
-
-### Changed
-
-- Turning a view on or off in Settings → Features (Workflows, Tunnels, Monitoring, the assistant…) now shows or hides it at once, without restarting Setu. In the Studio layout, the title bar makes room on narrower windows: the shortcut hint goes first, then the names of views other than the current one (their icons stay, with the name on hover).
-- Development: unit tests for the desktop UI (Vitest, run in CI), a `justfile` with one command for each everyday task (`just check` runs everything CI runs), and git hooks (`just install-hooks`) that refuse commits with private keys or tokens, unformatted Rust, failing UI tests or a missing sign-off.
-
-- A more restrained look: the Dark and Light themes now use neutral graphite and white surfaces with a blue accent instead of amber, and host cards, avatars, tags and buttons are quieter (one neutral avatar style, Connect as a secondary button, flat cards, smaller corners). High contrast is unchanged.
-- A new look: a side rail for Hosts, Terminals, Keys, Snippets and the Vault; a slimmer host sidebar; rounded tabs; and one dialog layout (spacing, type sizes, a close button in the corner) for every dialog, built on shared design tokens across the Dark, Light and High contrast themes.
-- The hosts sidebar's **Import** now offers PuTTY, MobaXterm, CSV and Ansible as well as `~/.ssh/config`.
-- Files (SFTP) opens with Ctrl+Shift+E instead of Ctrl+Shift+F, which is now find, as in most terminals.
-- Minimum supported Rust version is now 1.89 (needed by russh 0.65, which fixes RUSTSEC-2026-0495).
-- The desktop app picks the terminal renderer itself (GPU on Windows and macOS, DOM on Linux, where WebGL showed new output one frame late under WebKitGTK); Settings → Terminal → **Renderer** can force either.
-- The Files tab's server-side buttons are now icons (Edit, Permissions, New folder, Rename, Delete) with tooltips.
-
-### Added
-
 - **Prompt themes from other terminals**: Powerlevel10k, Oh My Zsh, Starship and Oh My Posh prompts now look right in Setu with any font. The Nerd Font icons and Powerline arrows are built in (no patched font to install), character widths follow Unicode 11 like zsh and bash so right-hand prompts and emoji line up, and SSH sessions ask the server for 24-bit colour. Settings → **Prompts** imports colour schemes from iTerm2 (`.itermcolors`), Windows Terminal (a scheme or a whole `settings.json`), Alacritty (`.toml`), base16/base24 (`.yaml`), kitty, Ghostty and Xresources, shows which prompt tools this computer already uses with lines to copy for the rest, and the palette's **Prompt check** draws every kind of glyph in a terminal. Turn it off in Settings → Features. See `docs/user/appearance.md`.
 - **Work memory**: Setu can remember the commands you run (only on this device, off until you turn it on) and suggest automating work you repeat: the same commands in the same order become a workflow draft, one command run on several servers becomes a workflow for all of them (or their shared tag), and long commands you keep typing become snippets in the palette. Nothing typed at a password prompt is kept and secrets in commands are masked. Pause, delete single commands or wipe it at any time; **Copy summary** gives a Markdown summary of your routine work for a teammate or an AI assistant. Find it in Workflows → Memory; turn it off in Settings → Features. See `docs/user/work-memory.md`.
 - Two more themes for the app and the terminal: **Ocean** (deep blue-green with a teal accent) and **Paper** (warm off-white with an amber accent), in the Classic and Studio layouts.
@@ -60,7 +52,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A second window layout, **Studio**, with a futuristic look (glass panels, neon edges, HUD-style labels), next to the current one (now called **Classic**): open sessions listed on the left with their connection state, a search box for hosts, commands and snippets in a new title bar, and a header over the terminal with Files, split, find and new-window buttons. Pick it in Settings → Appearance → **Layout**, from the command palette, or with the layout button; switching keeps your sessions running. See `docs/user/appearance.md`.
 - Settings → **Features**: turn newer features (security keys, remote edit, paste guard) off or on. See `docs/developer/feature-flags.md`.
 - Paste guard: pasting several lines into a shell that would run each line at once shows them and asks first.
-
 - GPU-rendered terminal (WebGL) with font ligatures: a Renderer setting (Automatic, GPU, DOM), a Font setting, and ligatures on by default for fonts that have them; the status bar shows which renderer is in use. See `docs/user/appearance.md`.
 - Files: **Pause**, **Resume** and **Retry** copies (one or all). Each file is written as `name.setu-part` and renamed when complete; resuming continues from the byte where it stopped, like `rsync --partial`. See `docs/user/files.md`.
 - Files: edit a remote file in your own editor (**Edit** or F4). Every save is written back in place, keeping owner and permissions, and a save is refused if the server's copy changed meanwhile. See `docs/user/files.md`.
@@ -92,3 +83,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Desktop app (Tauri 2 + xterm.js): opens your default shell on first launch, terminal tabs for any detected shell (shell picker), close/switch tabs with Ctrl+Shift+T, Ctrl+Shift+W and Ctrl+Tab, resizing that follows the window, and a status bar with shell and size.
 - `setu-pty`: detects local shells (bash, zsh, fish, sh, PowerShell, Windows PowerShell, cmd and WSL distros) and runs them in a pseudo-terminal with input, output streaming, resize and exit status.
 - Project foundation: community files, Cargo workspace with `setu-core`, CI on macOS, Linux and Windows, and the first architecture decision records.
+
+### Changed
+
+- Turning a view on or off in Settings → Features (Workflows, Tunnels, Monitoring, the assistant…) now shows or hides it at once, without restarting Setu. In the Studio layout, the title bar makes room on narrower windows: the shortcut hint goes first, then the names of views other than the current one (their icons stay, with the name on hover).
+- Development: unit tests for the desktop UI (Vitest, run in CI), a `justfile` with one command for each everyday task (`just check` runs everything CI runs), and git hooks (`just install-hooks`) that refuse commits with private keys or tokens, unformatted Rust, failing UI tests or a missing sign-off.
+- A more restrained look: the Dark and Light themes now use neutral graphite and white surfaces with a blue accent instead of amber, and host cards, avatars, tags and buttons are quieter (one neutral avatar style, Connect as a secondary button, flat cards, smaller corners). High contrast is unchanged.
+- A new look: a side rail for Hosts, Terminals, Keys, Snippets and the Vault; a slimmer host sidebar; rounded tabs; and one dialog layout (spacing, type sizes, a close button in the corner) for every dialog, built on shared design tokens across the Dark, Light and High contrast themes.
+- The hosts sidebar's **Import** now offers PuTTY, MobaXterm, CSV and Ansible as well as `~/.ssh/config`.
+- Files (SFTP) opens with Ctrl+Shift+E instead of Ctrl+Shift+F, which is now find, as in most terminals.
+- Minimum supported Rust version is now 1.89 (needed by russh 0.65, which fixes RUSTSEC-2026-0495).
+- The desktop app picks the terminal renderer itself (GPU on Windows and macOS, DOM on Linux, where WebGL showed new output one frame late under WebKitGTK); Settings → Terminal → **Renderer** can force either.
+- The Files tab's server-side buttons are now icons (Edit, Permissions, New folder, Rename, Delete) with tooltips.
+
+[Unreleased]: https://github.com/SanowerTamjit/setu/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/SanowerTamjit/setu/releases/tag/v0.1.0
