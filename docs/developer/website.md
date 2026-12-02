@@ -6,13 +6,13 @@ The project website lives in [`website/`](../../website/) and is published to Gi
 
 | File | Page |
 |---|---|
-| `index.html` | Home: the hero with the app in motion, live feature cards, the try-it terminal with missions, the auto-playing tour of jobs, the one-minute film, security, editions, roadmap |
+| `index.html` | Home: the hero with the app in motion, live feature cards, the try-it terminal with missions, the auto-playing tour of jobs, the video tour, security, editions, roadmap |
 | `enterprise.html` | Setu Enterprise: capabilities, an animated architecture diagram, the comparison table, and a "Talk to us" link to GitHub Discussions (category `enterprise`) |
 | `download.html` | Downloads for each system, first-launch notes, checking a download |
 | `404.html` | Not found |
 | `assets/` | `site.css` (the design system), `site.js` (theme, nav, scroll reveals, card light, hero tilt, command palette, star count, OS-aware download links), `tour.js` (the try-it terminal, the tour and the live card visuals), `theme.js` (applies a saved theme before the page paints), the icon, and `fonts/` |
 | `assets/fonts/` | Inter and JetBrains Mono, Latin subsets as WOFF2, served from the site itself (licence in `LICENSE.txt`, SIL OFL 1.1) |
-| `media/` | `setu-tour.mp4` and `.webm` (the one-minute film) and its poster; `hero-loop.mp4` and `.webm` (the silent loop in the hero window) and its poster |
+| `media/` | `setu-tour.mp4` and `.webm` (the video tour) and its poster; `hero-loop.mp4` and `.webm` (the silent loop in the hero window) and its poster |
 
 It is plain HTML, CSS and JavaScript with no framework, no build tool and no dependencies. Screenshots are not copied into `website/`: the build copies [`docs/user/images/`](../user/images/) to `images/`, so the site always shows the same screenshots as the user guide.
 
@@ -41,17 +41,21 @@ The Enterprise, Download and 404 pages share the home page's header, footer and 
 
 ## The video
 
-`media/setu-tour.mp4` (H.264, about 1 MB) is recorded from the real desktop app, not a mock-up: the debug build under a virtual display (Xvfb) driven with `xdotool`, a local `sshd` with made-up hosts (`*.prod.example.com` in `/etc/hosts`), captured with `ffmpeg -f x11grab`, then captions and title cards burned in with `ffmpeg` `drawtext`. A `.webm` (VP9) copy is the fallback source. The transcript under the video says what each part shows, so it works without sound or sight of the captions.
+`media/setu-tour.mp4` (H.264, 1920x1080, about 4 MB, 75 seconds) is recorded from the real desktop app, not a mock-up:
 
-The hero loop is cut from the same raw recording, without captions, sped up 1.35 times and muted, so it can autoplay.
+1. **Record.** The debug build runs under a virtual display (Xvfb, 2560x1600 with `GDK_SCALE=2`, so the capture is HiDPI-sharp), driven with `xdotool` using eased mouse moves, against a local `sshd` with made-up hosts (`*.prod.example.com` in `/etc/hosts`). `ffmpeg -f x11grab` captures it, and the script logs chapter marks and every click with its time and position.
+2. **Edit.** A Pillow script draws each output frame and pipes it to `ffmpeg`. It puts the app in a window frame on the site's background, moves a virtual camera (eased pans and zooms between keyframes) onto whatever is happening, draws a ripple at each logged click, shows a chapter stepper on the left, and adds an animated intro and outro. Slow waits are sped up.
+3. **Encode.** H.264 (`-crf 26 -tune animation`, `+faststart`) and a VP9 `.webm` fallback, plus a poster frame.
 
-Re-record when a screen in it changes noticeably. Keep it near a minute, made-up data only, and check every frame for real addresses or keys before committing.
+The transcript under the video says what each chapter shows, so it works without sight of the captions. The hero loop is cut from the same raw recording, scaled to 1280x800, sped up 1.35 times and muted, so it can autoplay.
+
+Re-record when a screen in it changes noticeably. Keep it short (around a minute of app time), made-up data only, and check every frame for real addresses or keys before committing.
 
 ## Rules
 
 - **Only Community facts and public Enterprise positioning.** Never Enterprise code, customer names, prices that were not agreed, or screenshots of the private console.
 - **Same facts as the README.** When a feature, a system requirement or the roadmap changes, update the matching section of the site in the same pull request.
-- **Media stays small.** Keep each video under about 2 MB; it is in the repository history for good.
+- **Media stays small.** Keep each video under about 4 MB (the hero loop under 1 MB); it is in the repository history for good.
 - **Only the public GitHub API.** Every page asks it for the star count, and `download.html` also asks for the latest release to link the exact files, both without credentials or referrer. If either fails the count stays hidden and every button links to the release page. Fonts are served from the site. Add no other third-party requests (fonts, analytics, trackers) without an issue first.
 - Keep the layout working at phone width (no sideways scroll) and in light and dark.
 

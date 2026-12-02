@@ -866,6 +866,9 @@ pre .c { color: #6f737c; }
 .feature-grid.more h3 { font-size: 17px; }
 .feature-grid.more p { font-size: 14.5px; }
 .cta-section { padding-top: 40px; padding-bottom: 0; }
+.video-wrap.film { border-radius: 20px; overflow: hidden; box-shadow: var(--shadow-lg); background: #07080a; }
+.video-wrap.film video { width: 100%; aspect-ratio: 16 / 9; }
+.video-wrap.film .play { inset: 0; }
 .tour-steps li button span:not(.n) { grid-column: 2; }
 .nav-links a[aria-current="location"] { color: var(--text); }
 .copy-btn { margin-left: auto; }

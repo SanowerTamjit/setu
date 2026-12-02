@@ -400,33 +400,28 @@
     <section id="video">
       <div class="container">
         <div class="section-head center reveal">
-          <span class="kicker">One-minute film</span>
+          <span class="kicker">The tour</span>
           <h2>Watch it, start to finish.</h2>
-          <p class="lead">Recorded from the real app: connect, check the key, see secrets hidden, copy a file, watch it live and change the look.</p>
+          <p class="lead">Recorded from the real app in five short chapters: connect safely, see secrets hidden, copy a file, watch a server live, and make it yours.</p>
         </div>
-        <div class="video-wrap reveal">
-          <div class="window">
-            <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>Setu · one-minute tour</span></div>
-            <video controls playsinline preload="metadata" poster="media/setu-tour-poster.jpg" width="1280" height="800" data-film aria-describedby="video-transcript">
-              <source src="media/setu-tour.mp4" type="video/mp4">
-              <source src="media/setu-tour.webm" type="video/webm">
-              Your browser cannot play this video. <a href="media/setu-tour.mp4">Download it</a> instead.
-            </video>
-          </div>
+        <div class="video-wrap film reveal">
+          <video controls playsinline preload="metadata" poster="media/setu-tour-poster.jpg" width="1920" height="1080" data-film aria-describedby="video-transcript">
+            <source src="media/setu-tour.mp4" type="video/mp4">
+            <source src="media/setu-tour.webm" type="video/webm">
+            Your browser cannot play this video. <a href="media/setu-tour.mp4">Download it</a> instead.
+          </video>
           <button class="play" type="button" data-play hidden>
-            <span><i><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></i>Play the tour · 1:00</span>
+            <span><i><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></i>Play the tour · 1:15</span>
           </button>
         </div>
         <details class="transcript" id="video-transcript">
           <summary>What happens in the video</summary>
           <ol>
-            <li>Setu opens straight to a terminal on your computer.</li>
-            <li>Pick a saved server. The first time, Setu shows its host key so you can check it.</li>
-            <li>Trust it once and you are in. Setu stops you if that key ever changes.</li>
-            <li>Secrets in the output, like a database password and cloud keys, are covered. Copying still gives the real text.</li>
-            <li>Files: the server next to your computer. Select a backup and download it, with progress in the transfer queue.</li>
-            <li>Monitoring: live CPU, memory, disk and network for the server. Nothing is installed on it.</li>
-            <li>The command palette switches to the Ember theme, then Light.</li>
+            <li><b>Connect safely.</b> Setu opens to a terminal on your computer. Pick the saved server web-01: the first time, Setu shows its host key so you can check it, then you trust it and you are in. Setu stops you if that key ever changes.</li>
+            <li><b>Secrets stay hidden.</b> Printing the app's settings file shows the database password and cloud keys covered by bars. Copying still gives the real text.</li>
+            <li><b>Files, side by side.</b> Files opens your computer next to the server. Open the backups folder, select the newest backup and press Download; it shows in the transfer queue.</li>
+            <li><b>Live monitoring.</b> Watch web-01: CPU, memory, disk and network update live over SSH, and a CPU alert starts to build. Nothing is installed on the server.</li>
+            <li><b>Make it yours.</b> The command palette switches to the Ember theme, then Light.</li>
           </ol>
         </details>
       </div>
