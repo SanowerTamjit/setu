@@ -40,6 +40,25 @@
       });
       if (all && missionsDone) missionsDone.textContent = "All four done. That is the Setu way: checked, hidden, and asked before it runs.";
     }
+    // Mark the first mission not yet done; clicking it runs its command.
+    function markCurrent() {
+      if (!missionList) return;
+      var first = true;
+      MISSIONS.forEach(function (m) {
+        var li = missionList.querySelector('[data-mission="' + m + '"]');
+        if (!li) return;
+        var on = first && !done[m];
+        if (!done[m]) first = false;
+        li.classList.toggle("current", on);
+      });
+    }
+    if (missionList) {
+      missionList.addEventListener("click", function (e) {
+        var li = e.target.closest("li.current");
+        if (!li) return;
+        run(state.trusting ? "y" : NEXT[li.getAttribute("data-mission")]);
+      });
+    }
     function nextCommand() {
       for (var i = 0; i < MISSIONS.length; i++) {
         if (!done[MISSIONS[i]]) return NEXT[MISSIONS[i]];
@@ -198,6 +217,14 @@
       screen.appendChild(div);
     }
 
+    function welcome() {
+      line("Welcome to the Setu demo terminal. Nothing here runs on a real machine.", C.dim);
+      line("\u00a0", C.dim);
+      line("web-01 is a pretend server: its web server is down and its disk is filling up.", "");
+      line("First mission: connect to it. Click the highlighted command below, or type help.", C.hint);
+      line("\u00a0", C.dim);
+    }
+
     function currentPrompt() {
       return state.where === "remote" ? REMOTE : LOCAL;
     }
@@ -225,6 +252,7 @@
         });
         chips.appendChild(b);
       });
+      markCurrent();
       screen.scrollTop = screen.scrollHeight;
     }
 
@@ -285,13 +313,11 @@
       }
       if (missionsDone) missionsDone.textContent = "";
       screen.textContent = "";
-      line("Welcome to the Setu demo terminal. Nothing here runs on a real machine.", C.dim);
-      line("Click a suggestion below, or type help.", C.dim);
+      welcome();
       render();
     });
 
-    line("Welcome to the Setu demo terminal. Nothing here runs on a real machine.", C.dim);
-    line("Click a suggestion below, or type help.", C.dim);
+    welcome();
     render();
   }
 
@@ -323,6 +349,11 @@
     var list = root.querySelector("[data-steps]");
     var shotTitle = root.querySelector("[data-shot-title]");
     var live = root.querySelector("[data-live]");
+    var tabs = root.querySelector(".tour-tabs");
+    var count = root.querySelector("[data-tour-count]");
+    var pauseBtn = root.querySelector("[data-tour-pause]");
+    var zoom = root.querySelector("[data-tour-zoom]");
+    var zoomImg = root.querySelector("[data-tour-zoom-img]");
     var STEP_MS = 6500;
     var SAFE_IMG = /^[a-z0-9-]+\.png$/;
     var current = tasks[0];
@@ -383,6 +414,13 @@
       var s = steps[index];
       setImage(s);
       if (shotTitle) shotTitle.textContent = "Setu · " + s.title;
+      if (count) count.textContent = index + 1 + " / " + steps.length;
+      // Keep the chosen job in view in the tab strip (it scrolls on phones),
+      // without scrolling the page.
+      if (tabs && tabs.scrollWidth > tabs.clientWidth) {
+        var left = task.offsetLeft - tabs.offsetLeft - 16;
+        tabs.scrollTo({ left: Math.max(0, left), behavior: reduced ? "auto" : "smooth" });
+      }
 
       list.textContent = "";
       steps.forEach(function (st, j) {
@@ -396,10 +434,17 @@
         var t = document.createElement("b");
         t.textContent = st.title;
         var p = document.createElement("span");
+        p.className = "d";
         p.textContent = st.text;
         b.appendChild(n);
         b.appendChild(t);
         b.appendChild(p);
+        if (j === index) {
+          var sb = document.createElement("span");
+          sb.className = "bar";
+          sb.setAttribute("aria-hidden", "true");
+          b.appendChild(sb);
+        }
         b.addEventListener("click", function () {
           takeOver();
           show(task, j, true);
@@ -424,6 +469,8 @@
       var n = stepsOf(current).length || 1;
       var within = auto && visible ? Math.min(1, ((now || performance.now()) - started) / STEP_MS) : 1;
       bar.style.width = ((index + within) / n) * 100 + "%";
+      var stepBar = list.querySelector(".bar");
+      if (stepBar) stepBar.style.width = auto ? within * 100 + "%" : "0";
     }
 
     function loop(now) {
@@ -438,6 +485,82 @@
       auto = false;
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
+      if (pauseBtn) {
+        pauseBtn.setAttribute("aria-pressed", "true");
+        pauseBtn.setAttribute("aria-label", "Play the tour");
+      }
+      paintProgress();
+    }
+
+    function resume() {
+      auto = true;
+      if (pauseBtn) {
+        pauseBtn.setAttribute("aria-pressed", "false");
+        pauseBtn.setAttribute("aria-label", "Pause the tour");
+      }
+      started = performance.now();
+      if (visible && !raf) raf = requestAnimationFrame(loop);
+    }
+
+    function step(by) {
+      var steps = stepsOf(current);
+      var t = tasks.indexOf(current);
+      var i = index + by;
+      if (i >= steps.length) {
+        t = (t + 1) % tasks.length;
+        i = 0;
+      } else if (i < 0) {
+        t = (t - 1 + tasks.length) % tasks.length;
+        i = stepsOf(tasks[t]).length - 1;
+      }
+      show(tasks[t], i, true);
+    }
+
+    var prevBtn = root.querySelector("[data-tour-prev]");
+    var nextBtn = root.querySelector("[data-tour-next]");
+    if (prevBtn) prevBtn.addEventListener("click", function () { takeOver(); step(-1); });
+    if (nextBtn) nextBtn.addEventListener("click", function () { takeOver(); step(1); });
+    if (pauseBtn && !auto) {
+      pauseBtn.setAttribute("aria-pressed", "true");
+      pauseBtn.setAttribute("aria-label", "Play the tour");
+    }
+    if (pauseBtn) {
+      pauseBtn.addEventListener("click", function () {
+        if (auto) takeOver();
+        else resume();
+      });
+    }
+
+    // Click the screenshot to see it full size.
+    var zoomFrom = null;
+    function closeZoom() {
+      if (!zoom || !zoom.classList.contains("open")) return;
+      zoom.classList.remove("open");
+      if (zoomFrom && zoomFrom.focus) zoomFrom.focus({ preventScroll: true });
+    }
+    if (zoom && zoomImg) {
+      img.setAttribute("tabindex", "0");
+      img.setAttribute("role", "button");
+      img.setAttribute("aria-label", "Show the screenshot full size");
+      var openZoom = function () {
+        zoomFrom = document.activeElement;
+        zoomImg.src = img.src;
+        zoomImg.alt = img.alt;
+        zoom.setAttribute("tabindex", "-1");
+        zoom.classList.add("open");
+        zoom.focus({ preventScroll: true });
+      };
+      img.addEventListener("click", openZoom);
+      img.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openZoom();
+        }
+      });
+      zoom.addEventListener("click", closeZoom);
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") closeZoom();
+      });
     }
 
     tasks.forEach(function (t) {
@@ -459,7 +582,7 @@
     });
     // Touching the screenshot stops the autoplay too.
     root.addEventListener("pointerdown", function (e) {
-      if (e.target.closest(".tour-shot")) takeOver();
+      if (e.target.closest(".tour-shot") && !e.target.closest("[data-tour-pause]")) takeOver();
     });
     whenVisible(root, function (v) {
       visible = v;

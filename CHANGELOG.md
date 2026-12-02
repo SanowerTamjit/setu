@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The website has a one-minute video of the real app, a try-it terminal you can play with in the browser, and a step-by-step tour of what you can do with Setu.
 - A redesigned website: the app in motion in the hero, live feature cards, missions in the try-it terminal, a tour that plays on its own, a search box (Ctrl+K or ⌘K), and new Enterprise and Download pages that work on phones and in light and dark.
 - A new video tour on the website: sharper, in five chapters, with the app framed and the camera zooming in on each step.
+- The website's try-it terminal and tour work better: the next mission is highlighted and can be clicked, the terminal no longer jumps around, the tour has back, next and pause buttons, every job fits on screen, screenshots are no longer cropped and open full size, and the step numbers draw correctly.
 
 ## [0.1.0] - 2026-12-01
 
