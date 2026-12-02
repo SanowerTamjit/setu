@@ -3,15 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src https://api.github.com; media-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <title>Setu Enterprise: SSO, access control and audit for Setu</title>
-  <meta name="description" content="Setu Enterprise adds single sign-on, SCIM, access rules, just-in-time access, session recording, tamper-evident audit and signed command policy to Setu, from a self-hosted control plane.">
-  <meta property="og:title" content="Setu Enterprise: SSO, access control and audit for Setu">
-  <meta property="og:description" content="Setu Enterprise adds single sign-on, SCIM, access rules, just-in-time access, session recording, tamper-evident audit and signed command policy to Setu, from a self-hosted control plane.">
-  <meta property="og:image" content="images/layout-studio.png">
+  <meta name="theme-color" content="#07080a">
+  <title>Setu Enterprise: governance for teams</title>
+  <meta name="description" content="Setu Enterprise adds single sign-on, access rules, just-in-time access, session recording, tamper-evident audit and signed command policy to the open-source Setu, from a control plane you host yourself.">
+  <meta property="og:title" content="Setu Enterprise: governance for teams">
+  <meta property="og:description" content="Setu Enterprise adds single sign-on, access rules, just-in-time access, session recording, tamper-evident audit and signed command policy to the open-source Setu, from a control plane you host yourself.">
+  <meta property="og:image" content="media/hero-poster.jpg">
   <meta property="og:type" content="website">
   <link rel="icon" href="assets/icon-128.png" type="image/png">
+  <link rel="preload" href="assets/fonts/inter-extrabold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/site.css">
   <script src="assets/theme.js"></script>
   <script src="assets/site.js" defer></script>
@@ -19,94 +21,108 @@
 <body>
   <a class="skip" href="#main">Skip to content</a>
 
-  <header class="site-header">
-    <nav class="wrap nav" aria-label="Main">
+  <header class="nav" data-nav>
+    <div class="container">
       <a class="brand" href="./"><img src="assets/icon-128.png" alt="" width="30" height="30">SETU</a>
       <ul class="nav-links" id="nav-links">
         <li><a href="./#features">Features</a></li>
+        <li><a href="./#try">Try it</a></li>
+        <li><a href="./#tour">Tour</a></li>
         <li><a href="./#security">Security</a></li>
         <li><a href="enterprise.html" aria-current="page">Enterprise</a></li>
         <li><a href="https://github.com/SanowerTamjit/setu/blob/master/docs/user/README.md">Docs</a></li>
-        <li><a href="https://github.com/SanowerTamjit/setu">GitHub</a></li>
       </ul>
       <div class="nav-actions">
-        <a class="btn btn-primary btn-sm" href="download.html">Download</a>
+        <button class="search-btn" type="button" data-palette-open aria-label="Search the site (Ctrl+K)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <span class="lbl">Search</span><kbd data-kbd>Ctrl K</kbd>
+        </button>
+        <a class="btn btn-glass btn-sm gh-stars" href="https://github.com/SanowerTamjit/setu" aria-label="Setu on GitHub">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.53 2.35 1.09 2.92.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.56 9.56 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></svg>
+          Star<span data-stars></span>
+        </a>
         <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg>
         </button>
+        <a class="btn btn-primary btn-sm" href="download.html">Download</a>
         <button class="icon-btn menu-btn" type="button" data-menu aria-label="Menu" aria-expanded="false" aria-controls="nav-links">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
         </button>
       </div>
-    </nav>
+    </div>
   </header>
 
   <main id="main">
-    <section class="hero">
-      <div class="wrap">
-        <div class="hero-text">
-          <span class="eyebrow teal">Setu Enterprise</span>
-          <h1>Give your whole team Setu, and keep control of production.</h1>
-          <p class="lead">Setu Enterprise adds what an organization needs on top of the free Community app: single sign-on, access rules, just-in-time access, session recording, tamper-evident audit and signed command policy, run from a control plane you host yourself.</p>
-          <div class="cta-row">
-            <a class="btn btn-primary" href="#contact">Talk to us</a>
-            <a class="btn btn-ghost" href="#how">How it works</a>
-          </div>
-          <p class="cta-note">Self-hosted. Works air-gapped. Your servers and your audit trail stay on your network.</p>
+    <section class="page-hero">
+      <div class="bg-grid" aria-hidden="true"></div>
+      <div class="glow a" aria-hidden="true"></div>
+      <div class="glow b" aria-hidden="true"></div>
+      <div class="container">
+        <span class="kicker teal reveal">Setu Enterprise</span>
+        <h1 class="display reveal">Give your whole team Setu. <span class="grad">Keep control of production.</span></h1>
+        <p class="lead reveal">Everything in the free Community app, plus what an organization needs: single sign-on, access rules, just-in-time access, session recording, tamper-evident audit and signed command policy, from a control plane you host yourself.</p>
+        <div class="hero-ctas reveal">
+          <a class="btn btn-primary btn-lg" href="#contact">Talk to us</a>
+          <a class="btn btn-glass btn-lg" href="#how">How it works</a>
+        </div>
+        <div class="hero-meta left reveal">
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Self-hosted</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Works air-gapped</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Audit stays on your network</span>
         </div>
       </div>
     </section>
 
-    <section class="section-alt" id="capabilities">
-      <div class="wrap">
-        <div class="section-head">
-          <span class="eyebrow">Capabilities</span>
-          <h2>Control, audit and scale, without slowing anyone down.</h2>
-          <p class="lead">Your engineers keep the Setu they already know. Admins get one place to decide who reaches which hosts, and a record of what happened.</p>
+    <section id="capabilities">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="kicker">Capabilities</span>
+          <h2>Control and audit, <span class="grad">without slowing anyone down.</span></h2>
+          <p class="lead">Engineers keep the Setu they already know. Admins get one place to decide who reaches which hosts, and a record of what happened.</p>
         </div>
-        <div class="grid grid-3">
-          <div class="card">
-            <div class="ico teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M17 11l2 2 4-4"/></svg></div>
+        <div class="feature-grid">
+          <div class="card reveal">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M17 11l2 2 4-4"/></svg></div>
             <h3>Single sign-on and SCIM</h3>
             <p>People sign in to the desktop app with your identity provider (OpenID Connect). SCIM adds and removes them as your directory changes.</p>
           </div>
-          <div class="card">
-            <div class="ico teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"/></svg></div>
+          <div class="card reveal">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"/></svg></div>
             <h3>Access rules</h3>
             <p>People, teams and default-deny rules for which logins reach which hosts. The app checks them before every connection.</p>
           </div>
-          <div class="card">
-            <div class="ico teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+          <div class="card reveal">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
             <h3>Just-in-time access</h3>
             <p>Ask for a production host for an hour from the app. An admin approves or denies in the console, and can end access early.</p>
           </div>
-          <div class="card">
-            <div class="ico teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/></svg></div>
+          <div class="card reveal">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/></svg></div>
             <h3>Session recording</h3>
             <p>Terminal sessions on the hosts you tag are recorded, with a notice to the person, and played back in the console.</p>
           </div>
-          <div class="card">
-            <div class="ico teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h4M15 7h4a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-4M8 12h8"/></svg></div>
+          <div class="card reveal">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h4M15 7h4a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-4M8 12h8"/></svg></div>
             <h3>Tamper-evident audit</h3>
             <p>Who connected where, when and with what outcome, in a hash chain that shows if a record is changed. No secrets, no command output.</p>
           </div>
-          <div class="card">
-            <div class="ico teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h6M17 15l3 3-3 3"/></svg></div>
+          <div class="card reveal">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h6M17 15l3 3-3 3"/></svg></div>
             <h3>SIEM streaming</h3>
             <p>Audit events stream to Splunk, Elasticsearch, Datadog or syslog, and catch up after an outage.</p>
           </div>
-          <div class="card">
-            <div class="ico teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/><path d="M9 15l2 2 4-4"/></svg></div>
+          <div class="card reveal">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/><path d="M9 15l2 2 4-4"/></svg></div>
             <h3>Signed command policy</h3>
             <p>Allow and deny rules signed by an admin key, checked before workflow steps and multi-host commands. A policy with a bad signature is refused.</p>
           </div>
-          <div class="card">
-            <div class="ico teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></div>
+          <div class="card reveal">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></div>
             <h3>Admin console</h3>
             <p>A web console for people, teams, rules, devices, access requests, recordings and the audit log, usable from a phone.</p>
           </div>
-          <div class="card">
-            <div class="ico teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/></svg></div>
+          <div class="card reveal">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/></svg></div>
             <h3>Offline licensing</h3>
             <p>A signed licence file, checked without any network call. If it expires, people fall back to Community and keep reaching their hosts.</p>
           </div>
@@ -115,53 +131,75 @@
     </section>
 
     <section id="how">
-      <div class="wrap">
-        <div class="section-head">
-          <span class="eyebrow">How it works</span>
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="kicker teal">How it works</span>
           <h2>Builds on Community. Never a fork.</h2>
           <p class="lead">Enterprise is the same Setu app with governance switched on, talking to one small control plane on your own server.</p>
         </div>
-        <div class="diagram" aria-label="Setu desktop apps talk to a self-hosted control plane, which connects to your identity provider and your SIEM">
-          <div>
-            <div class="node"><strong>Setu desktop</strong><span>On every engineer's computer</span></div>
-            <div class="node"><strong>Your hosts</strong><span>Reached over SSH as today</span></div>
-          </div>
-          <div class="arrow" aria-hidden="true">⇄</div>
-          <div class="node core"><strong>Setu control plane</strong><span>One binary on your server, with SQLite. Access rules, policy, audit, recordings and the admin console.</span></div>
-          <div class="arrow" aria-hidden="true">⇄</div>
-          <div>
-            <div class="node"><strong>Identity provider</strong><span>OpenID Connect and SCIM</span></div>
-            <div class="node"><strong>SIEM</strong><span>Splunk, Elastic, Datadog, syslog</span></div>
-          </div>
+        <div class="card arch reveal">
+          <svg viewBox="0 0 1000 340" role="img" aria-label="Setu desktop apps talk to a self-hosted control plane, which connects to your identity provider and your SIEM. Hosts are still reached over SSH from each desktop.">
+            <defs>
+              <linearGradient id="arch-grad" x1="0" x2="1" y1="0" y2="0">
+                <stop offset="0" stop-color="#ffc35e"/>
+                <stop offset="0.55" stop-color="#ff7f50"/>
+                <stop offset="1" stop-color="#38d3c1"/>
+              </linearGradient>
+            </defs>
+            <path class="wire" d="M260 80 C 320 80, 310 140, 370 140"/>
+            <path class="wire" d="M140 125 L140 215"/>
+            <path class="wire" d="M630 140 C 690 140, 680 80, 740 80"/>
+            <path class="wire" d="M630 200 C 690 200, 680 260, 740 260"/>
+            <path class="flow" d="M260 80 C 320 80, 310 140, 370 140"/>
+            <path class="flow f2" d="M140 125 L140 215"/>
+            <path class="flow f3" d="M630 140 C 690 140, 680 80, 740 80"/>
+            <path class="flow f4" d="M630 200 C 690 200, 680 260, 740 260"/>
+            <rect class="box" x="20" y="35" width="240" height="90" rx="14"/>
+            <text class="t1" x="40" y="72">Setu desktop</text><text class="t2" x="40" y="98">on each engineer's computer</text>
+            <rect class="box" x="20" y="215" width="240" height="90" rx="14"/>
+            <text class="t1" x="40" y="252">Your hosts</text><text class="t2" x="40" y="278">reached over SSH, as today</text>
+            <text class="t2" x="152" y="174">SSH</text>
+            <rect class="box core" x="370" y="95" width="260" height="150" rx="16"/>
+            <text class="t1" x="392" y="136">Setu control plane</text><text class="t2" x="392" y="164">one binary + SQLite</text><text class="t2" x="392" y="190">rules · policy · audit</text><text class="t2" x="392" y="214">recordings · admin console</text>
+            <rect class="box" x="740" y="35" width="240" height="90" rx="14"/>
+            <text class="t1" x="760" y="72">Identity provider</text><text class="t2" x="760" y="98">OpenID Connect · SCIM</text>
+            <rect class="box" x="740" y="215" width="240" height="90" rx="14"/>
+            <text class="t1" x="760" y="252">SIEM</text><text class="t2" x="760" y="278">Splunk · Elastic · Datadog</text>
+          </svg>
+          <ol class="arch-list">
+            <li><b>Setu desktop</b><span>On each engineer's computer. Hosts are still reached over SSH, as today.</span></li>
+            <li><b>Setu control plane</b><span>One binary with SQLite on your server: rules, policy, audit, recordings and the admin console.</span></li>
+            <li><b>Identity provider and SIEM</b><span>OpenID Connect and SCIM in; audit events out to Splunk, Elastic, Datadog or syslog.</span></li>
+          </ol>
         </div>
-        <div class="grid grid-3 mt-40">
-          <div class="card"><h3>Fail open for access</h3><p>A missing or expired licence, or an unreachable control plane, never locks people out of their own hosts.</p></div>
-          <div class="card"><h3>Fail closed for policy</h3><p>A command policy that is altered or badly signed is refused, not ignored, and the app says why.</p></div>
-          <div class="card"><h3>Your data stays yours</h3><p>The control plane runs on your network and works air-gapped. Audit records hold who, what, where and when, never secrets.</p></div>
+        <div class="principles">
+          <div class="card reveal"><h3>Fail open for access</h3><p>A missing or expired licence, or an unreachable control plane, never locks people out of their own hosts.</p></div>
+          <div class="card reveal"><h3>Fail closed for policy</h3><p>A command policy that is altered or badly signed is refused, not ignored, and the app says why.</p></div>
+          <div class="card reveal"><h3>Your data stays yours</h3><p>The control plane runs on your network and works air-gapped. Audit records hold who, what, where and when, never secrets.</p></div>
         </div>
       </div>
     </section>
 
-    <section class="section-alt">
-      <div class="wrap">
-        <div class="section-head center">
-          <span class="eyebrow">Compare</span>
+    <section id="compare">
+      <div class="container">
+        <div class="section-head center reveal">
+          <span class="kicker">Compare</span>
           <h2>Community or Enterprise</h2>
           <p class="lead">Features never move from Community to a paid edition. Enterprise only adds.</p>
         </div>
-        <div class="table-wrap">
+        <div class="table reveal">
           <table>
-            <thead><tr><th scope="col">Feature</th><th scope="col" class="c">Community</th><th scope="col" class="c">Enterprise</th></tr></thead>
+            <thead><tr><th scope="col">Feature</th><th scope="col">Community</th><th scope="col">Enterprise</th></tr></thead>
             <tbody>
-              <tr><td>Terminal, SSH, SFTP, tunnels, network tools</td><td class="yes">✓</td><td class="yes">✓</td></tr>
-              <tr><td>Hosts, vault, monitoring, server management</td><td class="yes">✓</td><td class="yes">✓</td></tr>
-              <tr><td>Workflows, packs, CLI, opt-in assistant</td><td class="yes">✓</td><td class="yes">✓</td></tr>
-              <tr><td>Single sign-on and SCIM provisioning</td><td class="no">–</td><td class="yes">✓</td></tr>
-              <tr><td>Access rules and just-in-time access</td><td class="no">–</td><td class="yes">✓</td></tr>
-              <tr><td>Session recording</td><td class="no">–</td><td class="yes">✓</td></tr>
-              <tr><td>Tamper-evident audit and SIEM streaming</td><td class="no">–</td><td class="yes">✓</td></tr>
-              <tr><td>Signed command policy and central rollout</td><td class="no">–</td><td class="yes">✓</td></tr>
-              <tr><td>Admin console and offline licensing</td><td class="no">–</td><td class="yes">✓</td></tr>
+              <tr><td>Terminal, SSH, SFTP, tunnels, network tools</td><td class="y">✓</td><td class="y">✓</td></tr>
+              <tr><td>Hosts, vault, monitoring, server management</td><td class="y">✓</td><td class="y">✓</td></tr>
+              <tr><td>Workflows, packs, CLI, opt-in assistant</td><td class="y">✓</td><td class="y">✓</td></tr>
+              <tr><td>Single sign-on and SCIM provisioning</td><td class="n">–</td><td class="y">✓</td></tr>
+              <tr><td>Access rules and just-in-time access</td><td class="n">–</td><td class="y">✓</td></tr>
+              <tr><td>Session recording</td><td class="n">–</td><td class="y">✓</td></tr>
+              <tr><td>Tamper-evident audit and SIEM streaming</td><td class="n">–</td><td class="y">✓</td></tr>
+              <tr><td>Signed command policy and central rollout</td><td class="n">–</td><td class="y">✓</td></tr>
+              <tr><td>Admin console and offline licensing</td><td class="n">–</td><td class="y">✓</td></tr>
               <tr><td>License</td><td>Apache-2.0</td><td>Commercial</td></tr>
             </tbody>
           </table>
@@ -169,28 +207,30 @@
       </div>
     </section>
 
-    <section id="contact">
-      <div class="wrap">
-        <div class="contact">
-          <span class="eyebrow teal">Early access</span>
-          <h2>Bring Setu to your team.</h2>
+    <section class="cta-section" id="contact">
+      <div class="container">
+        <div class="cta-final reveal">
+          <div class="glow a" aria-hidden="true"></div>
+          <div class="glow b" aria-hidden="true"></div>
+          <span class="kicker teal">Early access</span>
+          <h2>Bring Setu to <span class="grad">your team.</span></h2>
           <p class="lead">Setu Enterprise is in early access with design partners. Tell us about your team and the hosts you look after, and we will set up a trial.</p>
-          <p class="cta-note">This opens a public discussion on GitHub, so please leave out anything confidential; we will move to a private channel from there.</p>
-          <div class="cta-row">
-            <a class="btn btn-primary" href="https://github.com/SanowerTamjit/setu/discussions/new?category=enterprise">Talk to us on GitHub</a>
-            <a class="btn btn-ghost" href="download.html">Try Community first</a>
+          <div class="hero-ctas">
+            <a class="btn btn-primary btn-lg" href="https://github.com/SanowerTamjit/setu/discussions/new?category=enterprise">Talk to us on GitHub</a>
+            <a class="btn btn-glass btn-lg" href="download.html">Try Community first</a>
           </div>
+          <p class="tiny mt-20">This opens a public discussion on GitHub, so please leave out anything confidential; we will move to a private channel from there.</p>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="wrap">
+  <footer class="footer">
+    <div class="container">
       <div class="footer-grid">
-        <div>
+        <div class="about">
           <a class="brand" href="./"><img src="assets/icon-128.png" alt="" width="30" height="30">SETU</a>
-          <p class="muted">The open-source terminal, SSH client and ops workbench.</p>
+          <p>The open-source terminal, SSH client and ops workbench. Made in the open, for people who look after servers.</p>
         </div>
         <div>
           <h4>Product</h4>
@@ -218,8 +258,22 @@
           </ul>
         </div>
       </div>
-      <p class="footer-base">Setu Community is licensed under the Apache License 2.0. “Setu” and the Setu logo are trademarks of the project.</p>
+      <div class="footer-base">
+        <span>Setu Community is licensed under the Apache License 2.0.</span>
+        <span>“Setu” and the Setu logo are trademarks of the project.</span>
+      </div>
     </div>
   </footer>
+
+  <div class="palette" data-palette role="dialog" aria-modal="true" aria-label="Search the site">
+    <div class="palette-box">
+      <div class="palette-input">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input type="text" data-palette-input placeholder="Jump to a section, page or action…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-label="Search">
+      </div>
+      <ul class="palette-list" id="palette-list" role="listbox" data-palette-list></ul>
+      <div class="palette-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span></div>
+    </div>
+  </div>
 </body>
 </html>
