@@ -34,6 +34,13 @@ describe("sanitize", () => {
     expect(s.features).toEqual({ pasteGuard: false });
   });
 
+  it("keeps update choices only when they are plain values", () => {
+    expect(DEFAULTS.updateAutoCheck).toBe(false);
+    const ok = sanitize({ updateAutoCheck: true, updateLastCheck: 1700000000000, updateSkipped: "0.2.0" });
+    expect([ok.updateAutoCheck, ok.updateLastCheck, ok.updateSkipped]).toEqual([true, 1700000000000, "0.2.0"]);
+    const bad = sanitize({ updateAutoCheck: "yes", updateLastCheck: -5, updateSkipped: "<img src=x>" });
+    expect([bad.updateAutoCheck, bad.updateLastCheck, bad.updateSkipped]).toEqual([false, 0, ""]);
+  });
   it("drops malformed shell profiles and non-string environment values", () => {
     const s = sanitize({
       shellProfiles: [

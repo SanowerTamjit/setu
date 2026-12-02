@@ -14,6 +14,7 @@ Open Settings with **Ctrl+,**, the gear at the bottom of the rail (Classic) or a
 | **Features** | Turn newer features on or off (below) | |
 | **Prompts** | Terminal colour schemes from other terminals; which prompt tools this computer uses | [Appearance](appearance.md#settings--prompts) |
 | **Packs** | Your role, installed packs, install a pack from a file | [Snippets and packs](packs.md) |
+| **Updates** | Check for a new version, install it, check once a day | [Updates](updates.md) |
 
 ## Features
 
@@ -33,6 +34,7 @@ Newer features ship behind switches, so if one misbehaves on your computer you c
 | Server management | Hides the Server view |
 | Work memory and automation suggestions | Hides the Memory tab and stops all remembering |
 | Prompt themes | No built-in Nerd Font symbols, Unicode 11 widths or imported colour schemes |
+| Updates (stable channel) | Hides Settings → Updates and stops daily checks |
 
 **Use the defaults** clears your choices. Security protections are never behind a switch.
 

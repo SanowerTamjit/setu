@@ -29,3 +29,6 @@ id_ed25519*
 
 # Release builds collected by scripts/release/collect.sh
 release-out/
+
+# Python bytecode from the release script tests
+__pycache__/

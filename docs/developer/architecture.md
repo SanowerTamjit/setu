@@ -61,6 +61,7 @@ Crates do not know about Tauri. Anything a crate needs from the outside (the env
 | `nettools.rs` | Port check, DNS lookup, ping and Wake-on-LAN, here or through a saved host |
 | `memory.rs` | Work memory |
 | `packs.rs`, `color_schemes.rs`, `prompts.rs` | Packs (built-in ones, and the `setu-pack` store), colour scheme import, prompt tool detection |
+| `updates.rs` | Stable-channel updates: the check, the signed download and the install (on `tauri-plugin-updater`), see [Releasing](releasing.md#updates-the-updater-key-all-platforms) |
 | `extensions.rs` | The settings page a build with extensions adds |
 
 The full list, with what each command checks, is in [IPC commands](ipc-commands.md).

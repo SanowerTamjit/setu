@@ -1181,3 +1181,37 @@ export function assistantAsk(id: number, turns: AssistantTurn[], onEvent: (e: As
   channel.onmessage = onEvent;
   return invoke<void>("assistant_ask", { id, turns, onEvent: channel });
 }
+
+// ---- Updates (updates.rs) ----------------------------------------------
+
+export type UpdateInstaller = "appImage" | "deb" | "rpm" | "app" | "msi" | "nsis";
+export type UpdateSupport = { kind: "ready"; installer: UpdateInstaller } | { kind: "noKey" } | { kind: "notPackaged" };
+export interface UpdateStatus {
+  version: string;
+  channel: "stable";
+  support: UpdateSupport;
+  /** The manifest address, shown so people know what is contacted. */
+  source: string | null;
+}
+export interface UpdateInfo {
+  version: string;
+  current: string;
+  date: string | null;
+  notes: string | null;
+}
+export interface UpdateInstalled {
+  version: string;
+  restart: boolean;
+  /** Set when the package was saved to Downloads instead of installed. */
+  savedTo: string | null;
+}
+export interface UpdateProgress {
+  received: number;
+  total: number | null;
+}
+export const updateStatus = () => invoke<UpdateStatus>("update_status");
+/** Reads the stable channel's manifest; null means up to date. */
+export const updateCheck = () => invoke<UpdateInfo | null>("update_check");
+/** Downloads, verifies and installs what the last check found. */
+export const updateInstall = () => invoke<UpdateInstalled>("update_install");
+export const updateRestart = () => invoke<void>("update_restart");

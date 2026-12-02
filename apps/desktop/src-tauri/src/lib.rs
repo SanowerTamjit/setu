@@ -22,6 +22,7 @@ mod session;
 mod ssh;
 mod terminals;
 mod tunnels;
+mod updates;
 mod vault;
 mod windows;
 mod workflows;
@@ -74,6 +75,7 @@ pub fn run_with(extensions: Extensions) {
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(extensions)
         .manage(terminals::Terminals::default())
         .manage(hosts::Hosts::from_env())
@@ -92,6 +94,7 @@ pub fn run_with(extensions: Extensions) {
         .manage(problems::Problems::from_env())
         .manage(assistant::Assistant::from_env())
         .manage(packs::PackLinks::default())
+        .manage(updates::Updates::default())
         .setup(|app| {
             use tauri::{Emitter, Manager};
             {
@@ -261,6 +264,10 @@ pub fn run_with(extensions: Extensions) {
             server::server_process_signal,
             server::server_disks,
             server::server_folder_sizes,
+            updates::update_status,
+            updates::update_check,
+            updates::update_install,
+            updates::update_restart,
         ])
         .run(tauri::generate_context!())
         .expect("error while running the Setu desktop app");

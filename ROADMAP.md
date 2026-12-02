@@ -26,7 +26,7 @@ Phase 2 turns the MVP into a 1.0 that people can run every day: the networking, 
 | 6 | Problems and health panel: findings from checks across hosts in one list | 20 | Built on monitoring and workflow checks; read-only check over SSH |
 | 7 | AI assistant (opt-in, off by default, bring your own model) with secret redaction | 23 | Never runs a command without you. First part built: Assistant view, OpenAI-compatible and Anthropic providers, scrubbing with a preview, risk labels |
 | 8 | Package format v1 and `setu://install` links for packs | 21, 24 | Data only, signed. Built: signed packages (`.setupack`), publisher pinning, `setu pack`, `setu://install` links (experimental) |
-| 9 | Stable release channel and auto-update | — | Signed builds on all three platforms |
+| 9 | Stable release channel and auto-update | — | Signed builds on all three platforms. Built: Settings → Updates, signed update packages checked against a key built into the app (works before OS code signing), `latest.json` on each release |
 
 The P2 gate: a stable, signed 1.0 on macOS, Linux and Windows, with tunnels, monitoring and server management usable without reading the docs.
 

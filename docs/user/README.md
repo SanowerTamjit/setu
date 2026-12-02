@@ -28,6 +28,7 @@ Setu is a free, open-source terminal, SSH client and ops workbench for macOS, Li
 | [Snippets and packs](packs.md) | Your role, ready-made commands, installing a pack |
 | [Workflows and the task board](workflows.md) | Run commands on many servers with approvals and failure branches; a To do / Doing / Done board |
 | [Work memory](work-memory.md) | Opt-in: Setu notices repeated work and suggests workflows and snippets |
+| [Updates](updates.md) | Checking for a new version and installing it, how updates are checked before they install, daily checks |
 | [The command line](cli.md) | `setu doctor`, `setu hosts`, `setu hosts import`, `setu paths` |
 
 ## Reference

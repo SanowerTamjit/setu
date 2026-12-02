@@ -40,6 +40,9 @@ jobs:
       # Checks the tag and changelog logic, and that this commit's version
       # has a dated CHANGELOG.md section (so it could be tagged as is).
       - run: scripts/release/version_test.sh
+      # The update manifest: every package's signature is checked against
+      # the key built into the app before latest.json is written.
+      - run: python3 scripts/release/updater_manifest_test.py
 
   ui:
     name: Desktop UI (typecheck, unit tests, build)

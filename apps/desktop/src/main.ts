@@ -18,6 +18,7 @@ import "./settings-shells";
 import "./settings-features";
 import "./settings-prompts";
 import "./settings-assistant";
+import { bindStatusButton, startDailyChecks } from "./updates";
 import { registerExtensionPanel } from "./settings-extension";
 import { glyphTestCard, preloadSymbols, promptThemesOn } from "./prompt-themes";
 import { pasteAllowed } from "./paste-guard";
@@ -59,6 +60,7 @@ const sidebarButton = document.getElementById("sidebar-button") as HTMLButtonEle
 sidebarButton.replaceChildren(icon("sidebar", 16));
 const statusVault = document.getElementById("status-vault") as HTMLButtonElement;
 const statusFiles = document.getElementById("status-files") as HTMLButtonElement;
+const statusUpdate = document.getElementById("status-update") as HTMLButtonElement;
 statusFiles.onclick = () => void openFiles();
 
 const tabs: Tab[] = [];
@@ -611,12 +613,12 @@ if (isMainWindow && enabled("problems")) {
 }
 
 /** Pieces both layouts show, and where Classic keeps them. */
-const shared = [sidebarEl, menuEl, statusVault, document.getElementById("status-prefix")!].map((node) => ({
+const shared = [sidebarEl, menuEl, statusVault, document.getElementById("status-prefix")!, statusUpdate].map((node) => ({
   node,
   parent: node.parentElement!,
   next: node.nextSibling,
 }));
-const studioSlots = [studio.hostsSlot, studio.menuSlot, studio.statusSlot, studio.prefixSlot];
+const studioSlots = [studio.hostsSlot, studio.menuSlot, studio.statusSlot, studio.prefixSlot, studio.statusSlot];
 let layout: LayoutName = "classic";
 
 function applyLayout(next: LayoutName) {
@@ -896,6 +898,7 @@ for (const c of [
   { id: "find.open", title: "Find in scrollback", category: "Terminal", when: isTerminal, run: () => terminalOf(active)?.findBar.open() },
   { id: "files.open", title: "Open Files (SFTP) on this server", category: "Files", when: isRemote, run: () => openFiles() },
   { id: "settings.open", title: "Open settings", category: "Settings", keywords: "preferences options", run: () => openSettings().then(() => active?.focus()) },
+  { id: "settings.updates", title: "Check for updates", category: "Settings", keywords: "update upgrade new version release", when: () => enabled("updates"), run: () => openSettings("updates").then(() => active?.focus()) },
   { id: "settings.shells", title: "Shell profiles", category: "Settings", keywords: "wsl environment variables folder default shell", run: () => openSettings("shells").then(() => active?.focus()) },
   {
     id: "terminal.copy",
@@ -1215,6 +1218,9 @@ async function boot() {
   applyKeymap();
   // After settings: whether install links are on is a feature flag.
   startPackLinks();
+  bindStatusButton(statusUpdate);
+  // One window checks: the main one, and only if daily checks are turned on.
+  if (isMainWindow) startDailyChecks();
   if (detachedToken !== null && (await receiveTab(detachedToken))) {
     restoring = false;
     renderTabs();
