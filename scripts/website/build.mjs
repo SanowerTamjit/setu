@@ -50,7 +50,10 @@ for (const page of pages) {
   if (/\sstyle="/i.test(html)) where('inline style="" (blocked by the CSP)');
   if (/CONTACT_EMAIL|TODO|lorem ipsum/i.test(html)) where("placeholder left in the page");
 
-  for (const [, attr, value] of html.matchAll(/\s(href|src)="([^"]*)"/g)) {
+  // The task tour names its screenshots in data-img (relative to images/).
+  const refs = [...html.matchAll(/\s(href|src|poster)="([^"]*)"/g)].map((m) => [m[1], m[2]]);
+  for (const [, img] of html.matchAll(/\sdata-img="([^"]*)"/g)) refs.push(["data-img", `images/${img}`]);
+  for (const [attr, value] of refs) {
     if (/^(https?:|mailto:|#)/.test(value)) continue;
     if (/^(javascript:|data:|\/\/)/i.test(value)) {
       where(`${attr}="${value}" is not allowed`);
