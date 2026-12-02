@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Download Setu for macOS, Linux and Windows</title>
+  <meta name="description" content="Download the free, open-source Setu terminal and ops workbench for macOS, Linux and Windows.">
+  <meta property="og:title" content="Download Setu for macOS, Linux and Windows">
+  <meta property="og:description" content="Download the free, open-source Setu terminal and ops workbench for macOS, Linux and Windows.">
+  <meta property="og:image" content="images/layout-studio.png">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="assets/icon-128.png" type="image/png">
+  <link rel="stylesheet" href="assets/site.css">
+  <script src="assets/theme.js"></script>
+  <script src="assets/site.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <nav class="wrap nav" aria-label="Main">
+      <a class="brand" href="./"><img src="assets/icon-128.png" alt="" width="30" height="30">SETU</a>
+      <ul class="nav-links" id="nav-links">
+        <li><a href="./#features">Features</a></li>
+        <li><a href="./#security">Security</a></li>
+        <li><a href="enterprise.html">Enterprise</a></li>
+        <li><a href="https://github.com/SanowerTamjit/setu/blob/master/docs/user/README.md">Docs</a></li>
+        <li><a href="https://github.com/SanowerTamjit/setu">GitHub</a></li>
+      </ul>
+      <div class="nav-actions">
+        <a class="btn btn-primary btn-sm" href="download.html">Download</a>
+        <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg>
+        </button>
+        <button class="icon-btn menu-btn" type="button" data-menu aria-label="Menu" aria-expanded="false" aria-controls="nav-links">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="wrap">
+        <div class="hero-text">
+          <span class="eyebrow">Download</span>
+          <h1>Get Setu <span data-version>0.1.0</span></h1>
+          <p class="lead">Free and open source, for macOS, Linux and Windows. Pick the file for your system; the one for this computer is marked.</p>
+        </div>
+
+        <div class="os-pick mt-40">
+          <div class="os" data-os="macos">
+            <span class="mine-tag">This computer</span>
+            <h3>macOS</h3>
+            <p class="req">Intel (10.13 or newer) and Apple silicon (11 or newer), one universal app.</p>
+            <div class="files">
+              <a class="btn btn-primary" data-asset="macos-universal.dmg">Download .dmg <small>universal</small></a>
+            </div>
+          </div>
+          <div class="os" data-os="windows">
+            <span class="mine-tag">This computer</span>
+            <h3>Windows</h3>
+            <p class="req">Windows 10 and 11, x64.</p>
+            <div class="files">
+              <a class="btn btn-primary" data-asset="windows-x86_64.setup.exe">Installer <small>.exe</small></a>
+              <a class="btn btn-ghost" data-asset="windows-x86_64.msi">Windows Installer <small>.msi</small></a>
+            </div>
+          </div>
+          <div class="os" data-os="linux">
+            <span class="mine-tag">This computer</span>
+            <h3>Linux</h3>
+            <p class="req">x86_64: Ubuntu 22.04, Debian 12, Fedora 36 or newer.</p>
+            <div class="files">
+              <a class="btn btn-primary" data-asset="linux-x86_64.deb">Debian, Ubuntu <small>.deb</small></a>
+              <a class="btn btn-ghost" data-asset="linux-x86_64.rpm">Fedora, RHEL <small>.rpm</small></a>
+              <a class="btn btn-ghost" data-asset="linux-x86_64.AppImage">Any distribution <small>.AppImage</small></a>
+            </div>
+          </div>
+        </div>
+        <p class="cta-note mt-20">All files, checksums and older versions are on the <a href="https://github.com/SanowerTamjit/setu/releases/latest">release page</a>. Want the newest changes? The <a href="https://github.com/SanowerTamjit/setu/releases/tag/nightly">nightly build</a> is rebuilt from the main branch every night and may be less stable.</p>
+      </div>
+    </section>
+
+    <section class="section-alt">
+      <div class="wrap grid grid-2">
+        <div>
+          <h2>First launch</h2>
+          <div class="note">
+            <p><strong>The macOS and Windows builds are not code-signed yet</strong>, so your system warns you the first time you open Setu. Signed builds arrive with 1.0.</p>
+            <p><strong>macOS:</strong> drag Setu to Applications, right-click it and choose <b>Open</b>, then <b>Open</b> again. On macOS 15 and later use <b>System Settings → Privacy &amp; Security → Open Anyway</b>.</p>
+            <p><strong>Windows:</strong> SmartScreen shows “Windows protected your PC”. Choose <b>More info → Run anyway</b>.</p>
+            <p><strong>Linux:</strong> nothing extra. For the AppImage, make the file executable and run it.</p>
+          </div>
+          <p class="mt-20">Then follow <a href="https://github.com/SanowerTamjit/setu/blob/master/docs/user/getting-started.md">Getting started</a>: connect to a server and copy a file in a few minutes.</p>
+        </div>
+        <div>
+          <h2>Check your download</h2>
+          <p class="muted">Each release has a <code>SHA256SUMS</code> file, build-provenance attestations and an SBOM, so you can check a file is the one the repository built.</p>
+<pre><code>sha256sum --check --ignore-missing SHA256SUMS
+gh attestation verify Setu-*.dmg --repo SanowerTamjit/setu</code></pre>
+          <h2 class="mt-40">The command line</h2>
+          <p class="muted">The <code>setu</code> CLI (<code>setu doctor</code>, <code>setu hosts</code>, <code>setu pack</code>) is on the release page for each system.</p>
+          <div class="cta-row">
+            <a class="btn btn-ghost btn-sm" data-asset="macos-universal.tar.gz" data-cli>macOS</a>
+            <a class="btn btn-ghost btn-sm" data-asset="linux-x86_64.tar.gz" data-cli>Linux</a>
+            <a class="btn btn-ghost btn-sm" data-asset="windows-x86_64.zip" data-cli>Windows</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="contact">
+          <h2>Build it yourself</h2>
+          <p class="lead">Setu is a Rust core with a Tauri 2 app. You need Rust, Node.js with pnpm and <code>just</code>.</p>
+<pre class="mt-20"><code>git clone https://github.com/SanowerTamjit/setu
+cd setu &amp;&amp; just setup &amp;&amp; just app</code></pre>
+          <div class="cta-row">
+            <a class="btn btn-ghost" href="https://github.com/SanowerTamjit/setu/blob/master/docs/developer/setup.md">Developer setup</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div>
+          <a class="brand" href="./"><img src="assets/icon-128.png" alt="" width="30" height="30">SETU</a>
+          <p class="muted">The open-source terminal, SSH client and ops workbench.</p>
+        </div>
+        <div>
+          <h4>Product</h4>
+          <ul>
+            <li><a href="download.html">Download</a></li>
+            <li><a href="./#features">Features</a></li>
+            <li><a href="enterprise.html">Enterprise</a></li>
+            <li><a href="https://github.com/SanowerTamjit/setu/blob/master/CHANGELOG.md">What's new</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Docs</h4>
+          <ul>
+            <li><a href="https://github.com/SanowerTamjit/setu/blob/master/docs/user/README.md">User guide</a></li>
+            <li><a href="https://github.com/SanowerTamjit/setu/blob/master/docs/developer/README.md">Developer guide</a></li>
+            <li><a href="https://github.com/SanowerTamjit/setu/blob/master/ROADMAP.md">Roadmap</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Project</h4>
+          <ul>
+            <li><a href="https://github.com/SanowerTamjit/setu">GitHub</a></li>
+            <li><a href="https://github.com/SanowerTamjit/setu/blob/master/CONTRIBUTING.md">Contributing</a></li>
+            <li><a href="https://github.com/SanowerTamjit/setu/blob/master/SECURITY.md">Security</a></li>
+          </ul>
+        </div>
+      </div>
+      <p class="footer-base">Setu Community is licensed under the Apache License 2.0. “Setu” and the Setu logo are trademarks of the project.</p>
+    </div>
+  </footer>
+</body>
+</html>
