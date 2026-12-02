@@ -3,7 +3,9 @@
 // 1. "Try it": a simulated terminal. Nothing is executed and nothing leaves the
 //    page: every command maps to canned output below. What people type is only
 //    ever compared against that list and written back with textContent.
-// 2. "What can I do?": a clickable tour of real screenshots, task by task.
+// 2. The guided tour: real screenshots, job by job, that plays on its own
+//    until someone clicks.
+// 3. Small live visuals in the feature cards (sparklines, workflow steps).
 // No dependencies.
 
 (function () {
@@ -21,6 +23,29 @@
     var promptEl = root.querySelector("[data-prompt]");
     var chips = root.querySelector("[data-chips]");
     var titleEl = root.querySelector("[data-title]");
+    var missionList = document.querySelector("[data-missions]");
+    var missionsDone = document.querySelector("[data-missions-done]");
+    var MISSIONS = ["connect", "diagnose", "fix", "secrets"];
+    // The command that moves each mission on, highlighted in the chips.
+    var NEXT = { connect: "ssh web-01", diagnose: "systemctl status nginx", fix: "sudo systemctl restart nginx", secrets: "cat .env" };
+    var done = {};
+
+    function complete(id) {
+      if (done[id] || !missionList) return;
+      done[id] = true;
+      var li = missionList.querySelector('[data-mission="' + id + '"]');
+      if (li) li.classList.add("done");
+      var all = MISSIONS.every(function (m) {
+        return done[m];
+      });
+      if (all && missionsDone) missionsDone.textContent = "All four done. That is the Setu way: checked, hidden, and asked before it runs.";
+    }
+    function nextCommand() {
+      for (var i = 0; i < MISSIONS.length; i++) {
+        if (!done[MISSIONS[i]]) return NEXT[MISSIONS[i]];
+      }
+      return null;
+    }
 
     var LOCAL = "you@laptop ~ $";
     var REMOTE = "ops@web-01:~$";
@@ -96,6 +121,7 @@
       },
       "systemctl status nginx": function () {
         if (state.nginx === "failed") {
+          complete("diagnose");
           return [
             ["● nginx.service - A high performance web server", ""],
             ["     Active: failed (Result: exit-code) since 10:31:55", C.bad],
@@ -110,6 +136,7 @@
       },
       "sudo systemctl restart nginx": function () {
         state.nginx = "running";
+        complete("fix");
         return [
           ["[sudo] password for ops: ********", C.dim],
           ["(Setu typed the password from your vault; it never shows on screen.)", C.hint],
@@ -118,6 +145,7 @@
         ];
       },
       "cat .env": function () {
+        complete("secrets");
         return [
           ["APP_ENV=production", ""],
           ["DB_HOST=10.0.0.20", ""],
@@ -178,7 +206,9 @@
       promptEl.textContent = state.trusting ? "Trust? [y/N]" : currentPrompt();
       promptEl.className = state.where === "remote" ? "t-ok" : "t-acc";
       if (titleEl) titleEl.textContent = state.where === "remote" ? "web-01 · connected" : "Local terminal";
+      root.setAttribute("data-where", state.where);
       var list = state.trusting ? SUGGEST.trusting : SUGGEST[state.where];
+      var hint = state.trusting ? "y" : nextCommand();
       chips.textContent = "";
       list.forEach(function (c) {
         if (c === "systemctl status nginx" || c === "sudo systemctl restart nginx") {
@@ -188,6 +218,7 @@
         var b = document.createElement("button");
         b.type = "button";
         b.textContent = c;
+        if (c === hint) b.className = "next";
         b.addEventListener("click", function () {
           run(c);
           input.focus({ preventScroll: true });
@@ -204,6 +235,7 @@
         state.trusting = false;
         if (/^y(es)?$/i.test(cmd)) {
           state.where = "remote";
+          complete("connect");
           line("Saved to known_hosts. Setu will stop you if this key ever changes.", C.ok);
           line("Last login: Tue Dec  1 18:02:11 2026 from 10.0.0.2", C.dim);
         } else {
@@ -245,6 +277,13 @@
 
     root.querySelector("[data-reset]").addEventListener("click", function () {
       state = { where: "local", trusting: false, nginx: "failed" };
+      done = {};
+      if (missionList) {
+        missionList.querySelectorAll(".done").forEach(function (li) {
+          li.classList.remove("done");
+        });
+      }
+      if (missionsDone) missionsDone.textContent = "";
       screen.textContent = "";
       line("Welcome to the Setu demo terminal. Nothing here runs on a real machine.", C.dim);
       line("Click a suggestion below, or type help.", C.dim);
@@ -256,92 +295,285 @@
     render();
   }
 
+
+  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Run fn(true/false) as el comes into or leaves view.
+  function whenVisible(el, fn) {
+    if (!("IntersectionObserver" in window)) {
+      fn(true);
+      return;
+    }
+    new IntersectionObserver(
+      function (entries) {
+        fn(entries[0].isIntersecting);
+      },
+      { threshold: 0.25 }
+    ).observe(el);
+  }
+
   // ---------------------------------------------------------------- tour
 
-  var tour = document.getElementById("tour");
+  var tour = document.querySelector("[data-tour]");
   if (tour) setUpTour(tour);
 
   function setUpTour(root) {
     var tasks = Array.prototype.slice.call(root.querySelectorAll("[data-task]"));
     var img = root.querySelector("[data-tour-img]");
-    var stepTitle = root.querySelector("[data-step-title]");
-    var stepText = root.querySelector("[data-step-text]");
-    var counter = root.querySelector("[data-step-count]");
-    var dots = root.querySelector("[data-dots]");
-    var prev = root.querySelector("[data-prev]");
-    var next = root.querySelector("[data-next]");
+    var list = root.querySelector("[data-steps]");
+    var shotTitle = root.querySelector("[data-shot-title]");
     var live = root.querySelector("[data-live]");
-    var current = null;
+    var STEP_MS = 6500;
+    var SAFE_IMG = /^[a-z0-9-]+\.png$/;
+    var current = tasks[0];
     var index = 0;
+    var auto = !reduced; // plays on its own until someone takes over
+    var visible = false;
+    var started = 0;
+    var raf = 0;
 
     function stepsOf(task) {
       // Screenshot names are plain file names in images/; anything else is
       // dropped rather than put into a URL.
-      var SAFE_IMG = /^[a-z0-9-]+\.png$/;
       return Array.prototype.slice
         .call(task.querySelectorAll("template[data-step]"))
         .filter(function (t) {
           return SAFE_IMG.test(t.getAttribute("data-img") || "");
         })
         .map(function (t) {
-        return {
-          img: t.getAttribute("data-img"),
-          alt: t.getAttribute("data-alt"),
-          title: t.getAttribute("data-title"),
-          text: t.getAttribute("data-text"),
-        };
-      });
+          return {
+            img: t.getAttribute("data-img"),
+            alt: t.getAttribute("data-alt") || "",
+            title: t.getAttribute("data-title") || "",
+            text: t.getAttribute("data-text") || "",
+          };
+        });
     }
 
-    function show(task, i) {
+    function label(task) {
+      return task.textContent.replace(/\s+/g, " ").trim();
+    }
+
+    function setImage(s) {
+      // Only a plain file name in images/ goes into the URL (checked again here).
+      if (!SAFE_IMG.test(s.img)) return;
+      var src = "images/" + encodeURIComponent(s.img);
+      if (img.getAttribute("src") === src) return;
+      img.classList.add("fade");
+      var next = new Image();
+      next.onload = next.onerror = function () {
+        img.src = src;
+        img.alt = s.alt;
+        img.classList.remove("fade");
+      };
+      next.src = src;
+    }
+
+    function show(task, i, announce) {
       var steps = stepsOf(task);
       if (!steps.length) return;
       index = Math.max(0, Math.min(i, steps.length - 1));
       current = task;
       tasks.forEach(function (t) {
-        t.setAttribute("aria-pressed", t === task ? "true" : "false");
+        var on = t === task;
+        t.setAttribute("aria-pressed", on ? "true" : "false");
+        var bar = t.querySelector(".prog");
+        if (bar) bar.style.width = "0";
       });
       var s = steps[index];
-      // Only a plain file name in images/ goes into the URL (checked again here).
-      if (/^[a-z0-9-]+\.png$/.test(s.img)) img.src = "images/" + encodeURIComponent(s.img);
-      img.alt = s.alt;
-      stepTitle.textContent = s.title;
-      stepText.textContent = s.text;
-      counter.textContent = "Step " + (index + 1) + " of " + steps.length;
-      prev.disabled = index === 0;
-      next.textContent = index === steps.length - 1 ? "Next task →" : "Next step →";
-      dots.textContent = "";
-      steps.forEach(function (_, j) {
-        var d = document.createElement("button");
-        d.type = "button";
-        d.setAttribute("aria-label", "Step " + (j + 1));
-        if (j === index) d.setAttribute("aria-current", "step");
-        d.addEventListener("click", function () {
-          show(task, j);
+      setImage(s);
+      if (shotTitle) shotTitle.textContent = "Setu · " + s.title;
+
+      list.textContent = "";
+      steps.forEach(function (st, j) {
+        var li = document.createElement("li");
+        var b = document.createElement("button");
+        b.type = "button";
+        if (j === index) b.setAttribute("aria-current", "step");
+        var n = document.createElement("span");
+        n.className = "n";
+        n.textContent = String(j + 1);
+        var t = document.createElement("b");
+        t.textContent = st.title;
+        var p = document.createElement("span");
+        p.textContent = st.text;
+        b.appendChild(n);
+        b.appendChild(t);
+        b.appendChild(p);
+        b.addEventListener("click", function () {
+          takeOver();
+          show(task, j, true);
         });
-        dots.appendChild(d);
+        li.appendChild(b);
+        list.appendChild(li);
       });
-      if (live) live.textContent = task.textContent.trim() + ", step " + (index + 1) + ": " + s.title;
+      if (announce && live) live.textContent = label(task) + ", step " + (index + 1) + " of " + steps.length + ": " + s.title;
+      started = performance.now();
+      paintProgress();
+    }
+
+    function advance() {
+      var n = stepsOf(current).length;
+      if (index < n - 1) show(current, index + 1, false);
+      else show(tasks[(tasks.indexOf(current) + 1) % tasks.length], 0, false);
+    }
+
+    function paintProgress(now) {
+      var bar = current.querySelector(".prog");
+      if (!bar) return;
+      var n = stepsOf(current).length || 1;
+      var within = auto && visible ? Math.min(1, ((now || performance.now()) - started) / STEP_MS) : 1;
+      bar.style.width = ((index + within) / n) * 100 + "%";
+    }
+
+    function loop(now) {
+      raf = 0;
+      if (!auto || !visible) return;
+      if (now - started >= STEP_MS) advance();
+      paintProgress(now);
+      raf = requestAnimationFrame(loop);
+    }
+
+    function takeOver() {
+      auto = false;
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
     }
 
     tasks.forEach(function (t) {
       t.addEventListener("click", function () {
-        show(t, 0);
+        takeOver();
+        show(t, 0, true);
       });
     });
-    prev.addEventListener("click", function () {
-      show(current, index - 1);
-    });
-    next.addEventListener("click", function () {
-      var n = stepsOf(current).length;
-      if (index < n - 1) show(current, index + 1);
-      else show(tasks[(tasks.indexOf(current) + 1) % tasks.length], 0);
-    });
     root.addEventListener("keydown", function (e) {
-      if (e.target.closest("input, textarea")) return;
-      if (e.key === "ArrowRight" && e.target.closest("[data-stage]")) next.click();
-      if (e.key === "ArrowLeft" && e.target.closest("[data-stage]") && !prev.disabled) prev.click();
+      var i = tasks.indexOf(e.target);
+      if (i < 0) return;
+      var j = null;
+      if (e.key === "ArrowRight") j = (i + 1) % tasks.length;
+      if (e.key === "ArrowLeft") j = (i - 1 + tasks.length) % tasks.length;
+      if (j === null) return;
+      e.preventDefault();
+      tasks[j].focus();
+      tasks[j].click();
     });
-    show(tasks[0], 0);
+    // Touching the screenshot stops the autoplay too.
+    root.addEventListener("pointerdown", function (e) {
+      if (e.target.closest(".tour-shot")) takeOver();
+    });
+    whenVisible(root, function (v) {
+      visible = v;
+      if (v && auto && !raf) {
+        started = performance.now();
+        raf = requestAnimationFrame(loop);
+      }
+    });
+    show(tasks[0], 0, false);
+  }
+
+  // ---------------------------------------------------------------- live cards
+
+  var sparks = document.querySelector("[data-sparks]");
+  if (sparks) setUpSparks(sparks);
+
+  function setUpSparks(box) {
+    var W = 120;
+    var H = 54;
+    var N = 28;
+    var cfg = [
+      { base: 34, jitter: 14, fmt: function (v) { return Math.round(v) + "%"; } },
+      { base: 61, jitter: 4, fmt: function (v) { return Math.round(v) + "%"; } },
+      { base: 42, jitter: 22, fmt: function (v) { return (v / 10).toFixed(1) + " MB/s"; } },
+    ];
+    var charts = Array.prototype.slice.call(box.querySelectorAll(".spark")).map(function (el, k) {
+      var c = cfg[k] || cfg[0];
+      var data = [];
+      var v = c.base;
+      for (var i = 0; i < N; i++) {
+        v = clamp(v + (Math.random() - 0.5) * c.jitter, 4, 96);
+        data.push(v);
+      }
+      return { el: el, c: c, data: data, line: el.querySelector(".l"), fill: el.querySelector(".f"), val: el.querySelector("[data-val]") };
+    });
+    function clamp(x, a, b) {
+      return Math.max(a, Math.min(b, x));
+    }
+    function draw(ch) {
+      var pts = ch.data.map(function (v, i) {
+        return [(i / (N - 1)) * W, H - 3 - (v / 100) * (H - 6)];
+      });
+      var d = pts
+        .map(function (p, i) {
+          return (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1);
+        })
+        .join(" ");
+      ch.line.setAttribute("d", d);
+      ch.fill.setAttribute("d", d + " L " + W + " " + H + " L 0 " + H + " Z");
+      ch.val.textContent = ch.c.fmt(ch.data[N - 1]);
+    }
+    function tick() {
+      charts.forEach(function (ch) {
+        var last = ch.data[N - 1];
+        var pull = (ch.c.base - last) * 0.25;
+        ch.data.push(clamp(last + pull + (Math.random() - 0.5) * ch.c.jitter, 4, 96));
+        ch.data.shift();
+        draw(ch);
+      });
+    }
+    charts.forEach(draw);
+    if (reduced) return;
+    var timer = 0;
+    whenVisible(box, function (v) {
+      if (v && !timer) timer = setInterval(tick, 900);
+      if (!v && timer) {
+        clearInterval(timer);
+        timer = 0;
+      }
+    });
+  }
+
+  var flow = document.querySelector("[data-flow]");
+  if (flow) setUpFlow(flow);
+
+  function setUpFlow(box) {
+    var nodes = Array.prototype.slice.call(box.querySelectorAll(".flow-node"));
+    // Each frame lists the class of every node: done steps stay lit, the
+    // approval step waits a beat for a person.
+    var frames = [
+      ["on", "", "", ""],
+      ["on", "on", "", ""],
+      ["on", "on", "wait", ""],
+      ["on", "on", "wait", ""],
+      ["on", "on", "on", ""],
+      ["on", "on", "on", "on"],
+      ["on", "on", "on", "on"],
+      ["", "", "", ""],
+    ];
+    var f = 0;
+    function paint() {
+      nodes.forEach(function (n, i) {
+        n.classList.toggle("on", frames[f][i] === "on");
+        n.classList.toggle("wait", frames[f][i] === "wait");
+      });
+    }
+    if (reduced) {
+      f = 2;
+      paint();
+      return;
+    }
+    var timer = 0;
+    whenVisible(box, function (v) {
+      if (v && !timer) {
+        timer = setInterval(function () {
+          f = (f + 1) % frames.length;
+          paint();
+        }, 900);
+      }
+      if (!v && timer) {
+        clearInterval(timer);
+        timer = 0;
+      }
+    });
+    paint();
   }
 })();

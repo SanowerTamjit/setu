@@ -3,15 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src https://api.github.com; media-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src https://api.github.com; media-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="theme-color" content="#07080a">
   <title>Setu: the open-source terminal and ops workbench</title>
   <meta name="description" content="Setu is a free, open-source terminal, SSH client and ops workbench for macOS, Linux and Windows: SSH, SFTP, tunnels, monitoring, server management, workflows and an encrypted vault in one app.">
   <meta property="og:title" content="Setu: the open-source terminal and ops workbench">
   <meta property="og:description" content="SSH, SFTP, tunnels, monitoring, server management and an encrypted vault in one fast, local-first app. Free and Apache-2.0.">
-  <meta property="og:image" content="images/layout-studio.png">
+  <meta property="og:image" content="media/hero-poster.jpg">
   <meta property="og:type" content="website">
   <link rel="icon" href="assets/icon-128.png" type="image/png">
+  <link rel="preload" href="assets/fonts/inter-extrabold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/site.css">
   <script src="assets/theme.js"></script>
   <script src="assets/site.js" defer></script>
@@ -20,82 +22,401 @@
 <body>
   <a class="skip" href="#main">Skip to content</a>
 
-  <header class="site-header">
-    <nav class="wrap nav" aria-label="Main">
+  <header class="nav" data-nav>
+    <div class="container">
       <a class="brand" href="./"><img src="assets/icon-128.png" alt="" width="30" height="30">SETU</a>
       <ul class="nav-links" id="nav-links">
-        <li><a href="#video">Tour</a></li>
-        <li><a href="#try">Try it</a></li>
         <li><a href="#features">Features</a></li>
+        <li><a href="#try">Try it</a></li>
+        <li><a href="#tour">Tour</a></li>
         <li><a href="#security">Security</a></li>
         <li><a href="enterprise.html">Enterprise</a></li>
         <li><a href="https://github.com/SanowerTamjit/setu/blob/master/docs/user/README.md">Docs</a></li>
-        <li><a href="https://github.com/SanowerTamjit/setu">GitHub</a></li>
       </ul>
       <div class="nav-actions">
-        <a class="btn btn-primary btn-sm" href="download.html">Download</a>
+        <button class="search-btn" type="button" data-palette-open aria-label="Search the site (Ctrl+K)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <span class="lbl">Search</span><kbd data-kbd>Ctrl K</kbd>
+        </button>
+        <a class="btn btn-glass btn-sm gh-stars" href="https://github.com/SanowerTamjit/setu" aria-label="Setu on GitHub">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.53 2.35 1.09 2.92.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.56 9.56 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></svg>
+          Star<span data-stars></span>
+        </a>
         <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg>
         </button>
+        <a class="btn btn-primary btn-sm" href="download.html">Download</a>
         <button class="icon-btn menu-btn" type="button" data-menu aria-label="Menu" aria-expanded="false" aria-controls="nav-links">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
         </button>
       </div>
-    </nav>
+    </div>
   </header>
 
   <main id="main">
+
+    <!-- ================================================================ hero -->
     <section class="hero">
-      <div class="wrap">
-        <div class="hero-text">
-          <a class="pill" href="https://github.com/SanowerTamjit/setu/releases/latest"><b>New</b> Setu 0.1.0 is out, the first versioned release</a>
-          <h1>One workbench for the people who look after servers.</h1>
-          <p class="lead">Setu (<span lang="bn">সেতু</span>, “bridge”) is a free, open-source terminal, SSH client and ops workbench for macOS, Linux and Windows. Terminals, SFTP, tunnels, monitoring, server management, runbooks and an encrypted vault, in one fast, local-first app.</p>
-          <div class="cta-row">
-            <a class="btn btn-primary" href="download.html">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg>
-              Download for free
-            </a>
-            <a class="btn btn-ghost" href="https://github.com/SanowerTamjit/setu">
-              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.53 2.35 1.09 2.92.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.56 9.56 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></svg>
-              Star on GitHub
-            </a>
-            <a class="btn btn-ghost" href="#video">
-              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
-              Watch the 1-minute tour
-            </a>
-          </div>
-          <p class="cta-note">Apache-2.0. No account, no telemetry, no cloud required.</p>
+      <div class="bg-grid" aria-hidden="true"></div>
+      <div class="glow a" aria-hidden="true"></div>
+      <div class="glow b" aria-hidden="true"></div>
+      <div class="container hero-inner">
+        <a class="announce reveal" href="https://github.com/SanowerTamjit/setu/releases/latest">
+          <b>New</b> Setu 0.1.0 is out, the first versioned release
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </a>
+        <h1 class="display reveal">The bridge to every<br> <span class="grad">server you run.</span></h1>
+        <p class="lead reveal">Setu (<span lang="bn">সেতু</span>, “bridge”) is a free, open-source terminal, SSH client and ops workbench. Terminals, files, tunnels, monitoring, server fixes, runbooks and an encrypted vault, in one fast app that stays on your computer.</p>
+        <div class="hero-ctas reveal">
+          <a class="btn btn-primary btn-lg" href="download.html" data-dl-cta>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg>
+            <span data-dl-label>Download for free</span>
+          </a>
+          <a class="btn btn-glass btn-lg" href="#try">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-5-6-5M12 19h8"/></svg>
+            Try it in your browser
+          </a>
+        </div>
+        <div class="hero-meta reveal">
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>macOS, Linux and Windows</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Apache-2.0</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>No account, no telemetry</span>
         </div>
 
-        <figure class="shot">
-          <div class="shot-bar" aria-hidden="true"><span></span><span></span><span></span><em>Setu · Studio layout</em></div>
-          <img src="images/layout-studio.png" width="1280" height="800" alt="Setu in the Studio layout: a sidebar of open sessions and saved hosts, and two SSH terminals side by side.">
-        </figure>
+        <div class="bridge" aria-hidden="true">
+          <svg viewBox="0 0 1080 120" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="bridge-grad" x1="0" x2="1" y1="0" y2="0">
+                <stop offset="0" stop-color="#ffc35e"/>
+                <stop offset="0.55" stop-color="#ff7f50"/>
+                <stop offset="1" stop-color="#38d3c1"/>
+              </linearGradient>
+            </defs>
+            <path class="arc-faint" d="M 40 110 Q 540 -60 1040 110"/>
+            <path class="arc" d="M 40 110 Q 540 -60 1040 110"/>
+            <circle class="pulse" r="4"/>
+          </svg>
+          <div class="end l"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg></i><span>your computer</span></div>
+          <div class="end r"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/></svg></i><span>your servers</span></div>
+        </div>
+      </div>
 
-        <div class="facts">
-          <div class="fact"><strong>macOS, Linux, Windows</strong><span>One app on all three, built with Rust and Tauri.</span></div>
-          <div class="fact"><strong>Local-first</strong><span>Hosts, settings and workflows are plain files you can keep in Git.</span></div>
-          <div class="fact"><strong>Strict by default</strong><span>Host keys are checked, secrets are encrypted and never logged.</span></div>
-          <div class="fact"><strong>Free forever</strong><span>What an individual needs never moves to a paid edition.</span></div>
+      <div class="container">
+        <div class="stage" data-stage-tilt>
+          <div class="stage-glow" aria-hidden="true"></div>
+          <div class="window">
+            <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>Setu · web-01</span></div>
+            <video autoplay muted loop playsinline preload="auto" poster="media/hero-poster.jpg" width="1280" height="800" data-hero-video aria-label="Setu in use: connecting to a server, hidden secrets, copying a file and live monitoring.">
+              <source src="media/hero-loop.mp4" type="video/mp4">
+              <source src="media/hero-loop.webm" type="video/webm">
+            </video>
+          </div>
+          <div class="chip c1" aria-hidden="true">
+            <i class="ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></i>
+            <div>Host key verified<small>ED25519 · SHA256:7Qh3…Xc+E</small></div>
+          </div>
+          <div class="chip c2" aria-hidden="true">
+            <i class="am"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></i>
+            <div>2 secrets hidden<small>DB_PASSWORD, AWS key</small></div>
+          </div>
+          <div class="chip c3" aria-hidden="true">
+            <i class="te"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></i>
+            <div>web-01 CPU<small>live over SSH, no agent</small></div>
+            <span class="bar"><b></b></span>
+          </div>
         </div>
       </div>
     </section>
 
-    <section id="video" class="section-alt">
-      <div class="wrap">
-        <div class="section-head center">
-          <span class="eyebrow">One-minute tour</span>
-          <h2>See Setu in action.</h2>
-          <p class="lead">Recorded from the real app: connect to a server, check its key, see secrets hidden, copy a file, watch it live and change the look.</p>
+    <!-- ============================================================ replaces -->
+    <section class="replaces">
+      <div class="container">
+        <p>One app instead of the seven you keep open all day</p>
+      </div>
+      <div class="marquee" aria-label="Tools Setu replaces: terminal app, SFTP client, tunnel manager, password manager, monitoring tab, scripts folder, runbook wiki">
+        <div class="marquee-track" aria-hidden="true">
+          <span><s>Terminal app</s><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Setu terminals</span>
+          <span><s>SFTP client</s><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Setu Files</span>
+          <span><s>Tunnel manager</s><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Setu Tunnels</span>
+          <span><s>Password manager</s><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Setu Vault</span>
+          <span><s>Monitoring tab</s><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Setu Monitoring</span>
+          <span><s>Scripts folder</s><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Setu Workflows</span>
+          <span><s>Runbook wiki</s><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Setu Snippets</span>
         </div>
-        <figure class="video-frame">
-          <video controls muted playsinline preload="metadata" poster="media/setu-tour-poster.jpg" width="1280" height="800" aria-describedby="video-transcript">
-            <source src="media/setu-tour.mp4" type="video/mp4">
-            <source src="media/setu-tour.webm" type="video/webm">
-            Your browser cannot play this video. <a href="media/setu-tour.mp4">Download it</a> instead.
-          </video>
-        </figure>
+        <div class="marquee-track" aria-hidden="true">
+          <span><s>Terminal app</s><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Setu terminals</span>
+          <span><s>SFTP client</s><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Setu Files</span>
+          <span><s>Tunnel manager</s><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Setu Tunnels</span>
+          <span><s>Password manager</s><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Setu Vault</span>
+          <span><s>Monitoring tab</s><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Setu Monitoring</span>
+          <span><s>Scripts folder</s><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Setu Workflows</span>
+          <span><s>Runbook wiki</s><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Setu Snippets</span>
+        </div>
+      </div>
+      <div class="container">
+        <div class="stats reveal">
+          <div class="stat"><b data-count="3">3</b><span>desktop systems, one app</span></div>
+          <div class="stat"><b data-count="7">7</b><span>everyday tools in one place</span></div>
+          <div class="stat"><b data-count="0">0</b><span>accounts, trackers or cloud</span></div>
+          <div class="stat"><b data-count="100" data-suffix="%">100%</b><span>open source, Apache-2.0</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ features -->
+    <section id="features">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="kicker">Everything in one place</span>
+          <h2>Built for the people who <span class="grad">look after servers.</span></h2>
+          <p class="lead">Every part knows your saved hosts, so moving from a terminal to files to a fix is one click, not a new app. All of it is in the free Community edition.</p>
+        </div>
+
+        <div class="bento">
+          <article class="card span-4 reveal">
+            <div class="viz viz-term" aria-hidden="true">
+              <div><span class="p">ops@web-01:~$</span> cat .env</div>
+              <div>APP_ENV=production</div>
+              <div>DB_HOST=10.0.0.20</div>
+              <div>DB_PASSWORD=<span class="mask-bar w-160"></span></div>
+              <div>AWS_SECRET_ACCESS_KEY=<span class="mask-bar w-200"></span></div>
+              <div class="d"># covered on screen, copied as the real text</div>
+              <div><span class="p">ops@web-01:~$</span> <span class="cursor"></span></div>
+            </div>
+            <h3>Terminals and SSH that keep secrets off your screen</h3>
+            <p>Tabs, split panes, search and sessions that come back after a restart. Passwords, keys and tokens in the output are covered, so a screen share never leaks them.</p>
+          </article>
+
+          <article class="card span-2 reveal">
+            <div class="viz viz-vault" aria-hidden="true">
+              <div class="vault-ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg></div>
+            </div>
+            <h3>An encrypted vault</h3>
+            <p>Argon2id and XChaCha20-Poly1305, auto-lock, and optional unlock with your OS keychain.</p>
+          </article>
+
+          <article class="card span-2 reveal">
+            <div class="viz viz-keys" aria-hidden="true">
+              <div class="keyrow"><b>web-01</b> ED25519 <span class="st ok">trusted</span></div>
+              <div class="keyrow"><b>db-primary</b> ED25519 <span class="st ok">trusted</span></div>
+              <div class="keyrow"><b>old-proxy</b> key changed <span class="st no">blocked</span></div>
+            </div>
+            <h3>Strict host keys</h3>
+            <p>You check a new server's key once. If it ever changes, Setu stops instead of connecting.</p>
+          </article>
+
+          <article class="card span-2 reveal">
+            <div class="viz viz-files" aria-hidden="true">
+              <div class="xfer"><div><b>backup-1201.tar.gz</b><span>↓ 412 MB</span></div><div class="track"><i></i></div></div>
+              <div class="xfer"><div><b>nginx.conf</b><span>↑ 4 KB</span></div><div class="track"><i></i></div></div>
+              <div class="xfer"><div><b>app-release.zip</b><span>↑ 86 MB</span></div><div class="track"><i></i></div></div>
+            </div>
+            <h3>Files, side by side</h3>
+            <p>Your computer next to the server. Drag across, pause and resume, fix permissions with tick boxes.</p>
+          </article>
+
+          <article class="card span-2 reveal">
+            <div class="viz viz-tunnel" aria-hidden="true">
+              <svg viewBox="0 0 240 150">
+                <path class="route" id="tun-a" d="M 30 40 C 110 40, 130 110, 210 110"/>
+                <path class="route" d="M 30 110 C 110 110, 130 40, 210 40"/>
+                <circle class="dot" r="3.5"><animateMotion dur="2.6s" repeatCount="indefinite" path="M 30 40 C 110 40, 130 110, 210 110"/></circle>
+                <circle class="dot" r="3.5"><animateMotion dur="3.1s" repeatCount="indefinite" path="M 210 40 C 130 40, 110 110, 30 110"/></circle>
+                <rect class="node" x="6" y="26" width="48" height="28" rx="7"/><text x="30" y="44" text-anchor="middle">:5432</text>
+                <rect class="node" x="6" y="96" width="48" height="28" rx="7"/><text x="30" y="114" text-anchor="middle">:8080</text>
+                <rect class="node" x="186" y="26" width="48" height="28" rx="7"/><text x="210" y="44" text-anchor="middle">db</text>
+                <rect class="node" x="186" y="96" width="48" height="28" rx="7"/><text x="210" y="114" text-anchor="middle">api</text>
+              </svg>
+            </div>
+            <h3>Tunnels <span class="tag">beta</span></h3>
+            <p>Saved local, remote and SOCKS forwards, one click to start, back on their own after a drop.</p>
+          </article>
+
+          <article class="card span-3 reveal">
+            <div class="viz viz-spark" aria-hidden="true" data-sparks>
+              <div class="spark"><span>CPU <b data-val>32%</b></span><svg viewBox="0 0 120 54" preserveAspectRatio="none"><path class="f" fill="#f5a524"/><path class="l" stroke="#f5a524"/></svg></div>
+              <div class="spark"><span>Memory <b data-val>61%</b></span><svg viewBox="0 0 120 54" preserveAspectRatio="none"><path class="f" fill="#38d3c1"/><path class="l" stroke="#38d3c1"/></svg></div>
+              <div class="spark"><span>Net <b data-val>4.2 MB/s</b></span><svg viewBox="0 0 120 54" preserveAspectRatio="none"><path class="f" fill="#ff7f50"/><path class="l" stroke="#ff7f50"/></svg></div>
+            </div>
+            <h3>Live monitoring, nothing to install</h3>
+            <p>CPU, memory, disk and network read over SSH. Watch up to 24 hosts, set limits, get a desktop alert when one stays over.</p>
+          </article>
+
+          <article class="card span-3 reveal">
+            <div class="viz viz-flow" aria-hidden="true" data-flow>
+              <div class="flow-node">backup db</div><i class="flow-link"></i>
+              <div class="flow-node">deploy</div><i class="flow-link"></i>
+              <div class="flow-node">approve</div><i class="flow-link"></i>
+              <div class="flow-node">restart</div>
+            </div>
+            <h3>Workflows you can see</h3>
+            <p>Drag steps onto a canvas, run them on many hosts, and ask a person before the risky part. Every run is kept.</p>
+          </article>
+        </div>
+
+        <div class="feature-grid more">
+          <div class="card reveal">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5 2.5-2.5z"/></svg></div>
+            <h3>Server management</h3>
+            <p>Services and their logs, processes and disk usage. Setu shows the exact command and asks before it runs.</p>
+          </div>
+          <div class="card reveal">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/></svg></div>
+            <h3>One list of problems</h3>
+            <p>Failed services, full disks, pending restarts and alerts from every host, each with a button to the fix.</p>
+          </div>
+          <div class="card reveal">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
+            <h3>Network tools <span class="tag">beta</span></h3>
+            <p>Port and TLS checks, DNS, ping and Wake-on-LAN, from your computer or through a saved host.</p>
+          </div>
+          <div class="card reveal">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/></svg></div>
+            <h3>Signed packs</h3>
+            <p>Snippet and role packs that are data only, never run, and pinned to their publisher.</p>
+          </div>
+          <div class="card reveal">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-5-6-5M12 19h8"/></svg></div>
+            <h3>The <code>setu</code> CLI</h3>
+            <p><code>setu doctor</code> checks key permissions, the agent, your SSH config and <code>known_hosts</code>.</p>
+          </div>
+          <div class="card reveal">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></div>
+            <h3>An assistant you switch on</h3>
+            <p>Off by default. Your own model or key, secrets removed first, and commands typed for you, never run.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================== try it -->
+    <section id="try">
+      <div class="container try-grid">
+        <div class="reveal">
+          <span class="kicker">Try it here</span>
+          <h2>Fix a broken server, <span class="grad">right now.</span></h2>
+          <p class="lead">A pretend server with a web server down and a disk filling up. Work through it the way you would in Setu.</p>
+          <ol class="missions" data-missions>
+            <li data-mission="connect"><span class="n">1</span><div><b>Connect safely</b><span>Run <code>ssh web-01</code> and check the key before you trust it.</span></div></li>
+            <li data-mission="diagnose"><span class="n">2</span><div><b>Find the problem</b><span>Ask why <code>nginx</code> is down.</span></div></li>
+            <li data-mission="fix"><span class="n">3</span><div><b>Fix it</b><span>Restart it. Your password comes from the vault.</span></div></li>
+            <li data-mission="secrets"><span class="n">4</span><div><b>Peek at secrets</b><span>Open <code>.env</code> and see them covered.</span></div></li>
+          </ol>
+          <p class="missions-done" data-missions-done aria-live="polite"></p>
+          <p class="tiny">A simulation: nothing runs, and nothing you type leaves this page.</p>
+        </div>
+        <div class="term reveal" id="try-term" data-where="local">
+          <div class="term-bar">
+            <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="term-title"><i class="live" aria-hidden="true"></i><span data-title>Local terminal</span></span>
+            <button type="button" class="term-reset" data-reset>Start over</button>
+          </div>
+          <div class="term-screen" data-screen role="log" aria-live="polite" aria-label="Demo terminal output" tabindex="0"></div>
+          <form class="term-input">
+            <label for="try-input" data-prompt class="t-acc">you@laptop ~ $</label>
+            <input id="try-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="type a command, or pick one below">
+          </form>
+          <div class="term-chips" data-chips aria-label="Suggested commands"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ tour -->
+    <section id="tour">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="kicker teal">Guided tour</span>
+          <h2>Pick a job. See how it's done.</h2>
+          <p class="lead">Every screen is from the real app. The tour plays on its own; click any step to take over.</p>
+        </div>
+
+        <div class="tour" data-tour>
+          <div class="tour-tabs reveal" role="group" aria-label="Jobs">
+            <button type="button" data-task aria-pressed="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-5-6-5M12 19h8"/></svg>
+              Connect to a server<span class="prog" aria-hidden="true"></span>
+              <template data-step data-img="first-launch.png" data-alt="Setu on first launch with a local terminal open." data-title="Open Setu" data-text="A terminal on your computer is ready straight away. Setu reads your ~/.ssh/config, so your servers are already there."></template>
+              <template data-step data-img="host-editor.png" data-alt="The host editor with name, address, user and key fields." data-title="Save a host, or import them" data-text="Import from ~/.ssh/config, PuTTY, MobaXterm, Termius, CSV or Ansible. Hosts live in a plain hosts.toml you can keep in Git."></template>
+              <template data-step data-img="ssh-trust-prompt.png" data-alt="The first-connection prompt showing the server's key fingerprint." data-title="Check the key, once" data-text="The first time, Setu shows the server's fingerprint and waits for you. If the key ever changes, Setu stops instead of connecting."></template>
+              <template data-step data-img="split-panes.png" data-alt="Two terminals side by side in split panes." data-title="Tabs and split panes" data-text="Open as many sessions as you like, split them side by side, and search the scrollback. Tabs come back after a restart."></template>
+            </button>
+            <button type="button" data-task aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M7 4l-3 3M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3"/></svg>
+              Copy files<span class="prog" aria-hidden="true"></span>
+              <template data-step data-img="files-transfers.png" data-alt="The dual-pane file browser with a transfer queue." data-title="Files next to your terminal" data-text="Press Files on any connected server: your computer on the left, the server on the right. Drag across, or select and press Upload or Download."></template>
+              <template data-step data-img="files-permissions.png" data-alt="The permissions editor for a remote file." data-title="Fix permissions safely" data-text="Change owner and permissions with tick boxes. Big transfers can be paused, resumed and retried."></template>
+            </button>
+            <button type="button" data-task aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+              Watch servers<span class="prog" aria-hidden="true"></span>
+              <template data-step data-img="monitoring.png" data-alt="Monitoring panels with live CPU, memory, network and disk." data-title="Watch a host" data-text="Pick a host and press Watch. Setu reads Linux's own figures over SSH, so nothing is installed on the server."></template>
+              <template data-step data-img="monitoring-table.png" data-alt="A table of many hosts with their live figures." data-title="See the whole fleet" data-text="Watch up to 24 hosts at once in panels or a table, sorted by what is busiest."></template>
+              <template data-step data-img="monitoring-alerts.png" data-alt="Alerts firing and pending for CPU and disk." data-title="Get told when it matters" data-text="Set limits for CPU, memory and disk. Setu sends a desktop notification when one stays over the limit."></template>
+              <template data-step data-img="problems.png" data-alt="The Problems list with failed services and full disks across hosts." data-title="One list of problems" data-text="Problems gathers failed services, full disks, pending restarts and alerts from all your hosts, and opens the right screen to fix each."></template>
+            </button>
+            <button type="button" data-task aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5 2.5-2.5z"/></svg>
+              Fix a service<span class="prog" aria-hidden="true"></span>
+              <template data-step data-img="server-services.png" data-alt="The services list of a server with a log panel." data-title="Find the failed service" data-text="Server shows every systemd service with its state and its latest logs side by side."></template>
+              <template data-step data-img="server-confirm.png" data-alt="A confirmation showing the exact systemctl command before it runs." data-title="See the exact command first" data-text="Restart, stop or enable with a click. Setu always shows the exact command and asks before it runs anything."></template>
+              <template data-step data-img="server-disk.png" data-alt="Disk usage by folder on a server." data-title="Find what fills the disk" data-text="Disk usage folder by folder, so you know what to clean up before the disk fills."></template>
+            </button>
+            <button type="button" data-task aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><path d="M10 6.5h4a2 2 0 0 1 2 2V14"/></svg>
+              Automate<span class="prog" aria-hidden="true"></span>
+              <template data-step data-img="workflow-running.png" data-alt="A workflow running on several hosts, with each step's state." data-title="Build it visually" data-text="Drag steps onto a canvas: commands on saved hosts, in order or in parallel, with failure branches. Then watch it run live."></template>
+              <template data-step data-img="workflow-approval.png" data-alt="A workflow waiting for someone to approve the next step." data-title="Ask before the risky part" data-text="Add an approval step so a person says yes before production changes. Every run is kept in the history."></template>
+              <template data-step data-img="task-board.png" data-alt="A To do, Doing, Done task board." data-title="Keep track of the work" data-text="A simple To do, Doing, Done board next to your workflows."></template>
+            </button>
+            <button type="button" data-task aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+              Keep secrets safe<span class="prog" aria-hidden="true"></span>
+              <template data-step data-img="vault-unlock.png" data-alt="The vault unlock dialog." data-title="One encrypted vault" data-text="Passwords and passphrases go in a local vault that locks itself when you step away."></template>
+              <template data-step data-img="secrets-hidden.png" data-alt="Terminal output with secrets covered by bars." data-title="Secrets hidden on screen" data-text="Keys, tokens and passwords in terminal output are covered, so a screen share does not leak them. Copying still gives the real text."></template>
+              <template data-step data-img="ssh-host-key-changed.png" data-alt="A hard stop because a server's host key changed." data-title="A hard stop on a changed key" data-text="If a server's key changes, Setu refuses to connect and tells you why."></template>
+            </button>
+            <button type="button" data-task aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>
+              Get help<span class="prog" aria-hidden="true"></span>
+              <template data-step data-img="assistant.png" data-alt="The assistant explaining an error, with a suggested command." data-title="An assistant you switch on" data-text="Off until you turn it on. Use a model on your own machine or your own API key. Secrets and host names are removed first, you see what is sent, and commands are typed for you, never run."></template>
+            </button>
+          </div>
+
+          <div class="tour-body">
+            <div class="tour-shot reveal">
+              <div class="window">
+                <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span data-shot-title>Setu</span></div>
+                <img data-tour-img src="images/first-launch.png" alt="Setu on first launch with a local terminal open." width="1100" height="700">
+              </div>
+            </div>
+            <ol class="tour-steps reveal" data-steps aria-label="Steps"></ol>
+          </div>
+          <p class="sr-only" aria-live="polite" data-live></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- =============================================================== video -->
+    <section id="video">
+      <div class="container">
+        <div class="section-head center reveal">
+          <span class="kicker">One-minute film</span>
+          <h2>Watch it, start to finish.</h2>
+          <p class="lead">Recorded from the real app: connect, check the key, see secrets hidden, copy a file, watch it live and change the look.</p>
+        </div>
+        <div class="video-wrap reveal">
+          <div class="window">
+            <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>Setu · one-minute tour</span></div>
+            <video controls playsinline preload="metadata" poster="media/setu-tour-poster.jpg" width="1280" height="800" data-film aria-describedby="video-transcript">
+              <source src="media/setu-tour.mp4" type="video/mp4">
+              <source src="media/setu-tour.webm" type="video/webm">
+              Your browser cannot play this video. <a href="media/setu-tour.mp4">Download it</a> instead.
+            </video>
+          </div>
+          <button class="play" type="button" data-play hidden>
+            <span><i><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></i>Play the tour · 1:00</span>
+          </button>
+        </div>
         <details class="transcript" id="video-transcript">
           <summary>What happens in the video</summary>
           <ol>
@@ -111,257 +432,119 @@
       </div>
     </section>
 
-    <section id="try">
-      <div class="wrap try">
-        <div>
-          <span class="eyebrow">Try it here</span>
-          <h2>Have a go, right in your browser.</h2>
-          <p class="lead">A pretend server with a broken web server and a full disk. Connect, look around and fix it, the way you would in Setu.</p>
-          <ol class="try-steps">
-            <li><strong>Connect.</strong> Click <code>ssh web-01</code> and check the key before you trust it.</li>
-            <li><strong>Look.</strong> Ask why <code>nginx</code> is down and what fills the disk.</li>
-            <li><strong>Fix.</strong> Restart it, and peek at <code>.env</code> to see secrets hidden.</li>
-          </ol>
-          <p class="cta-note">This is a simulation: nothing runs and nothing you type leaves the page.</p>
-        </div>
-        <div class="term" id="try-term">
-          <div class="term-bar">
-            <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="term-title" data-title>Local terminal</span>
-            <button type="button" class="term-reset" data-reset>Start over</button>
-          </div>
-          <div class="term-screen" data-screen role="log" aria-live="polite" aria-label="Demo terminal output" tabindex="0"></div>
-          <form class="term-input">
-            <label for="try-input" data-prompt class="t-acc">you@laptop ~ $</label>
-            <input id="try-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="type a command, or pick one below">
-          </form>
-          <div class="term-chips" data-chips aria-label="Suggested commands"></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="section-alt">
-      <div class="wrap">
-        <div class="section-head center">
-          <span class="eyebrow">Replace the toolbox</span>
-          <h2>Stop juggling seven apps to look after a server.</h2>
-          <p class="lead">Most operators keep a terminal, an SFTP client, a tunnel manager, a password manager, a monitoring tab, a folder of scripts and a wiki of runbooks open all day. Setu puts them in one place that knows your hosts.</p>
-        </div>
-        <div class="toolbox" aria-label="Tools Setu replaces">
-          <span>Terminal app</span><span>SFTP client</span><span>Tunnel manager</span><span>Password manager</span><span>Monitoring tab</span><span>Scripts folder</span><span>Runbook wiki</span>
-        </div>
-      </div>
-    </section>
-
-    <section id="features">
-      <div class="wrap">
-        <div class="section-head">
-          <span class="eyebrow">What can I do with Setu?</span>
-          <h2>Pick a job. We'll show you how, step by step.</h2>
-          <p class="lead">Every screen below is from the real app. Everything here is in the free Community edition; features marked beta sit behind a switch in Settings while they settle.</p>
-        </div>
-
-        <div class="tour" id="tour">
-          <div class="tour-tasks" role="group" aria-label="Jobs">
-            <button type="button" data-task aria-pressed="true">
-              <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-5-6-5M12 19h8"/></svg></span>
-              Connect to a server
-              <template data-step data-img="first-launch.png" data-alt="Setu on first launch with a local terminal open." data-title="Open Setu" data-text="A terminal on your computer is ready straight away. Setu reads your ~/.ssh/config, so your servers are already there."></template>
-              <template data-step data-img="host-editor.png" data-alt="The host editor with name, address, user and key fields." data-title="Save a host (or import them)" data-text="Click + next to Hosts, or Import from ~/.ssh/config, PuTTY, MobaXterm, Termius, CSV or Ansible. Hosts live in a plain hosts.toml you can keep in Git."></template>
-              <template data-step data-img="ssh-trust-prompt.png" data-alt="The first-connection prompt showing the server's key fingerprint." data-title="Check the key, once" data-text="The first time, Setu shows the server's fingerprint and waits for you. If the key ever changes later, Setu stops instead of connecting."></template>
-              <template data-step data-img="split-panes.png" data-alt="Two terminals side by side in split panes." data-title="Work in tabs and split panes" data-text="Open as many sessions as you like, split them side by side, and search the scrollback. Tabs come back after a restart."></template>
-            </button>
-            <button type="button" data-task aria-pressed="false">
-              <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M7 4l-3 3M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3"/></svg></span>
-              Copy files
-              <template data-step data-img="files-transfers.png" data-alt="The dual-pane file browser with a transfer queue." data-title="Files next to your terminal" data-text="Press Files on any connected server: your computer on the left, the server on the right. Drag files across, or select and press Upload or Download."></template>
-              <template data-step data-img="files-permissions.png" data-alt="The permissions editor for a remote file." data-title="Fix permissions safely" data-text="Change owner and permissions with tick boxes. Big transfers can be paused, resumed and retried, and you can edit a remote file in your own editor."></template>
-            </button>
-            <button type="button" data-task aria-pressed="false">
-              <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span>
-              Watch my servers
-              <template data-step data-img="monitoring.png" data-alt="Monitoring panels with live CPU, memory, network and disk." data-title="Watch a host" data-text="Pick a host and press Watch. Setu reads Linux's own figures over SSH, so nothing is installed on the server."></template>
-              <template data-step data-img="monitoring-table.png" data-alt="A table of many hosts with their live figures." data-title="See the whole fleet" data-text="Watch up to 24 hosts at once in panels or a table, sorted by what is busiest."></template>
-              <template data-step data-img="monitoring-alerts.png" data-alt="Alerts firing and pending for CPU and disk." data-title="Get told when it matters" data-text="Set limits for CPU, memory and disk. Setu sends a desktop notification when one stays over the limit."></template>
-              <template data-step data-img="problems.png" data-alt="The Problems list with failed services and full disks across hosts." data-title="One list of problems" data-text="Problems gathers failed services, full disks, pending restarts and alerts from all your hosts, and opens the right screen to fix each."></template>
-            </button>
-            <button type="button" data-task aria-pressed="false">
-              <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5 2.5-2.5z"/></svg></span>
-              Fix a broken service
-              <template data-step data-img="server-services.png" data-alt="The services list of a server with a log panel." data-title="Find the failed service" data-text="Server shows every systemd service with its state and its latest logs side by side."></template>
-              <template data-step data-img="server-confirm.png" data-alt="A confirmation showing the exact systemctl command before it runs." data-title="See the exact command first" data-text="Restart, stop or enable with a click. Setu always shows the exact command and asks before it runs anything."></template>
-              <template data-step data-img="server-disk.png" data-alt="Disk usage by folder on a server." data-title="Find what fills the disk" data-text="Disk usage folder by folder, so you know what to clean up before the disk fills."></template>
-            </button>
-            <button type="button" data-task aria-pressed="false">
-              <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><path d="M10 6.5h4a2 2 0 0 1 2 2V14"/></svg></span>
-              Run a job on many servers
-              <template data-step data-img="workflow-running.png" data-alt="A workflow running on several hosts, with each step's state." data-title="Build it visually" data-text="Drag steps onto a canvas: commands on saved hosts, in order or in parallel, with failure branches. Then watch it run live."></template>
-              <template data-step data-img="workflow-approval.png" data-alt="A workflow waiting for someone to approve the next step." data-title="Ask before the risky part" data-text="Add an approval step so a person says yes before production changes. Every run is kept in the history."></template>
-              <template data-step data-img="task-board.png" data-alt="A To do, Doing, Done task board." data-title="Keep track of the work" data-text="A simple To do / Doing / Done board next to your workflows."></template>
-            </button>
-            <button type="button" data-task aria-pressed="false">
-              <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
-              Keep secrets safe
-              <template data-step data-img="vault-unlock.png" data-alt="The vault unlock dialog." data-title="One encrypted vault" data-text="Passwords and passphrases go in a local vault (Argon2id and XChaCha20-Poly1305) that locks itself when you step away."></template>
-              <template data-step data-img="secrets-hidden.png" data-alt="Terminal output with secrets covered by bars." data-title="Secrets hidden on screen" data-text="Keys, tokens and passwords in terminal output are covered, so a screen share does not leak them. Copying still gives the real text."></template>
-              <template data-step data-img="ssh-host-key-changed.png" data-alt="A hard stop because a server's host key changed." data-title="A hard stop on a changed key" data-text="If a server's key changes, Setu refuses to connect and tells you why. It never lets a changed key through."></template>
-            </button>
-            <button type="button" data-task aria-pressed="false">
-              <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span>
-              Ask for help with an error
-              <template data-step data-img="assistant.png" data-alt="The assistant explaining an error, with a suggested command." data-title="An assistant you switch on" data-text="Off until you turn it on. Use a model on your own machine or your own API key. Secrets and host names are removed first, you see what is sent, and suggested commands are typed for you, never run."></template>
-            </button>
-          </div>
-
-          <div class="tour-stage" data-stage tabindex="0" aria-label="Tour step, use the arrow keys to move">
-            <figure class="shot"><img data-tour-img src="images/first-launch.png" alt="Setu on first launch with a local terminal open." width="1100" height="700"></figure>
-            <div class="tour-caption">
-              <span class="tour-count" data-step-count>Step 1 of 4</span>
-              <h3 data-step-title>Open Setu</h3>
-              <p data-step-text>A terminal on your computer is ready straight away.</p>
-              <div class="tour-nav">
-                <button type="button" class="btn btn-ghost btn-sm" data-prev>← Back</button>
-                <span class="tour-dots" data-dots></span>
-                <button type="button" class="btn btn-primary btn-sm" data-next>Next step →</button>
-              </div>
-            </div>
-            <p class="sr-only" aria-live="polite" data-live></p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="section-alt">
-      <div class="wrap">
-        <div class="section-head">
-          <span class="eyebrow">And more</span>
-          <h2>The tools ops people reach for next.</h2>
-        </div>
-        <div class="grid grid-3">
-          <div class="card">
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></div>
-            <h3>Tunnels <span class="tag">beta</span></h3>
-            <p>Saved local, remote and SOCKS forwards, started with one click, with live connection counts and reconnect after a drop.</p>
-          </div>
-          <div class="card">
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
-            <h3>Network tools <span class="tag">beta</span></h3>
-            <p>Port check, TLS certificate check, DNS lookup, ping and Wake-on-LAN, from your computer or through a saved host.</p>
-          </div>
-          <div class="card">
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/></svg></div>
-            <h3>Saved hosts</h3>
-            <p>Folders and tags in a plain <code>hosts.toml</code>. Import from <code>~/.ssh/config</code>, PuTTY, MobaXterm, Termius, CSV or Ansible.</p>
-          </div>
-          <div class="card">
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
-            <h3>Encrypted vault</h3>
-            <p>Passwords and passphrases in a local vault (Argon2id and XChaCha20-Poly1305) with auto-lock and an optional OS-keychain unlock.</p>
-          </div>
-          <div class="card">
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/></svg></div>
-            <h3>Signed packs</h3>
-            <p>Snippets and role packs that are data only, never run, and signed: Setu refuses a later version from a different publisher.</p>
-          </div>
-          <div class="card">
-            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-5-6-5M12 19h8"/></svg></div>
-            <h3>The <code>setu</code> CLI</h3>
-            <p><code>setu doctor</code> checks key permissions, the agent, your SSH config and <code>known_hosts</code>, and suggests fixes.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
+    <!-- ============================================================ security -->
     <section id="security">
-      <div class="wrap security">
-        <div>
-          <span class="eyebrow teal">Security is the product</span>
-          <h2>Built for tools that hold the keys to production.</h2>
-          <p class="lead">Setu handles your server passwords, keys and production access, so it is strict where other tools are convenient.</p>
-          <p><a href="https://github.com/SanowerTamjit/setu/blob/master/docs/security/threat-model.md">Read the threat model</a> · <a href="https://github.com/SanowerTamjit/setu/blob/master/SECURITY.md">Report a problem</a></p>
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="kicker teal">Security is the product</span>
+          <h2>Strict where other tools are convenient.</h2>
+          <p class="lead">Setu holds the keys to production, so the safe choice is the default and there is no switch to turn it off.</p>
         </div>
-        <ul class="checks">
-          <li><div><strong>Strict host-key checking</strong><span>A fingerprint prompt for a new host and a hard stop when a key changes. Never auto-accepted.</span></div></li>
-          <li><div><strong>Secrets encrypted at rest</strong><span>Argon2id and XChaCha20-Poly1305, kept in memory only while needed, never logged.</span></div></li>
-          <li><div><strong>Nothing runs behind your back</strong><span>Imported files, packs and assistant answers are data. Commands run only when you ask.</span></div></li>
-          <li><div><strong>No account, no telemetry</strong><span>Setu works fully offline. Nothing about you or your servers leaves your computer.</span></div></li>
-          <li><div><strong>Verifiable builds</strong><span>Every release has SHA-256 checksums, build-provenance attestations and an SBOM.</span></div></li>
-        </ul>
+        <div class="sec-grid">
+          <div class="card never reveal">
+            <h3>Things Setu will never do</h3>
+            <ul>
+              <li>Accept a new host key for you, or let a changed one through</li>
+              <li>Log, print or show a secret, or put one in a URL</li>
+              <li>Run an imported file, a pack or an assistant's answer</li>
+              <li>Send telemetry, or ask you to make an account</li>
+              <li>Need the cloud: it works fully offline</li>
+            </ul>
+            <div class="links">
+              <a class="btn btn-glass btn-sm" href="https://github.com/SanowerTamjit/setu/blob/master/docs/security/threat-model.md">Read the threat model</a>
+              <a class="btn btn-glass btn-sm" href="https://github.com/SanowerTamjit/setu/blob/master/SECURITY.md">Report a problem</a>
+            </div>
+          </div>
+          <div class="card sec-card reveal">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
+            <h3>Secrets encrypted at rest</h3>
+            <p>Argon2id and XChaCha20-Poly1305. Kept in memory only while needed, then wiped.</p>
+          </div>
+          <div class="card sec-card reveal">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></div>
+            <h3>Builds you can verify</h3>
+            <p>Every release has SHA-256 checksums, build-provenance attestations and a software bill of materials.</p>
+          </div>
+        </div>
       </div>
     </section>
 
-    <section class="section-alt" id="editions">
-      <div class="wrap">
-        <div class="section-head center">
-          <span class="eyebrow">Editions</span>
+    <!-- ============================================================ editions -->
+    <section id="editions">
+      <div class="container">
+        <div class="section-head center reveal">
+          <span class="kicker">Editions</span>
           <h2>Free for you. Governance for your company.</h2>
-          <p class="lead">Never paywall what an individual needs; charge only for what an organization needs. Features never move from Community to a paid edition.</p>
+          <p class="lead">What an individual needs is never paywalled, and features never move from Community to a paid edition.</p>
         </div>
         <div class="editions">
-          <div class="edition">
-            <span class="eyebrow">Community</span>
+          <div class="card edition reveal">
+            <span class="kicker">Community</span>
             <h3>Setu</h3>
-            <p class="price">Free, Apache-2.0</p>
+            <div class="price"><b>Free</b><span>Apache-2.0, forever</span></div>
             <ul>
-              <li>Terminal, SSH, SFTP, tunnels and network tools</li>
-              <li>Hosts, vault, server management and monitoring</li>
-              <li>Workflows, packs, the CLI and the opt-in assistant</li>
-              <li>Runs fully offline, no account</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Terminal, SSH, files, tunnels and network tools</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Hosts, vault, server management and monitoring</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Workflows, packs, the CLI and the opt-in assistant</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Fully offline, no account</li>
             </ul>
-            <a class="btn btn-primary" href="download.html">Download</a>
+            <a class="btn btn-primary" href="download.html">Download Setu</a>
           </div>
-          <div class="edition featured">
-            <span class="eyebrow teal">Enterprise</span>
+          <div class="card edition pro reveal">
+            <span class="kicker teal">Enterprise</span>
             <h3>Setu Enterprise</h3>
-            <p class="price">For companies and regulated teams</p>
+            <div class="price"><b>Self-hosted</b><span>for companies and regulated teams</span></div>
             <ul>
-              <li>Single sign-on, SCIM provisioning and access rules</li>
-              <li>Just-in-time access and session recording</li>
-              <li>Tamper-evident audit, SIEM streaming and signed command policy</li>
-              <li>A self-hosted control plane with an admin console</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Single sign-on, SCIM provisioning and access rules</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Just-in-time access and session recording</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Tamper-evident audit, SIEM streaming and signed command policy</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>A control plane you run, with an admin console</li>
             </ul>
-            <a class="btn btn-ghost" href="enterprise.html">See Enterprise</a>
+            <a class="btn btn-glass" href="enterprise.html">See Enterprise</a>
           </div>
         </div>
       </div>
     </section>
 
+    <!-- ============================================================= roadmap -->
     <section id="roadmap">
-      <div class="wrap">
-        <div class="section-head">
-          <span class="eyebrow">Roadmap</span>
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="kicker">Roadmap</span>
           <h2>Built in the open, phase by phase.</h2>
           <p class="lead">Each phase closes with a gate. <a href="https://github.com/SanowerTamjit/setu/blob/master/ROADMAP.md">The full roadmap</a> is on GitHub.</p>
         </div>
-        <div class="timeline">
-          <div class="phase done"><span class="state">Done</span><h3>P1 · MVP</h3><p>Terminal, SSH, SFTP, vault and saved hosts on macOS, Linux and Windows.</p></div>
-          <div class="phase now"><span class="state">Now</span><h3>P2 · Public 1.0</h3><p>Tunnels, monitoring, server management, packs and the assistant are built; signed builds and auto-update come next.</p></div>
-          <div class="phase"><span class="state">Planned</span><h3>P3</h3><p>Containers and Kubernetes, cloud, role workspaces and agents.</p></div>
-          <div class="phase"><span class="state">Planned</span><h3>P4</h3><p>Enterprise governance, generally available.</p></div>
+        <div class="road reveal">
+          <div class="phase done"><i class="dot"></i><span class="st">Done</span><h3>P1 · MVP</h3><p>Terminal, SSH, SFTP, vault and saved hosts on macOS, Linux and Windows.</p></div>
+          <div class="phase now"><i class="dot"></i><span class="st">Now</span><h3>P2 · Public 1.0</h3><p>Tunnels, monitoring, server management, packs and the assistant are built; signed builds come next.</p></div>
+          <div class="phase"><i class="dot"></i><span class="st">Planned</span><h3>P3</h3><p>Containers and Kubernetes, cloud, role workspaces and agents.</p></div>
+          <div class="phase"><i class="dot"></i><span class="st">Planned</span><h3>P4</h3><p>Enterprise governance, generally available.</p></div>
         </div>
       </div>
     </section>
 
-    <section class="section-alt">
-      <div class="wrap">
-        <div class="contact">
-          <h2>Try Setu on your next server.</h2>
+    <section class="cta-section">
+      <div class="container">
+        <div class="cta-final reveal">
+          <div class="glow a" aria-hidden="true"></div>
+          <div class="glow b" aria-hidden="true"></div>
+          <h2>Cross the bridge on <span class="grad">your next server.</span></h2>
           <p class="lead">A working terminal on first launch, your SSH config read as it is, nothing to migrate.</p>
-          <div class="cta-row">
-            <a class="btn btn-primary" href="download.html">Download Setu</a>
-            <a class="btn btn-ghost" href="https://github.com/SanowerTamjit/setu/blob/master/docs/user/getting-started.md">Getting started guide</a>
+          <div class="hero-ctas">
+            <a class="btn btn-primary btn-lg" href="download.html">Download Setu</a>
+            <a class="btn btn-glass btn-lg" href="https://github.com/SanowerTamjit/setu/blob/master/docs/user/getting-started.md">Getting started guide</a>
           </div>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="wrap">
+  <footer class="footer">
+    <div class="container">
       <div class="footer-grid">
-        <div>
+        <div class="about">
           <a class="brand" href="./"><img src="assets/icon-128.png" alt="" width="30" height="30">SETU</a>
-          <p class="muted">The open-source terminal, SSH client and ops workbench.</p>
+          <p>The open-source terminal, SSH client and ops workbench. Made in the open, for people who look after servers.</p>
         </div>
         <div>
           <h4>Product</h4>
@@ -389,8 +572,22 @@
           </ul>
         </div>
       </div>
-      <p class="footer-base">Setu Community is licensed under the Apache License 2.0. “Setu” and the Setu logo are trademarks of the project.</p>
+      <div class="footer-base">
+        <span>Setu Community is licensed under the Apache License 2.0.</span>
+        <span>“Setu” and the Setu logo are trademarks of the project.</span>
+      </div>
     </div>
   </footer>
+
+  <div class="palette" data-palette role="dialog" aria-modal="true" aria-label="Search the site">
+    <div class="palette-box">
+      <div class="palette-input">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input type="text" data-palette-input placeholder="Jump to a section, page or action…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-label="Search">
+      </div>
+      <ul class="palette-list" id="palette-list" role="listbox" data-palette-list></ul>
+      <div class="palette-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span></div>
+    </div>
+  </div>
 </body>
 </html>
