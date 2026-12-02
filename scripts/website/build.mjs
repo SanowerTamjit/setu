@@ -12,7 +12,7 @@
 // - no placeholder is left in a page;
 // - every page has a title, a description, a viewport and the CSP.
 
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, normalize, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildDocs } from "./docs.mjs";
@@ -73,13 +73,17 @@ for (const page of pages) {
       where(`${attr}="${value}" leaves the site`);
       continue;
     }
-    if (!existsSync(target) || !statSync(target).isFile()) {
+    // Read the target once: it must be a file and, for a link to a section of
+    // another page, hold a heading with that id.
+    let body;
+    try {
+      body = readFileSync(target, target.endsWith(".html") ? "utf8" : undefined);
+    } catch {
       where(`${attr}="${value}" not found`);
       continue;
     }
-    // A link to a section of another page must name a heading that exists.
     const hash = value.includes("#") ? value.split("#")[1] : "";
-    if (hash && target.endsWith(".html") && !readFileSync(target, "utf8").includes(` id="${hash}"`)) {
+    if (hash && target.endsWith(".html") && !body.includes(` id="${hash}"`)) {
       where(`${attr}="${value}": no #${hash} on that page`);
     }
   }

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { blurbsFromReadme, buildDocs, navFromReadme, outputPath, rewriteLink, rootLinks, shellFrom } from "./docs.mjs";
+import { blurbsFromReadme, buildDocs, navFromReadme, outputPath, rewriteLink, rootLinks, shellFrom, toText } from "./docs.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -56,6 +56,13 @@ test("links: docs pages stay on the site, images go to images/, the rest to GitH
   assert.equal(at("../user/images/"), "https://github.com/SanowerTamjit/setu/tree/master/docs/user/images");
   assert.equal(at("https://example.com/x"), "https://example.com/x");
   assert.equal(at("#format"), "#format");
+});
+
+test("plain text from HTML: tags gone, entities decoded once, no tag can be rebuilt", () => {
+  assert.equal(toText("<p>Use <code>ssh</code> &amp; <b>scp</b></p><li>x</li>"), "Use ssh & scp x");
+  assert.equal(toText("&amp;lt;script&amp;gt;"), "&lt;script&gt;");
+  assert.equal(toText("<scr<script>ipt>alert(1)"), "alert(1)");
+  assert.equal(toText("a <pre><code>skip me</code></pre> b"), "a b");
 });
 
 test("the shared header and footer point back at the site's root", () => {

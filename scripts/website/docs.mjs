@@ -215,26 +215,31 @@ function sidebar(sections, currentOut, pages) {
     .join("\n");
 }
 
+// Plain text from rendered HTML (for descriptions and the search index).
+// Tags are removed until none are left, then entities are decoded in one
+// pass, so "&amp;lt;" becomes "&lt;" and never "<". The result is always
+// escaped again (or written with textContent) wherever it is shown.
+const ENTITIES = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
+export function toText(html) {
+  let s = String(html)
+    .replace(/<pre[\s\S]*?<\/pre>/g, " ")
+    .replace(/<\/(p|li|td|th|h\d|tr|blockquote|figure)>|<br>/g, " ");
+  let prev;
+  do {
+    prev = s;
+    s = s.replace(/<[^<>]*>/g, "");
+  } while (s !== prev);
+  s = s.replace(/[<>]/g, "");
+  return s.replace(/&(?:amp|lt|gt|quot|#39);/g, (e) => ENTITIES[e]).replace(/\s+/g, " ").trim();
+}
+
 function description(html, fallback) {
   const m = html.match(/<p>([\s\S]*?)<\/p>/);
-  const text = (m ? m[1] : fallback).replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+  const text = m ? toText(m[1]) : fallback;
   return text.length > 158 ? text.slice(0, 155).replace(/\s+\S*$/, "") + "…" : text;
 }
 
-function stripTags(html) {
-  return html
-    .replace(/<pre[\s\S]*?<\/pre>/g, " ")
-    .replace(/<\/(p|li|td|th|h\d|tr|blockquote|figure)>|<br>/g, " ")
-    .replace(/<[^>]+>/g, "")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&amp;/g, "&")
-    .replace(/\s+/g, " ")
-    .trim();
-}
+const stripTags = toText;
 
 // ------------------------------------------------------------------ build
 
