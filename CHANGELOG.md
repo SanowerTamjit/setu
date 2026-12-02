@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **Updates (stable channel)**: Settings → **Updates** checks for a new Setu release and installs it when you press **Download and install**. Every update is signed by Setu's release workflow, and your copy checks that signature (and the version it was made for) before installing anything, so it works the same on macOS and Windows before those builds are code-signed. Setu checks only when you ask, or once a day if you turn that on; when a version is out, the status bar shows it. Linux `.deb`/`.rpm` updates ask for your password through your system (pkexec), never through Setu. Nightly builds do not update themselves.
 - A project website with the features, downloads for every system, and a page about Setu Enterprise. It is published from the repository to GitHub Pages.
+- The website has a one-minute video of the real app, a try-it terminal you can play with in the browser, and a step-by-step tour of what you can do with Setu.
 
 ## [0.1.0] - 2026-12-01
 
