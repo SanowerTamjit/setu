@@ -297,10 +297,10 @@
           <h2>Fix a broken server, <span class="grad">right now.</span></h2>
           <p class="lead">A pretend server with a web server down and a disk filling up. Work through it the way you would in Setu.</p>
           <ol class="missions" data-missions>
-            <li data-mission="connect"><span class="n">1</span><div><b>Connect safely</b><span>Run <code>ssh web-01</code> and check the key before you trust it.</span></div></li>
-            <li data-mission="diagnose"><span class="n">2</span><div><b>Find the problem</b><span>Ask why <code>nginx</code> is down.</span></div></li>
-            <li data-mission="fix"><span class="n">3</span><div><b>Fix it</b><span>Restart it. Your password comes from the vault.</span></div></li>
-            <li data-mission="secrets"><span class="n">4</span><div><b>Peek at secrets</b><span>Open <code>.env</code> and see them covered.</span></div></li>
+            <li data-mission="connect"><span class="n">1</span><div><b>Connect safely</b><span>Run <code>ssh web-01</code> and check the key before you trust it.</span></div><span class="go" aria-hidden="true">Run it ›</span></li>
+            <li data-mission="diagnose"><span class="n">2</span><div><b>Find the problem</b><span>Ask why <code>nginx</code> is down.</span></div><span class="go" aria-hidden="true">Run it ›</span></li>
+            <li data-mission="fix"><span class="n">3</span><div><b>Fix it</b><span>Restart it. Your password comes from the vault.</span></div><span class="go" aria-hidden="true">Run it ›</span></li>
+            <li data-mission="secrets"><span class="n">4</span><div><b>Peek at secrets</b><span>Open <code>.env</code> and see them covered.</span></div><span class="go" aria-hidden="true">Run it ›</span></li>
           </ol>
           <p class="missions-done" data-missions-done aria-live="polite"></p>
           <p class="tiny">A simulation: nothing runs, and nothing you type leaves this page.</p>
@@ -314,7 +314,7 @@
           <div class="term-screen" data-screen role="log" aria-live="polite" aria-label="Demo terminal output" tabindex="0"></div>
           <form class="term-input">
             <label for="try-input" data-prompt class="t-acc">you@laptop ~ $</label>
-            <input id="try-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="type a command, or pick one below">
+            <input id="try-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="type a command">
           </form>
           <div class="term-chips" data-chips aria-label="Suggested commands"></div>
         </div>
@@ -334,7 +334,7 @@
           <div class="tour-tabs reveal" role="group" aria-label="Jobs">
             <button type="button" data-task aria-pressed="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-5-6-5M12 19h8"/></svg>
-              Connect to a server<span class="prog" aria-hidden="true"></span>
+              Connect<span class="prog" aria-hidden="true"></span>
               <template data-step data-img="first-launch.png" data-alt="Setu on first launch with a local terminal open." data-title="Open Setu" data-text="A terminal on your computer is ready straight away. Setu reads your ~/.ssh/config, so your servers are already there."></template>
               <template data-step data-img="host-editor.png" data-alt="The host editor with name, address, user and key fields." data-title="Save a host, or import them" data-text="Import from ~/.ssh/config, PuTTY, MobaXterm, Termius, CSV or Ansible. Hosts live in a plain hosts.toml you can keep in Git."></template>
               <template data-step data-img="ssh-trust-prompt.png" data-alt="The first-connection prompt showing the server's key fingerprint." data-title="Check the key, once" data-text="The first time, Setu shows the server's fingerprint and waits for you. If the key ever changes, Setu stops instead of connecting."></template>
@@ -385,13 +385,21 @@
           <div class="tour-body">
             <div class="tour-shot reveal">
               <div class="window">
-                <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span data-shot-title>Setu</span></div>
+                <div class="window-bar"><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><span data-shot-title aria-hidden="true">Setu</span>
+                  <span class="tour-ctl">
+                    <button type="button" data-tour-prev aria-label="Previous step"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+                    <span class="count" data-tour-count aria-hidden="true">1 / 4</span>
+                    <button type="button" data-tour-next aria-label="Next step"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+                    <button type="button" data-tour-pause aria-label="Pause the tour" aria-pressed="false"><svg data-icon-pause viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg><svg data-icon-play viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg></button>
+                  </span>
+                </div>
                 <img data-tour-img src="images/first-launch.png" alt="Setu on first launch with a local terminal open." width="1100" height="700">
               </div>
             </div>
             <ol class="tour-steps reveal" data-steps aria-label="Steps"></ol>
           </div>
           <p class="sr-only" aria-live="polite" data-live></p>
+          <div class="tour-zoom" data-tour-zoom role="dialog" aria-modal="true" aria-label="Screenshot, full size"><img alt="" data-tour-zoom-img src="images/first-launch.png"></div>
         </div>
       </div>
     </section>
