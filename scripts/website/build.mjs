@@ -3,8 +3,10 @@
 // and checks it. No dependencies: `node scripts/website/build.mjs [out-dir]`.
 //
 // The site reuses the user guide's screenshots (docs/user/images) instead of
-// keeping copies, so they are copied in here. Checks, each a hard failure:
-// - every local href/src in every page points at a file in the output;
+// keeping copies, so they are copied in here, and docs/ itself is turned into
+// the site's docs pages (scripts/website/docs.mjs). Checks, each a hard failure:
+// - every local href/src in every page points at a file in the output, and
+//   a link to #section of another page names a heading that is there;
 // - no inline <script> or style="" (the pages' Content-Security-Policy
 //   allows only files from the site itself);
 // - no placeholder is left in a page;
@@ -13,6 +15,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { dirname, join, normalize, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildDocs } from "./docs.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const src = join(repo, "website");
@@ -28,9 +31,12 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 cpSync(src, out, { recursive: true });
 cpSync(join(repo, "docs", "user", "images"), join(out, "images"), { recursive: true });
+const docPages = buildDocs({ repo, out, indexHtml: readFileSync(join(src, "index.html"), "utf8") });
 
 const errors = [];
-const pages = readdirSync(out).filter((f) => f.endsWith(".html"));
+const pages = readdirSync(out, { recursive: true })
+  .map((f) => f.split(sep).join("/"))
+  .filter((f) => f.endsWith(".html"));
 
 for (const page of pages) {
   const html = readFileSync(join(out, page), "utf8");
@@ -48,7 +54,8 @@ for (const page of pages) {
 
   if (/<script(?![^>]*\bsrc=)[^>]*>/i.test(html)) where("inline <script> (blocked by the CSP)");
   if (/\sstyle="/i.test(html)) where('inline style="" (blocked by the CSP)');
-  if (/CONTACT_EMAIL|TODO|lorem ipsum/i.test(html)) where("placeholder left in the page");
+  // Generated docs pages quote the docs, which may say "todo" on purpose.
+  if (!docPages.includes(page) && /CONTACT_EMAIL|TODO|lorem ipsum/i.test(html)) where("placeholder left in the page");
 
   // The task tour names its screenshots in data-img (relative to images/).
   const refs = [...html.matchAll(/\s(href|src|poster)="([^"]*)"/g)].map((m) => [m[1], m[2]]);
@@ -60,12 +67,21 @@ for (const page of pages) {
       continue;
     }
     const path = value.split("#")[0].split("?")[0];
-    const target = normalize(join(out, path === "" || path.endsWith("/") ? path + "index.html" : path));
+    const base = join(out, dirname(page));
+    const target = normalize(join(base, path === "" || path.endsWith("/") ? path + "index.html" : path));
     if (!target.startsWith(out)) {
       where(`${attr}="${value}" leaves the site`);
       continue;
     }
-    if (!existsSync(target) || !statSync(target).isFile()) where(`${attr}="${value}" not found`);
+    if (!existsSync(target) || !statSync(target).isFile()) {
+      where(`${attr}="${value}" not found`);
+      continue;
+    }
+    // A link to a section of another page must name a heading that exists.
+    const hash = value.includes("#") ? value.split("#")[1] : "";
+    if (hash && target.endsWith(".html") && !readFileSync(target, "utf8").includes(` id="${hash}"`)) {
+      where(`${attr}="${value}": no #${hash} on that page`);
+    }
   }
 }
 
@@ -77,4 +93,4 @@ if (errors.length) {
   console.error(errors.map((e) => `website: ${e}`).join("\n"));
   process.exit(1);
 }
-console.log(`website: built ${pages.length} pages into ${relative(process.cwd(), out) || "."}`);
+console.log(`website: built ${pages.length} pages (${docPages.length} of them docs) into ${relative(process.cwd(), out) || "."}`);

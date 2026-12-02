@@ -1,16 +1,16 @@
 name: Website
 
-# Builds the project website (website/ plus the user guide's screenshots) and
-# checks its links and Content-Security-Policy rules on every pull request
+# Builds the project website (website/, the docs pages made from docs/ and
+# the user guide's screenshots) and checks its links and Content-Security-Policy rules on every pull request
 # that touches it. On master it is published to GitHub Pages.
 # One-time setup: Settings → Pages → Source: GitHub Actions.
 
 on:
   pull_request:
-    paths: [website/**, docs/user/images/**, scripts/website/**, .github/workflows/website.yml]
+    paths: [website/**, docs/**, scripts/website/**, .github/workflows/website.yml]
   push:
     branches: [master]
-    paths: [website/**, docs/user/images/**, scripts/website/**, .github/workflows/website.yml]
+    paths: [website/**, docs/**, scripts/website/**, .github/workflows/website.yml]
   workflow_dispatch:
 
 permissions:
@@ -31,6 +31,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 22
+      - run: node --test scripts/website/*.test.mjs
       - run: node scripts/website/build.mjs _site
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

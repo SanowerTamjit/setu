@@ -336,9 +336,12 @@
       k.textContent = isMac ? "⌘K" : "Ctrl K";
     });
 
+    // Pages in folders (the docs) say how far the site's root is.
+    var root = document.body.getAttribute("data-root") || "";
+    if (!/^(\.\.\/)*$/.test(root)) root = "";
     var onHome = !!document.getElementById("try");
-    var home = onHome ? "" : "./";
-    var DOCS = "https://github.com/" + REPO + "/blob/master/docs/user/";
+    var home = onHome ? "" : root || "./";
+    var DOCS = root + "docs/";
     var items = [
       { t: "Features", s: "Section", href: home + "#features" },
       { t: "Try it in your browser", s: "Section", href: home + "#try" },
@@ -347,12 +350,14 @@
       { t: "Security", s: "Section", href: home + "#security" },
       { t: "Editions: Community and Enterprise", s: "Section", href: home + "#editions" },
       { t: "Roadmap", s: "Section", href: home + "#roadmap" },
-      { t: "Download Setu", s: "Page", href: "download.html", teal: true },
-      { t: "Setu Enterprise", s: "Page", href: "enterprise.html", teal: true },
-      { t: "Talk to us about Enterprise", s: "Page", href: "enterprise.html#contact", teal: true },
-      { t: "User guide", s: "Docs", href: DOCS + "README.md", teal: true },
-      { t: "Getting started", s: "Docs", href: DOCS + "getting-started.md", teal: true },
-      { t: "Threat model", s: "Docs", href: "https://github.com/" + REPO + "/blob/master/docs/security/threat-model.md", teal: true },
+      { t: "Download Setu", s: "Page", href: root + "download.html", teal: true },
+      { t: "Setu Enterprise", s: "Page", href: root + "enterprise.html", teal: true },
+      { t: "Talk to us about Enterprise", s: "Page", href: root + "enterprise.html#contact", teal: true },
+      { t: "Documentation", s: "Docs", href: DOCS, teal: true },
+      { t: "User guide", s: "Docs", href: DOCS + "user/", teal: true },
+      { t: "Getting started", s: "Docs", href: DOCS + "user/getting-started.html", teal: true },
+      { t: "Developer guide", s: "Docs", href: DOCS + "developer/", teal: true },
+      { t: "Threat model", s: "Docs", href: DOCS + "security/threat-model.html", teal: true },
       { t: "Source code on GitHub", s: "Link", href: "https://github.com/" + REPO, teal: true },
       { t: "Switch light or dark theme", s: "Action", run: toggleTheme },
     ];
@@ -360,16 +365,43 @@
     var sel = 0;
     var lastFocus = null;
 
+    // Every section of the docs, from docs/search-index.js (loaded on every
+    // page; the search still works without it).
+    function docHits(q) {
+      var index = window.SETU_DOCS;
+      if (!q || !Array.isArray(index)) return [];
+      var words = q.split(/\s+/).filter(Boolean);
+      var hits = [];
+      index.forEach(function (d) {
+        var head = (d.t + " " + d.h).toLowerCase();
+        var all = head + " " + String(d.x).toLowerCase();
+        var score = 0;
+        for (var i = 0; i < words.length; i++) {
+          if (all.indexOf(words[i]) < 0) return;
+          score += head.indexOf(words[i]) > -1 ? 3 : 1;
+        }
+        if (!d.h) score += 1;
+        if (typeof d.u !== "string" || !/^docs\/[a-z0-9/._-]+(#[\w-]+)?$/.test(d.u)) return;
+        hits.push({ t: d.h ? d.h : d.t, s: d.h ? d.t : d.g, href: root + d.u, score: score, doc: true, x: d.x });
+      });
+      hits.sort(function (a, b) {
+        return b.score - a.score;
+      });
+      return hits.slice(0, 24);
+    }
+
     function draw() {
       var q = input.value.trim().toLowerCase();
-      shown = items.filter(function (it) {
-        return !q || (it.t + " " + it.s).toLowerCase().indexOf(q) > -1;
-      });
+      shown = items
+        .filter(function (it) {
+          return !q || (it.t + " " + it.s).toLowerCase().indexOf(q) > -1;
+        })
+        .concat(docHits(q));
       sel = Math.min(sel, Math.max(0, shown.length - 1));
       list.textContent = "";
       if (!shown.length) {
         var none = document.createElement("li");
-        none.textContent = "Nothing matches. Try “download” or “security”.";
+        none.textContent = "Nothing matches. Try “vault”, “jump host” or “download”.";
         list.appendChild(none);
         input.removeAttribute("aria-activedescendant");
         return;
@@ -383,6 +415,13 @@
         g.className = it.teal ? "g t" : "g";
         li.appendChild(g);
         li.appendChild(document.createTextNode(it.t));
+        if (it.doc) {
+          li.className = "doc";
+          var x = document.createElement("span");
+          x.className = "x";
+          x.textContent = String(it.x || "").slice(0, 110);
+          li.appendChild(x);
+        }
         var small = document.createElement("small");
         small.textContent = it.s;
         li.appendChild(small);
