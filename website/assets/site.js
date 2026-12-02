@@ -343,7 +343,7 @@
       { t: "Features", s: "Section", href: home + "#features" },
       { t: "Try it in your browser", s: "Section", href: home + "#try" },
       { t: "Guided tour of the app", s: "Section", href: home + "#tour" },
-      { t: "Watch the one-minute film", s: "Section", href: home + "#video" },
+      { t: "Watch the video tour", s: "Section", href: home + "#video" },
       { t: "Security", s: "Section", href: home + "#security" },
       { t: "Editions: Community and Enterprise", s: "Section", href: home + "#editions" },
       { t: "Roadmap", s: "Section", href: home + "#roadmap" },

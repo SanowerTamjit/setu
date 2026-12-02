@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A project website with the features, downloads for every system, and a page about Setu Enterprise. It is published from the repository to GitHub Pages.
 - The website has a one-minute video of the real app, a try-it terminal you can play with in the browser, and a step-by-step tour of what you can do with Setu.
 - A redesigned website: the app in motion in the hero, live feature cards, missions in the try-it terminal, a tour that plays on its own, a search box (Ctrl+K or ⌘K), and new Enterprise and Download pages that work on phones and in light and dark.
+- A new video tour on the website: sharper, in five chapters, with the app framed and the camera zooming in on each step.
 
 ## [0.1.0] - 2026-12-01
 
