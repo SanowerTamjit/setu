@@ -21,6 +21,7 @@ Setu is a Rust core (`crates/`) with a Tauri 2 desktop app (`apps/desktop`) whos
 | [Feature flags](feature-flags.md) | Stages, the current flags, adding and retiring one |
 | [Extending Setu](extending.md) | Extension points for builds that add an audit trail, policies, session recording or a settings page |
 | [Nightly builds and signing](releasing.md) | The nightly pipeline, verifying downloads, code-signing secrets, versioned releases |
+| [The website](website.md) | The project website in `website/`: building, checking and publishing it |
 | [How Setu is built](development-workflow.md) | The AI-assisted workflow and the maintainer's review checklist |
 | [Keeping the docs up to date](docs-guide.md) | Which page to update for which change, writing style, screenshots, link check |
 

@@ -14,6 +14,7 @@ The docs are part of the product. A feature is not done until the page that desc
 | An IPC command | [`docs/developer/ipc-commands.md`](ipc-commands.md) and the [threat model](../security/threat-model.md) |
 | A new file read, network call or secret | The [threat model](../security/threat-model.md) |
 | Build, test or release steps | [`setup.md`](setup.md), [`testing.md`](testing.md), [`releasing.md`](releasing.md) |
+| A feature, requirement or roadmap change shown on the website | The matching page in [`website/`](../../website/) ([how](website.md)) |
 | A lasting decision (a library, a format, a boundary) | A new ADR in [`docs/adr/`](../adr/) from the template |
 
 A page that is no longer true is worse than no page. When you remove or rename something, search the docs for it: `grep -rn "old name" docs/ README.md`.

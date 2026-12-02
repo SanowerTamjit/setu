@@ -62,3 +62,8 @@ cli *args:
 install-hooks:
     git config core.hooksPath scripts/hooks
     @echo "Hooks installed. Skip once with: git commit --no-verify"
+
+# Build the website into target/website and check its links, then serve it on http://127.0.0.1:8000
+website:
+    node scripts/website/build.mjs
+    python3 -m http.server 8000 --bind 127.0.0.1 --directory target/website

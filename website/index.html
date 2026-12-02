@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Setu: the open-source terminal and ops workbench</title>
+  <meta name="description" content="Setu is a free, open-source terminal, SSH client and ops workbench for macOS, Linux and Windows: SSH, SFTP, tunnels, monitoring, server management, workflows and an encrypted vault in one app.">
+  <meta property="og:title" content="Setu: the open-source terminal and ops workbench">
+  <meta property="og:description" content="SSH, SFTP, tunnels, monitoring, server management and an encrypted vault in one fast, local-first app. Free and Apache-2.0.">
+  <meta property="og:image" content="images/layout-studio.png">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="assets/icon-128.png" type="image/png">
+  <link rel="stylesheet" href="assets/site.css">
+  <script src="assets/theme.js"></script>
+  <script src="assets/site.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <nav class="wrap nav" aria-label="Main">
+      <a class="brand" href="./"><img src="assets/icon-128.png" alt="" width="30" height="30">SETU</a>
+      <ul class="nav-links" id="nav-links">
+        <li><a href="#features">Features</a></li>
+        <li><a href="#security">Security</a></li>
+        <li><a href="enterprise.html">Enterprise</a></li>
+        <li><a href="https://github.com/SanowerTamjit/setu/blob/master/docs/user/README.md">Docs</a></li>
+        <li><a href="https://github.com/SanowerTamjit/setu">GitHub</a></li>
+      </ul>
+      <div class="nav-actions">
+        <a class="btn btn-primary btn-sm" href="download.html">Download</a>
+        <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg>
+        </button>
+        <button class="icon-btn menu-btn" type="button" data-menu aria-label="Menu" aria-expanded="false" aria-controls="nav-links">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="wrap">
+        <div class="hero-text">
+          <a class="pill" href="https://github.com/SanowerTamjit/setu/releases/latest"><b>New</b> Setu 0.1.0 is out, the first versioned release</a>
+          <h1>One workbench for the people who look after servers.</h1>
+          <p class="lead">Setu (<span lang="bn">সেতু</span>, “bridge”) is a free, open-source terminal, SSH client and ops workbench for macOS, Linux and Windows. Terminals, SFTP, tunnels, monitoring, server management, runbooks and an encrypted vault, in one fast, local-first app.</p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="download.html">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg>
+              Download for free
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/SanowerTamjit/setu">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.53 2.35 1.09 2.92.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.56 9.56 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></svg>
+              Star on GitHub
+            </a>
+          </div>
+          <p class="cta-note">Apache-2.0. No account, no telemetry, no cloud required.</p>
+        </div>
+
+        <figure class="shot">
+          <div class="shot-bar" aria-hidden="true"><span></span><span></span><span></span><em>Setu · Studio layout</em></div>
+          <img src="images/layout-studio.png" width="1280" height="800" alt="Setu in the Studio layout: a sidebar of open sessions and saved hosts, and two SSH terminals side by side.">
+        </figure>
+
+        <div class="facts">
+          <div class="fact"><strong>macOS, Linux, Windows</strong><span>One app on all three, built with Rust and Tauri.</span></div>
+          <div class="fact"><strong>Local-first</strong><span>Hosts, settings and workflows are plain files you can keep in Git.</span></div>
+          <div class="fact"><strong>Strict by default</strong><span>Host keys are checked, secrets are encrypted and never logged.</span></div>
+          <div class="fact"><strong>Free forever</strong><span>What an individual needs never moves to a paid edition.</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-alt">
+      <div class="wrap">
+        <div class="section-head center">
+          <span class="eyebrow">Replace the toolbox</span>
+          <h2>Stop juggling seven apps to look after a server.</h2>
+          <p class="lead">Most operators keep a terminal, an SFTP client, a tunnel manager, a password manager, a monitoring tab, a folder of scripts and a wiki of runbooks open all day. Setu puts them in one place that knows your hosts.</p>
+        </div>
+        <div class="toolbox" aria-label="Tools Setu replaces">
+          <span>Terminal app</span><span>SFTP client</span><span>Tunnel manager</span><span>Password manager</span><span>Monitoring tab</span><span>Scripts folder</span><span>Runbook wiki</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="eyebrow">Features</span>
+          <h2>Everything in the Community edition, free.</h2>
+          <p class="lead">Newer features sit behind a switch in Settings while they settle, marked beta.</p>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="Feature screenshots">
+          <button role="tab" id="t-term" aria-controls="p-term" aria-selected="true" type="button">Terminal and SSH</button>
+          <button role="tab" id="t-files" aria-controls="p-files" aria-selected="false" tabindex="-1" type="button">Files</button>
+          <button role="tab" id="t-mon" aria-controls="p-mon" aria-selected="false" tabindex="-1" type="button">Monitoring</button>
+          <button role="tab" id="t-srv" aria-controls="p-srv" aria-selected="false" tabindex="-1" type="button">Server management</button>
+          <button role="tab" id="t-wf" aria-controls="p-wf" aria-selected="false" tabindex="-1" type="button">Workflows</button>
+          <button role="tab" id="t-ai" aria-controls="p-ai" aria-selected="false" tabindex="-1" type="button">Assistant</button>
+        </div>
+
+        <div class="showcase" role="tabpanel" id="p-term" aria-labelledby="t-term">
+          <div>
+            <h3>A terminal that knows SSH</h3>
+            <p>A local shell on first launch, then every server you look after, one click away.</p>
+            <ul>
+              <li>Tabs for every shell (bash, zsh, fish, PowerShell, cmd, WSL), split panes and a command palette.</li>
+              <li>Keys, ssh-agent, passwords, ProxyJump chains and FIDO2 security keys.</li>
+              <li>Secrets in output are covered with a bar; pasting many lines asks first.</li>
+            </ul>
+          </div>
+          <figure class="shot"><img src="images/split-panes.png" alt="Two terminals in split panes inside Setu." loading="lazy"></figure>
+        </div>
+
+        <div class="showcase" role="tabpanel" id="p-files" aria-labelledby="t-files" hidden>
+          <div>
+            <h3>Files without a second app</h3>
+            <p>A dual-pane SFTP browser on the same connection as your terminal.</p>
+            <ul>
+              <li>Drag and drop, and a transfer queue with pause, resume and retry.</li>
+              <li>Edit a remote file in your own editor; Setu uploads it when you save.</li>
+              <li>A permissions editor that shows the exact change.</li>
+            </ul>
+          </div>
+          <figure class="shot"><img src="images/files-transfers.png" alt="The dual-pane file browser with a transfer queue." loading="lazy"></figure>
+        </div>
+
+        <div class="showcase" role="tabpanel" id="p-mon" aria-labelledby="t-mon" hidden>
+          <div>
+            <h3>Monitoring with nothing to install <span class="tag">beta</span></h3>
+            <p>Live CPU, memory, network and disk for up to 24 Linux hosts, read over SSH.</p>
+            <ul>
+              <li>Per-process, per-core and per-disk detail.</li>
+              <li>Alerts with desktop notifications.</li>
+              <li>A Problems list of failed services, full disks and pending restarts across hosts.</li>
+            </ul>
+          </div>
+          <figure class="shot"><img src="images/monitoring-table.png" alt="The monitoring table with live CPU, memory and disk for several hosts." loading="lazy"></figure>
+        </div>
+
+        <div class="showcase" role="tabpanel" id="p-srv" aria-labelledby="t-srv" hidden>
+          <div>
+            <h3>Server management that asks first <span class="tag">beta</span></h3>
+            <p>systemd services and their logs, processes, what fills the disks and who may log in.</p>
+            <ul>
+              <li>Every change shows the exact command before it runs.</li>
+              <li>Manage <code>authorized_keys</code> without opening an editor on the server.</li>
+            </ul>
+          </div>
+          <figure class="shot"><img src="images/server-services.png" alt="The services list of a server with a log panel." loading="lazy"></figure>
+        </div>
+
+        <div class="showcase" role="tabpanel" id="p-wf" aria-labelledby="t-wf" hidden>
+          <div>
+            <h3>Runbooks you can run <span class="tag">beta</span></h3>
+            <p>A visual builder for jobs that run commands on many servers.</p>
+            <ul>
+              <li>Steps in order or in parallel, approvals and failure branches.</li>
+              <li>A live run view, run history and a To do / Doing / Done board.</li>
+              <li>Work memory can suggest a workflow from work you repeat.</li>
+            </ul>
+          </div>
+          <figure class="shot"><img src="images/workflow-running.png" alt="A workflow running on several hosts, with each step's state." loading="lazy"></figure>
+        </div>
+
+        <div class="showcase" role="tabpanel" id="p-ai" aria-labelledby="t-ai" hidden>
+          <div>
+            <h3>An assistant that stays out of the way <span class="tag">opt-in</span></h3>
+            <p>Ask about an error, a log or a command, answered by a model you choose: Ollama or LM Studio on your machine, or an API with your own key.</p>
+            <ul>
+              <li>Secrets and host names are removed before anything is sent, and you see exactly what is sent.</li>
+              <li>Suggested commands are typed for you, never run.</li>
+            </ul>
+          </div>
+          <figure class="shot"><img src="images/assistant.png" alt="The assistant explaining an error, with a suggested command." loading="lazy"></figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-alt">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="eyebrow">And more</span>
+          <h2>The tools ops people reach for next.</h2>
+        </div>
+        <div class="grid grid-3">
+          <div class="card">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></div>
+            <h3>Tunnels <span class="tag">beta</span></h3>
+            <p>Saved local, remote and SOCKS forwards, started with one click, with live connection counts and reconnect after a drop.</p>
+          </div>
+          <div class="card">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
+            <h3>Network tools <span class="tag">beta</span></h3>
+            <p>Port check, TLS certificate check, DNS lookup, ping and Wake-on-LAN, from your computer or through a saved host.</p>
+          </div>
+          <div class="card">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/></svg></div>
+            <h3>Saved hosts</h3>
+            <p>Folders and tags in a plain <code>hosts.toml</code>. Import from <code>~/.ssh/config</code>, PuTTY, MobaXterm, Termius, CSV or Ansible.</p>
+          </div>
+          <div class="card">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
+            <h3>Encrypted vault</h3>
+            <p>Passwords and passphrases in a local vault (Argon2id and XChaCha20-Poly1305) with auto-lock and an optional OS-keychain unlock.</p>
+          </div>
+          <div class="card">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/></svg></div>
+            <h3>Signed packs</h3>
+            <p>Snippets and role packs that are data only, never run, and signed: Setu refuses a later version from a different publisher.</p>
+          </div>
+          <div class="card">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-5-6-5M12 19h8"/></svg></div>
+            <h3>The <code>setu</code> CLI</h3>
+            <p><code>setu doctor</code> checks key permissions, the agent, your SSH config and <code>known_hosts</code>, and suggests fixes.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="security">
+      <div class="wrap security">
+        <div>
+          <span class="eyebrow teal">Security is the product</span>
+          <h2>Built for tools that hold the keys to production.</h2>
+          <p class="lead">Setu handles your server passwords, keys and production access, so it is strict where other tools are convenient.</p>
+          <p><a href="https://github.com/SanowerTamjit/setu/blob/master/docs/security/threat-model.md">Read the threat model</a> · <a href="https://github.com/SanowerTamjit/setu/blob/master/SECURITY.md">Report a problem</a></p>
+        </div>
+        <ul class="checks">
+          <li><div><strong>Strict host-key checking</strong><span>A fingerprint prompt for a new host and a hard stop when a key changes. Never auto-accepted.</span></div></li>
+          <li><div><strong>Secrets encrypted at rest</strong><span>Argon2id and XChaCha20-Poly1305, kept in memory only while needed, never logged.</span></div></li>
+          <li><div><strong>Nothing runs behind your back</strong><span>Imported files, packs and assistant answers are data. Commands run only when you ask.</span></div></li>
+          <li><div><strong>No account, no telemetry</strong><span>Setu works fully offline. Nothing about you or your servers leaves your computer.</span></div></li>
+          <li><div><strong>Verifiable builds</strong><span>Every release has SHA-256 checksums, build-provenance attestations and an SBOM.</span></div></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section-alt" id="editions">
+      <div class="wrap">
+        <div class="section-head center">
+          <span class="eyebrow">Editions</span>
+          <h2>Free for you. Governance for your company.</h2>
+          <p class="lead">Never paywall what an individual needs; charge only for what an organization needs. Features never move from Community to a paid edition.</p>
+        </div>
+        <div class="editions">
+          <div class="edition">
+            <span class="eyebrow">Community</span>
+            <h3>Setu</h3>
+            <p class="price">Free, Apache-2.0</p>
+            <ul>
+              <li>Terminal, SSH, SFTP, tunnels and network tools</li>
+              <li>Hosts, vault, server management and monitoring</li>
+              <li>Workflows, packs, the CLI and the opt-in assistant</li>
+              <li>Runs fully offline, no account</li>
+            </ul>
+            <a class="btn btn-primary" href="download.html">Download</a>
+          </div>
+          <div class="edition featured">
+            <span class="eyebrow teal">Enterprise</span>
+            <h3>Setu Enterprise</h3>
+            <p class="price">For companies and regulated teams</p>
+            <ul>
+              <li>Single sign-on, SCIM provisioning and access rules</li>
+              <li>Just-in-time access and session recording</li>
+              <li>Tamper-evident audit, SIEM streaming and signed command policy</li>
+              <li>A self-hosted control plane with an admin console</li>
+            </ul>
+            <a class="btn btn-ghost" href="enterprise.html">See Enterprise</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="roadmap">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="eyebrow">Roadmap</span>
+          <h2>Built in the open, phase by phase.</h2>
+          <p class="lead">Each phase closes with a gate. <a href="https://github.com/SanowerTamjit/setu/blob/master/ROADMAP.md">The full roadmap</a> is on GitHub.</p>
+        </div>
+        <div class="timeline">
+          <div class="phase done"><span class="state">Done</span><h3>P1 · MVP</h3><p>Terminal, SSH, SFTP, vault and saved hosts on macOS, Linux and Windows.</p></div>
+          <div class="phase now"><span class="state">Now</span><h3>P2 · Public 1.0</h3><p>Tunnels, monitoring, server management, packs and the assistant are built; signed builds and auto-update come next.</p></div>
+          <div class="phase"><span class="state">Planned</span><h3>P3</h3><p>Containers and Kubernetes, cloud, role workspaces and agents.</p></div>
+          <div class="phase"><span class="state">Planned</span><h3>P4</h3><p>Enterprise governance, generally available.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-alt">
+      <div class="wrap">
+        <div class="contact">
+          <h2>Try Setu on your next server.</h2>
+          <p class="lead">A working terminal on first launch, your SSH config read as it is, nothing to migrate.</p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="download.html">Download Setu</a>
+            <a class="btn btn-ghost" href="https://github.com/SanowerTamjit/setu/blob/master/docs/user/getting-started.md">Getting started guide</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div>
+          <a class="brand" href="./"><img src="assets/icon-128.png" alt="" width="30" height="30">SETU</a>
+          <p class="muted">The open-source terminal, SSH client and ops workbench.</p>
+        </div>
+        <div>
+          <h4>Product</h4>
+          <ul>
+            <li><a href="download.html">Download</a></li>
+            <li><a href="./#features">Features</a></li>
+            <li><a href="enterprise.html">Enterprise</a></li>
+            <li><a href="https://github.com/SanowerTamjit/setu/blob/master/CHANGELOG.md">What's new</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Docs</h4>
+          <ul>
+            <li><a href="https://github.com/SanowerTamjit/setu/blob/master/docs/user/README.md">User guide</a></li>
+            <li><a href="https://github.com/SanowerTamjit/setu/blob/master/docs/developer/README.md">Developer guide</a></li>
+            <li><a href="https://github.com/SanowerTamjit/setu/blob/master/ROADMAP.md">Roadmap</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Project</h4>
+          <ul>
+            <li><a href="https://github.com/SanowerTamjit/setu">GitHub</a></li>
+            <li><a href="https://github.com/SanowerTamjit/setu/blob/master/CONTRIBUTING.md">Contributing</a></li>
+            <li><a href="https://github.com/SanowerTamjit/setu/blob/master/SECURITY.md">Security</a></li>
+          </ul>
+        </div>
+      </div>
+      <p class="footer-base">Setu Community is licensed under the Apache License 2.0. “Setu” and the Setu logo are trademarks of the project.</p>
+    </div>
+  </footer>
+</body>
+</html>

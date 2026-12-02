@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- A project website with the features, downloads for every system, and a page about Setu Enterprise. It is published from the repository to GitHub Pages.
+
 ## [0.1.0] - 2026-12-01
 
 The first versioned release. Everything Setu does so far is listed here; earlier builds were nightly snapshots only.
