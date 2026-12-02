@@ -275,7 +275,15 @@
     var index = 0;
 
     function stepsOf(task) {
-      return Array.prototype.slice.call(task.querySelectorAll("template[data-step]")).map(function (t) {
+      // Screenshot names are plain file names in images/; anything else is
+      // dropped rather than put into a URL.
+      var SAFE_IMG = /^[a-z0-9-]+\.png$/;
+      return Array.prototype.slice
+        .call(task.querySelectorAll("template[data-step]"))
+        .filter(function (t) {
+          return SAFE_IMG.test(t.getAttribute("data-img") || "");
+        })
+        .map(function (t) {
         return {
           img: t.getAttribute("data-img"),
           alt: t.getAttribute("data-alt"),
@@ -294,7 +302,8 @@
         t.setAttribute("aria-pressed", t === task ? "true" : "false");
       });
       var s = steps[index];
-      img.src = "images/" + s.img;
+      // Only a plain file name in images/ goes into the URL (checked again here).
+      if (/^[a-z0-9-]+\.png$/.test(s.img)) img.src = "images/" + encodeURIComponent(s.img);
       img.alt = s.alt;
       stepTitle.textContent = s.title;
       stepText.textContent = s.text;
