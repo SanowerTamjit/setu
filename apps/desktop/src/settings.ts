@@ -63,6 +63,12 @@ export interface Settings {
   colorScheme: string;
   /** Feature flags turned on or off by hand; others use their default (see features.ts). */
   features: Record<string, boolean>;
+  /** Check the stable channel once a day (off until the person turns it on). */
+  updateAutoCheck: boolean;
+  /** When the last check ran (ms since 1970), 0 for never. */
+  updateLastCheck: number;
+  /** A version the person chose to skip; it is not announced again. */
+  updateSkipped: string;
 }
 
 export type RendererName = "auto" | "gpu" | "dom";
@@ -85,6 +91,9 @@ export const DEFAULTS: Settings = {
   colorSchemes: [],
   colorScheme: "",
   features: {},
+  updateAutoCheck: false,
+  updateLastCheck: 0,
+  updateSkipped: "",
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -140,6 +149,9 @@ export function sanitize(raw: unknown): Settings {
     }
   }
   if (typeof r.colorScheme === "string" && s.colorSchemes.some((c) => c.name === r.colorScheme)) s.colorScheme = r.colorScheme;
+  if (typeof r.updateAutoCheck === "boolean") s.updateAutoCheck = r.updateAutoCheck;
+  if (typeof r.updateLastCheck === "number" && Number.isFinite(r.updateLastCheck) && r.updateLastCheck >= 0) s.updateLastCheck = r.updateLastCheck;
+  if (typeof r.updateSkipped === "string" && /^[0-9A-Za-z.+-]{0,40}$/.test(r.updateSkipped)) s.updateSkipped = r.updateSkipped;
   if (r.renderer === "auto" || r.renderer === "gpu" || r.renderer === "dom") s.renderer = r.renderer;
   if (Array.isArray(r.shellProfiles)) {
     s.shellProfiles = r.shellProfiles.flatMap((p): ShellProfileSetting[] => {

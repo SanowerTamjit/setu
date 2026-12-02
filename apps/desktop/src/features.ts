@@ -142,6 +142,15 @@ export const FLAGS = [
     default: false,
     since: "0.2.0",
   },
+  {
+    id: "updates",
+    title: "Updates (stable channel)",
+    description:
+      "Settings → Updates: check for a new stable release, then download, check its signature and install it when you press Install. Setu checks by itself only if you turn on daily checks there. Off here hides the section and stops daily checks.",
+    stage: "beta",
+    default: true,
+    since: "0.2.0",
+  },
 ] as const satisfies readonly FeatureFlag[];
 
 export type FlagId = (typeof FLAGS)[number]["id"];

@@ -119,6 +119,11 @@ jobs:
       MACOS_NOTARY_TEAM_ID: ${{ github.event_name != 'pull_request' && secrets.APPLE_TEAM_ID || '' }}
       WINDOWS_CERTIFICATE: ${{ github.event_name != 'pull_request' && secrets.WINDOWS_CERTIFICATE || '' }}
       WINDOWS_CERTIFICATE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.WINDOWS_CERTIFICATE_PASSWORD || '' }}
+      # The updater key (minisign). With it, every package also gets a .sig
+      # file that installed copies check before updating; its public half is
+      # `plugins.updater.pubkey` in tauri.conf.json.
+      TAURI_SIGNING_PRIVATE_KEY: ${{ github.event_name != 'pull_request' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -207,6 +212,11 @@ jobs:
           args=(--bundles "${{ matrix.bundles }}")
           if [ "${{ runner.os }}" = macOS ]; then args+=(--target universal-apple-darwin); fi
           if [ -n "${TAURI_SIGN_CONFIG:-}" ]; then args+=(--config "$TAURI_SIGN_CONFIG"); fi
+          if [ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
+            # Updater signatures, bound to this version by the Tauri CLI.
+            args+=(--config '{"bundle":{"createUpdaterArtifacts":true}}')
+            echo "UPDATER_SIGNED=yes" >> "$GITHUB_ENV"
+          fi
           pnpm --filter @setu/desktop exec tauri build "${args[@]}"
 
       - name: Build the CLI
@@ -265,7 +275,9 @@ jobs:
       - name: Record how this build was signed
         shell: bash
         run: |
-          echo "${{ matrix.platform }}: ${SIGNED:-unsigned}" > "release-out/signing-${{ matrix.platform }}.txt"
+          updater=""
+          if [ -n "${UPDATER_SIGNED:-}" ]; then updater=", update packages signed"; fi
+          echo "${{ matrix.platform }}: ${SIGNED:-unsigned}$updater" > "release-out/signing-${{ matrix.platform }}.txt"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -311,6 +323,26 @@ jobs:
           output-file: release-out/setu-${{ needs.prepare.outputs.version }}.spdx.json
           upload-artifact: false
           upload-release-assets: false
+
+      # The stable channel's update manifest. Installed copies read
+      # releases/latest/download/latest.json, so only the Latest release
+      # (never a pre-release or nightly) is offered. Every signature is
+      # checked against the key in tauri.conf.json first; without the
+      # signing secret there are no .sig files and no manifest.
+      - name: Update manifest (latest.json)
+        if: env.KIND == 'release'
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          scripts/release/version.sh notes "$TAG" > "$RUNNER_TEMP/update-notes.md"
+          status=0
+          python3 scripts/release/updater_manifest.py "$VERSION" \
+            "https://github.com/$REPO/releases/download/$TAG" release-out "$RUNNER_TEMP/update-notes.md" || status=$?
+          case "$status" in
+            0) ;;
+            2) echo "::warning::No updater signatures (TAURI_SIGNING_PRIVATE_KEY is not set): installed copies will not be offered this release." ;;
+            *) exit "$status" ;;
+          esac
 
       - name: Checksums
         run: |

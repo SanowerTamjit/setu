@@ -8,6 +8,9 @@
 # The desktop installers are found under target/**/release/bundle; the CLI
 # binary is packed with the license and README (zip on Windows, tar.gz
 # elsewhere). Names: Setu-<version>-<platform>.<ext>, setu-cli-<version>-<platform>.<ext>
+# When the build made updater signatures (TAURI_SIGNING_PRIVATE_KEY set),
+# each package's .sig is copied next to it, and the macOS app comes along as
+# .app.tar.gz (what the updater installs); updater_manifest.py reads them.
 set -euo pipefail
 
 version=$1
@@ -24,12 +27,17 @@ while IFS= read -r -d '' file; do
     *.deb) ext=deb ;;
     *.rpm) ext=rpm ;;
     *.dmg) ext=dmg ;;
+    *.app.tar.gz) ext=app.tar.gz ;;
     *.msi) ext=msi ;;
     *-setup.exe) ext=setup.exe ;;
     *) continue ;;
   esac
   cp "$file" "$out/Setu-$version-$platform.$ext"
   echo "desktop: $name -> Setu-$version-$platform.$ext"
+  if [ -f "$file.sig" ]; then
+    cp "$file.sig" "$out/Setu-$version-$platform.$ext.sig"
+    echo "desktop: $name.sig -> Setu-$version-$platform.$ext.sig"
+  fi
   found=$((found + 1))
 done < <(find target -path '*/release/bundle/*' -type f -print0)
 

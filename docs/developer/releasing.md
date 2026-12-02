@@ -68,6 +68,28 @@ Since June 2023, certificate authorities issue new OV and EV code-signing keys o
 
 Either one replaces the "Import the Windows code-signing certificate" step with that service's action. Ask for that change once you have picked one.
 
+### Updates: the updater key (all platforms)
+
+Installed copies update themselves from the stable channel (`docs/user/updates.md`). They trust an update only if it is signed with the **updater key**, a minisign key pair that is separate from OS code signing and works without it.
+
+One-time setup, on your own computer (the private key never goes into the repository or a chat):
+
+```sh
+cd apps/desktop
+pnpm tauri signer generate -w ~/.tauri/setu-updater.key   # asks for a password; keep both safe, offline
+```
+
+| Secret | What to put in it |
+|---|---|
+| `TAURI_SIGNING_PRIVATE_KEY` | The contents of `~/.tauri/setu-updater.key` |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Its password |
+
+Then put the contents of `~/.tauri/setu-updater.key.pub` (one line of base64) in `plugins.updater.pubkey` in `apps/desktop/src-tauri/tauri.conf.json`, in a normal pull request. Only releases built after that change can check updates, so the first release with the key is installed by hand; every later one can update.
+
+With the secret set, each package gets a `.sig` file, bound to its version by the Tauri CLI, and a version release also gets `latest.json` (written by `scripts/release/updater_manifest.py`). Before writing it, the script checks every signature against the key in `tauri.conf.json` and fails the release if one does not match, so a wrong key can never publish an update nobody can install. Without the secret, releases are published as before, with no `latest.json`, and installed copies are simply not offered them.
+
+**Never lose the private key.** Copies in the field only accept updates signed with it. Moving to a new key takes one release signed with the old key that carries the new public key.
+
 ### Linux
 
 Nothing to add. Linux packages are verified with `SHA256SUMS` and the provenance attestation. Signing the `.deb`/`.rpm` repositories with GPG comes with real package repositories, after Phase 1.
@@ -102,6 +124,8 @@ The tag starts **Nightly and releases**. Before building, it checks that the tag
 An existing release is never replaced. If a build fails for a passing reason (a runner hiccup), re-run the failed jobs. If the code needs a fix, merge it and release a new version (`v0.1.1`) rather than moving the tag.
 
 Security fixes get a GitHub security advisory (Security → Advisories) published with the release, crediting the reporter.
+
+Once the release is published, it is **Latest**, and installed copies on the stable channel are offered it (they read `releases/latest/download/latest.json`). A pre-release (`-rc.N`) is never Latest, so it is never offered.
 
 Every release ships the same proofs as nightlies: `SHA256SUMS`, a Sigstore provenance attestation for each file, and an SPDX SBOM (`*.spdx.json`) listing every dependency.
 

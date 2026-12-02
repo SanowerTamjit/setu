@@ -49,6 +49,14 @@ tempfile = "3.20"
 tauri-plugin-notification = "2.8"
 tauri-plugin-deep-link = "2"
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
+# Stable-channel updates: downloads the release's package, checks its
+# minisign signature (and the version it was signed for) against the public
+# key in tauri.conf.json, and installs it. No JS permission is granted; only
+# Rust (updates.rs) drives it. Without `zip`: release packages are signed as
+# they are, not as archives.
+tauri-plugin-updater = { version = "2.14", default-features = false, features = ["rustls-tls", "system-proxy"] }
+url = "2"
+semver = "1"
 
 [lints]
 workspace = true

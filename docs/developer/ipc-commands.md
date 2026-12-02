@@ -172,6 +172,17 @@ Nothing is sent until a provider is saved. Every request is built in Rust: the w
 | `assistant_cancel` | Stops the answer with that `id` |
 | `assistant_test` | Sends "Reply with the single word OK." to the saved provider and returns the reply (one line, at most 200 characters) |
 
+## Updates (`updates.rs`)
+
+| Command | Notes |
+|---|---|
+| `update_status` | This version, the channel (`stable`), whether this copy can update itself (`ready` with its package kind, `noKey` for builds without the public key, `notPackaged` when not started from a release package, e.g. `cargo run` or a macOS build outside a `.app`), and the manifest address. Contacts nothing |
+| `update_check` | Reads the manifest at the address in `tauri.conf.json` (30 s). Offers only a newer version, and no pre-release to a release; the download address must have the manifest's origin. The update found is kept in Rust; returns its version, date and notes (plain text, cut to 20,000 characters), or null |
+| `update_install` | Takes no arguments: installs the update the last check kept. Downloads it (15 min; `update-progress` events), checks the minisign signature and the signed version against the built-in key, then installs: the plugin for AppImage, macOS `.app` and Windows installers (Windows exits to run it), `pkexec dpkg -i` / `pkexec rpm -U` for `.deb`/`.rpm`. If pkexec is missing or refused, the verified package is saved to Downloads and its path returned. One at a time |
+| `update_restart` | Restarts Setu after an install |
+
+The updater plugin's own JavaScript commands are registered by the plugin but no capability grants them, so the window cannot call them.
+
 ## Adding a command
 
 See [How-to recipes](how-to.md#add-an-ipc-command).

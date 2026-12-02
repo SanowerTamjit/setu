@@ -18,9 +18,10 @@ check: fmt-check ui-check release-check clippy test deny
 # Quick checks for the pre-commit hook: formatting and the UI (seconds, not minutes)
 quick: fmt-check ui-check
 
-# Release scripts: the version and changelog checks a release tag runs
+# Release scripts: the version and changelog checks a release tag runs, and the update manifest
 release-check:
     bash scripts/release/version_test.sh
+    python3 scripts/release/updater_manifest_test.py
 
 # Format Rust code
 fmt:

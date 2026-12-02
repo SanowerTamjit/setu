@@ -8946,3 +8946,57 @@ button.with-icon {
     padding-top: 0;
   }
 }
+
+/* ---- Updates (updates.ts) ---------------------------------------------- */
+
+.statusbar .update-button,
+.st-status .update-button {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.update-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+}
+
+.update-card {
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--bg-hover);
+}
+
+.update-card.ok {
+  border-left-color: var(--success-text);
+}
+
+.update-card h4 {
+  margin: 0 0 var(--space-2);
+}
+
+.update-card p {
+  margin: var(--space-2) 0;
+}
+
+.update-notes {
+  max-height: 220px;
+  overflow: auto;
+  margin: var(--space-2) 0 0;
+  white-space: pre-wrap;
+  font-size: 12px;
+}
+
+.update-card .actions-row {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+:root[data-theme="high-contrast"] .update-card {
+  border-left-width: 4px;
+}

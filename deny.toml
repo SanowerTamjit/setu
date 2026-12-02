@@ -26,6 +26,12 @@ allow = [
   "MPL-2.0",
 ]
 confidence-threshold = 0.9
+# Mozilla's root certificate list as data. Only built for wasm32 (by
+# rustls-platform-verifier, through the updater's HTTPS client), never for
+# the desktop targets; CDLA-Permissive-2.0 is a permissive data license.
+exceptions = [
+  { name = "webpki-root-certs", allow = ["CDLA-Permissive-2.0"] },
+]
 
 [bans]
 multiple-versions = "warn"
