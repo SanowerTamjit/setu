@@ -7,7 +7,7 @@ Setu is built in five phases. Each phase closes with a **gate** that must pass b
 | P0 | Foundation | Repo, CI, community files, shell decision recorded |
 | P1 | MVP (done) | A new user connects to a real host, opens tabs and uploads a file in under 2 minutes, on macOS, Linux and Windows |
 | **P2** | **Public 1.0 (current: all nine steps built, 1.0 waits on signed builds)** | Stable releases, package format v1, tunnels, server management, basic monitoring, AI assistant (opt-in) |
-| P3 | Enterprise beta | Containers/Kubernetes, cloud, role workspaces, agents (levels 0–2) |
+| **P3** | **Enterprise beta (planned, step 1 in progress)** | Containers/Kubernetes, cloud, role workspaces, agents (levels 0–2) |
 | P4 | Enterprise GA | Governance features (Enterprise edition, separate repo) |
 
 Setu is currently maintained part-time, so the dates are intentionally left out. Progress is tracked in pull requests and the milestone for each phase.
@@ -16,8 +16,35 @@ Setu is currently maintained part-time, so the dates are intentionally left out.
 
 - **Phase 1 (MVP) is done**, with more than its core scope (see [below](#also-delivered-in-p1)).
 - **Phase 2 (Public 1.0): all nine steps are built and on `master`.** [Setu 0.1.0](https://github.com/SanowerTamjit/setu/releases/tag/v0.1.0), the first versioned release, came out on 1 December 2026 with steps 1 to 8; step 9 (stable channel and auto-update) landed the day after.
-- **What 1.0 still needs** is listed in [The road to 1.0](#the-road-to-10): mostly signed builds, plus a short in-app guide for first launch.
-- **Phase 3** is not planned in detail yet. The modules it covers are in [docs/README.md](docs/README.md#modules-and-phases).
+- **What 1.0 still needs** is listed in [The road to 1.0](#the-road-to-10): signed builds and the update signing key.
+- **Phase 3 is planned** ([below](#phase-3-containers-kubernetes-and-reach)) and step 1, containers over SSH, is being built alongside the last 1.0 items.
+
+## Phase 3: containers, Kubernetes and reach
+
+Phase 3 takes Setu from single servers to what runs on them: containers, then Kubernetes, then the fleet-wide automation, data and sync that teams ask for next. It starts while 1.0 waits on signing certificates, because none of it touches the 1.0 gate.
+
+The same principles hold as in Phase 2:
+
+- **Agentless and local-first.** Setu works through the SSH logins you already have and the tools already on the server (`docker`, `podman`, `kubectl`). Nothing is installed on servers, and nothing contacts a Setu service.
+- **Read first, change with consent.** Each area ships read-only first. Every change shows the exact command, asks, goes through the command policy and lands in the audit trail.
+- **Untrusted output.** Everything a server, container or cluster sends back is cleaned and capped before it is shown, and never run.
+- **Small steps.** Each step is one to three pull requests that fit a part-time week or two, behind a feature flag until it has had some use. Each also reaches Setu Enterprise (access rules, signed policy, audit) in a matching pull request.
+
+| # | Deliverable | Module | Status |
+| --- | --- | --- | --- |
+| 1 | **Containers over SSH**: a Containers tab in the Server view for Docker or Podman on a saved host: list, status, logs, start, stop and restart | 10 | **In progress** |
+| 2 | Containers, more: Compose projects grouped together, live CPU and memory per container, a shell inside a container in a terminal tab, images with a careful clean-up | 10 | Planned |
+| 3 | **Kubernetes, read-only**: `kubectl` on a saved host (or a bastion) over SSH: namespaces, workloads, pods, logs and events, with no cluster credentials copied to this computer | 10 | Planned |
+| 4 | Kubernetes changes: restart a rollout, scale, delete a pod, and a port-forward as a tunnel, each shown and asked first | 10, 5 | Planned |
+| 5 | Workflows, grown up: schedules on this computer, variables, and fleet-wide runs with a dry run first | 9 | Planned |
+| 6 | Database access through a tunnel: connect to PostgreSQL or MySQL through a saved host, browse tables, read-only queries by default (a pack) | 12 | Planned |
+| 7 | Self-hosted sync: hosts, snippets and workflows encrypted on this computer and synced through a folder or Git remote you own; no Setu cloud | 14 | Planned |
+| 8 | Cloud inventory: hosts from AWS, Google Cloud and Azure inventories (exported files first, read-only APIs with vault-held keys after a design review) | 11 | Planned |
+| 9 | More connection types: Mosh and serial first, then Telnet; RDP and VNC are researched, not promised | 2, 3 | Planned |
+
+Role workspaces and assistant agents (levels 0 to 2) follow once the steps above have settled; they need their own design because agents act on their own.
+
+The P3 gate: containers and Kubernetes usable day to day without the docs, at least one fleet-wide workflow with a dry run, and Enterprise covering every Phase 3 change with access rules, signed policy and audit.
 
 ## Phase 2: Public 1.0
 
@@ -46,7 +73,7 @@ The P2 gate: a stable, signed 1.0 on macOS, Linux and Windows, with tunnels, mon
 
 | Item | State |
 | --- | --- |
-| A short **Get started** guide inside the app, so a first-time user finds tunnels, monitoring and server management without reading the docs | In progress |
+| A short **Get started** guide inside the app, so a first-time user finds tunnels, monitoring and server management without reading the docs | **Built** ([#70](https://github.com/SanowerTamjit/setu/pull/70)) |
 | **macOS:** Apple Developer ID signing and notarization | Waiting on the certificate |
 | **Windows:** Authenticode code signing | Waiting on the certificate |
 | **Update signing key** set up for releases, so Settings → Updates can install new versions | Waiting on the key |
@@ -92,6 +119,6 @@ Tunnels GUI, RDP/VNC/serial/Mosh, monitoring, server management, sync, plugins/W
 
 ## Later phases
 
-Phase 3 has not been planned step by step yet; that happens once 1.0 is out. From the module plan, it covers containers and Kubernetes, cloud integration, database access, more connection types (Mosh, Telnet, serial, RDP, VNC), self-hosted sync, role workspaces and agents, and workflows with schedules, variables and fleet-wide dry runs.
+Phase 3 is planned above. Phase 4 (Enterprise GA) covers the governance features of the Enterprise edition, in its own repository.
 
 See [docs/README.md](docs/README.md) for the full module list and phase tags. Each module lands in the phase shown there; requests for later-phase features are welcome as issues and will be labelled with their phase.

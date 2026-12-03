@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Containers** (beta): the Server view has a **Containers** tab for Docker or Podman on a saved host. See which containers are running, which stopped or are unhealthy, open one for its image, ports, exit code, restarts, Compose project, networks and mounts, read its newest log lines, and start, stop or restart it. Like every server change, Setu shows the exact command and asks first. It uses the `docker` or `podman` command already on the server, installs nothing, and never reads a container's environment or command line. You can turn it off in Settings → Features.
 - **Assistant beside the terminal** (experimental, with the assistant turned on): press **Ctrl+Shift+A** or click **✦ Assistant** in the status bar to keep the assistant open next to your terminal. It reads the terminal you are looking at ("Use output from db-1"), and **Insert** types a suggested command into it without running it. Drag its edge to resize it; Setu remembers whether it was open.
 - **Get started guide**: the Hosts screen now starts with a short checklist for someone new to Setu: save a host, connect, browse its files, forward a port, watch its CPU and memory, check its services and run a health check. Each step has a button that takes you there and ticks itself off when you have done it. Hide it when you are done; **Show the get started guide** in the command palette brings it back. You can turn it off in Settings → Features.
 - **Updates (stable channel)**: Settings → **Updates** checks for a new Setu release and installs it when you press **Download and install**. Every update is signed by Setu's release workflow, and your copy checks that signature (and the version it was made for) before installing anything, so it works the same on macOS and Windows before those builds are code-signed. Setu checks only when you ask, or once a day if you turn that on; when a version is out, the status bar shows it. Linux `.deb`/`.rpm` updates ask for your password through your system (pkexec), never through Setu. Nightly builds do not update themselves.
@@ -21,7 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - **A clearer side navigation in both layouts.** The row of unnamed icons on the left is now a navigation with names, grouped into **Operate** (Monitoring, Servers, Problems, Workflows), **Tools** (Tunnels, Network tools, Assistant) and **Library** (SSH keys, Snippets, Vault), with Commands, the layout switch and Settings at the bottom. **Hide names** folds it to icons and each layout remembers your choice. The arrow keys move through it. In Studio it replaces the row of view buttons in the title bar, which ran out of room and lost its names in smaller windows, so the search box has space again.
-- The roadmap, the README and the website now show where Setu stands: all nine Phase 2 steps are built, and 1.0 waits on signed builds, the update signing key and a first-launch guide.
+- The roadmap, the README and the website now show where Setu stands: all nine Phase 2 steps and the first-launch guide are built, 1.0 waits on signed builds and the update signing key, and Phase 3 (containers, Kubernetes, fleet workflows, databases, sync and cloud inventory) is planned step by step.
 
 ### Fixed
 

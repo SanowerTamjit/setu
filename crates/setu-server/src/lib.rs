@@ -1,5 +1,5 @@
-//! Server management over SSH: systemd services and their logs, processes
-//! and disk usage.
+//! Server management over SSH: systemd services and their logs, Docker or
+//! Podman containers and their logs, processes and disk usage.
 //!
 //! Setu runs a small number of **fixed** commands on the server. The only
 //! inputs that ever reach them are checked first: a unit name
@@ -14,6 +14,7 @@
 //! control characters and terminal escapes, every field is shortened and
 //! every list is capped before it reaches the window.
 
+pub mod containers;
 pub mod disk;
 pub mod keys;
 pub mod processes;
