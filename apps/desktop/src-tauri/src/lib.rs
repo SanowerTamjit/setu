@@ -261,6 +261,7 @@ pub fn run_with(extensions: Extensions) {
             server::server_disconnect,
             server::server_containers,
             server::server_container_details,
+            server::server_container_stats,
             server::server_container_logs,
             server::server_container_command,
             server::server_container_action,

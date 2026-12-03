@@ -7808,6 +7808,65 @@ button.with-icon {
   white-space: nowrap;
 }
 
+.srv-row-end {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.srv-row-stat {
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+
+.srv-view .srv-group {
+  height: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 4px 8px;
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+.srv-view .srv-group:first-child {
+  margin-top: 0;
+}
+
+.srv-view .srv-group:hover {
+  background: var(--bg-hover);
+}
+
+.srv-group-caret {
+  width: 10px;
+  color: var(--muted);
+}
+
+.srv-group-name {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.srv-group-count {
+  font-weight: 400;
+  white-space: nowrap;
+}
+
 .srv-row-desc {
   font-size: var(--fs-xs);
   overflow: hidden;
