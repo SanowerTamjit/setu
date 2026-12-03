@@ -116,6 +116,15 @@ export const FLAGS = [
     since: "0.2.0",
   },
   {
+    id: "containers",
+    title: "Containers",
+    description:
+      "The Containers tab in the Server view: Docker or Podman containers on a saved host, with their status and logs, and start, stop and restart. Setu uses the docker or podman command already on the server and never reads a container's environment or command line. Off here hides the tab.",
+    stage: "beta",
+    default: true,
+    since: "0.2.0",
+  },
+  {
     id: "problems",
     title: "Problems",
     description:

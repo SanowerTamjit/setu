@@ -20,6 +20,8 @@ import {
   type ServiceAction,
   type ServiceDetails,
 } from "./ipc";
+import { enabled } from "./features";
+import { ContainersPane } from "./server-containers";
 import { KeysPane } from "./server-keys";
 import { DiskPane, ProcessesPane, confirmBody, resultBox } from "./server-panes";
 import { DEFAULT_LOG_LINES, LOG_LINES, actionsFor, confirmText, counts, facts, filterServices, serviceState, startupLabel, type ServiceFilter } from "./server-model";
@@ -32,13 +34,16 @@ export interface ServerActions {
 
 const PREFS = "setu.server";
 
-type Tab = "services" | "processes" | "disk" | "keys";
-const TABS: [Tab, string][] = [
+type Tab = "services" | "containers" | "processes" | "disk" | "keys";
+const ALL_TABS: [Tab, string][] = [
   ["services", "Services"],
+  ["containers", "Containers"],
   ["processes", "Processes"],
   ["disk", "Disk"],
   ["keys", "Keys"],
 ];
+/** The tabs shown: Containers only with its feature flag on. */
+const TABS = (): [Tab, string][] => ALL_TABS.filter(([t]) => t !== "containers" || enabled("containers"));
 
 interface Prefs {
   tab: Tab;
@@ -53,7 +58,7 @@ function loadPrefs(): Prefs {
   try {
     const p = JSON.parse(localStorage.getItem(PREFS) ?? "{}") as Partial<Record<keyof Prefs, unknown>>;
     return {
-      tab: TABS.some(([t]) => t === p.tab) ? (p.tab as Tab) : d.tab,
+      tab: TABS().some(([t]) => t === p.tab) ? (p.tab as Tab) : d.tab,
       host: typeof p.host === "string" ? p.host : d.host,
       sudo: typeof p.sudo === "boolean" ? p.sudo : d.sudo,
       lines: LOG_LINES.includes(Number(p.lines) as (typeof LOG_LINES)[number]) ? Number(p.lines) : d.lines,
@@ -79,6 +84,7 @@ export class ServerView {
   private readonly processes: ProcessesPane;
   private readonly disk: DiskPane;
   private readonly keys: KeysPane;
+  private readonly containers: ContainersPane;
   /** The host the panes show; another one in the picker means start again. */
   private shownHost = "";
   private filter: ServiceFilter = "all";
@@ -101,7 +107,8 @@ export class ServerView {
     this.sudoBox = el("input", { type: "checkbox", checked: this.prefs.sudo });
     this.sudoBox.onchange = () => {
       this.save({ sudo: this.sudoBox.checked });
-      if (this.selected) void this.select(this.selected);
+      if (this.prefs.tab === "containers") void this.containers.load(true);
+      else if (this.selected) void this.select(this.selected);
     };
     const sudo = el(
       "label",
@@ -112,7 +119,8 @@ export class ServerView {
     const reload = el("button", { type: "button", className: "card-icon", title: "Read again" }, icon("retry", 15));
     reload.setAttribute("aria-label", "Read again");
     reload.onclick = () => {
-      if (this.prefs.tab === "processes") void this.processes.load(true);
+      if (this.prefs.tab === "containers") void this.containers.load(true);
+      else if (this.prefs.tab === "processes") void this.processes.load(true);
       else if (this.prefs.tab === "disk") void this.disk.load(true);
       else if (this.prefs.tab === "keys") void this.keys.load(true);
       else void this.load();
@@ -121,9 +129,10 @@ export class ServerView {
     this.processes = new ProcessesPane(ctx);
     this.disk = new DiskPane(ctx);
     this.keys = new KeysPane(ctx);
+    this.containers = new ContainersPane(ctx);
     const tabs = el("div", { className: "srv-tabs", role: "tablist" });
     tabs.setAttribute("aria-label", "Server");
-    for (const [t, label] of TABS) {
+    for (const [t, label] of TABS()) {
       const b = el("button", { type: "button", className: "srv-tab", role: "tab" }, label);
       b.onclick = () => this.showTab(t);
       this.tabButtons.set(t, b);
@@ -167,7 +176,7 @@ export class ServerView {
         el(
           "p",
           { className: "muted tunnel-intro" },
-          "A Linux server's services (systemd) with their logs, its processes, what fills its disks and who may log in with a key. Every change shows the exact command and asks first. Setu logs in the way the host's tunnels and monitoring do.",
+          "A Linux server's services (systemd) and containers (Docker or Podman) with their logs, its processes, what fills its disks and who may log in with a key. Every change shows the exact command and asks first. Setu logs in the way the host's tunnels and monitoring do.",
         ),
         tabs,
         this.stage,
@@ -228,6 +237,7 @@ export class ServerView {
     this.processes.reset();
     this.disk.reset();
     this.keys.reset();
+    this.containers.reset();
     this.showTab(this.prefs.tab);
   }
 
@@ -242,7 +252,10 @@ export class ServerView {
     this.save({ tab: t });
     this.markTab();
     if (!this.host) return;
-    if (t === "processes") {
+    if (t === "containers") {
+      this.stage.replaceChildren(this.containers.root);
+      void this.containers.load();
+    } else if (t === "processes") {
       this.stage.replaceChildren(this.processes.root);
       void this.processes.load();
     } else if (t === "disk") {

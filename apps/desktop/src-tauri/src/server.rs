@@ -1,6 +1,8 @@
 //! Server management: a saved host's systemd services, their status and
 //! logs, and changes to them (start, stop, restart, reload, enable,
-//! disable); its processes, and stopping one; and its disk usage.
+//! disable); its Docker or Podman containers, their status and logs, and
+//! starting, stopping and restarting one; its processes, and stopping one;
+//! and its disk usage.
 //!
 //! Every command run on the server is built in `setu_server` from a checked
 //! unit name, process id or folder; the window never sends command text. A
@@ -22,6 +24,7 @@ use setu_core::extend::{
     AuditAction, AuditEvent, AuditOutcome, CommandCheck, CommandOrigin, Extensions, PolicyDecision,
 };
 use setu_hosts::Host;
+use setu_server::containers::{self, ContainerAction, ContainerDetails, ContainerList, Runtime};
 use setu_server::disk::{self, Filesystem, FolderSizes};
 use setu_server::keys::{self, KeyList, NewKey};
 use setu_server::processes::{self, ProcessList, Signal};
@@ -291,6 +294,11 @@ async fn change(
     tool: &str,
     sudo: bool,
 ) -> Result<ActionResult, String> {
+    let result = if tool == "containers" {
+        containers::action_result
+    } else {
+        services::action_result
+    };
     let audit = |outcome: AuditOutcome| {
         extensions.audit(AuditEvent {
             action: AuditAction::ServerChange,
@@ -321,7 +329,7 @@ async fn change(
         .await
     {
         Ok((out, code)) => {
-            let result = services::action_result(command.clone(), &out, code, sudo);
+            let result = result(command.clone(), &out, code, sudo);
             audit(if result.ok {
                 AuditOutcome::Succeeded
             } else {
@@ -334,6 +342,138 @@ async fn change(
             Err(e)
         }
     }
+}
+
+/// The saved host's containers (Docker, else Podman), running or not.
+#[tauri::command]
+pub async fn server_containers(
+    sessions: State<'_, ServerSessions>,
+    hosts: State<'_, Hosts>,
+    vault: State<'_, VaultState>,
+    extensions: State<'_, Extensions>,
+    host: String,
+    sudo: bool,
+) -> Result<ContainerList, String> {
+    let host = saved_host(&hosts, &host)?;
+    let (out, _) = sessions
+        .run(
+            &host,
+            &vault,
+            &extensions,
+            &containers::list_command(sudo),
+            containers::MAX_LIST_OUTPUT,
+            READ_TIMEOUT,
+        )
+        .await?;
+    containers::parse_list(&out, sudo)
+}
+
+/// One container's status. Its environment and command line are never read.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn server_container_details(
+    sessions: State<'_, ServerSessions>,
+    hosts: State<'_, Hosts>,
+    vault: State<'_, VaultState>,
+    extensions: State<'_, Extensions>,
+    host: String,
+    runtime: String,
+    container: String,
+    sudo: bool,
+) -> Result<ContainerDetails, String> {
+    let host = saved_host(&hosts, &host)?;
+    let container = containers::check_container(&container)?;
+    let command = containers::details_command(Runtime::parse(&runtime)?, container, sudo)?;
+    let (out, _) = sessions
+        .run(
+            &host,
+            &vault,
+            &extensions,
+            &command,
+            containers::MAX_DETAILS_OUTPUT,
+            READ_TIMEOUT,
+        )
+        .await?;
+    containers::parse_details(container, &out)
+}
+
+/// A container's newest log lines; `lines` is clamped.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn server_container_logs(
+    sessions: State<'_, ServerSessions>,
+    hosts: State<'_, Hosts>,
+    vault: State<'_, VaultState>,
+    extensions: State<'_, Extensions>,
+    host: String,
+    runtime: String,
+    container: String,
+    lines: u32,
+    sudo: bool,
+) -> Result<ServiceLogs, String> {
+    let host = saved_host(&hosts, &host)?;
+    let command = containers::logs_command(Runtime::parse(&runtime)?, &container, lines, sudo)?;
+    let (out, _) = sessions
+        .run(
+            &host,
+            &vault,
+            &extensions,
+            &command,
+            containers::MAX_LOG_OUTPUT * 2,
+            READ_TIMEOUT,
+        )
+        .await?;
+    Ok(containers::clean_logs(&out, &command))
+}
+
+/// The exact command a container change would run. Nothing is run.
+#[tauri::command]
+pub fn server_container_command(
+    action: String,
+    runtime: String,
+    container: String,
+    sudo: bool,
+) -> Result<String, String> {
+    containers::action_command(
+        ContainerAction::parse(&action)?,
+        Runtime::parse(&runtime)?,
+        &container,
+        sudo,
+    )
+}
+
+/// Makes a container change the person agreed to, with the command built
+/// again here exactly as `server_container_command` showed it.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn server_container_action(
+    sessions: State<'_, ServerSessions>,
+    hosts: State<'_, Hosts>,
+    vault: State<'_, VaultState>,
+    extensions: State<'_, Extensions>,
+    host: String,
+    action: String,
+    runtime: String,
+    container: String,
+    sudo: bool,
+) -> Result<ActionResult, String> {
+    let host = saved_host(&hosts, &host)?;
+    let command = containers::action_command(
+        ContainerAction::parse(&action)?,
+        Runtime::parse(&runtime)?,
+        &container,
+        sudo,
+    )?;
+    change(
+        &sessions,
+        &host,
+        &vault,
+        &extensions,
+        command,
+        "containers",
+        sudo,
+    )
+    .await
 }
 
 /// The saved host's processes, busiest first (command names only).

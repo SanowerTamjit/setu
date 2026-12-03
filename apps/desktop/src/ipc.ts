@@ -955,6 +955,57 @@ export const serverServiceAction = (host: string, action: ServiceAction, unit: s
   invoke<ActionResult>("server_service_action", { host, action, unit, sudo });
 export const serverDisconnect = (host: string) => invoke<void>("server_disconnect", { host });
 
+export type ContainerRuntime = "docker" | "podman";
+export type ContainerAction = "start" | "stop" | "restart";
+
+export interface Container {
+  id: string;
+  name: string;
+  image: string;
+  /** running, exited, paused, restarting, created, removing, dead or unknown. */
+  state: string;
+  /** The runtime's own words, like "Up 2 hours (healthy)". */
+  status: string;
+  health: "healthy" | "unhealthy" | "starting" | null;
+  ports: string;
+  created: string;
+}
+
+export interface ContainerList {
+  /** Null when the server has neither Docker nor Podman. */
+  runtime: ContainerRuntime | null;
+  containers: Container[];
+  truncated: boolean;
+}
+
+export interface ContainerDetails {
+  id: string;
+  name: string;
+  image: string;
+  state: string;
+  started: string | null;
+  finished: string | null;
+  exitCode: number | null;
+  oomKilled: boolean;
+  restarts: number | null;
+  restartPolicy: string | null;
+  project: string | null;
+  service: string | null;
+  networks: string[];
+  mounts: string[];
+}
+
+export const serverContainers = (host: string, sudo: boolean) => invoke<ContainerList>("server_containers", { host, sudo });
+export const serverContainerDetails = (host: string, runtime: ContainerRuntime, container: string, sudo: boolean) =>
+  invoke<ContainerDetails>("server_container_details", { host, runtime, container, sudo });
+export const serverContainerLogs = (host: string, runtime: ContainerRuntime, container: string, lines: number, sudo: boolean) =>
+  invoke<ServiceLogs>("server_container_logs", { host, runtime, container, lines, sudo });
+/** The exact command a container change would run; nothing runs. */
+export const serverContainerCommand = (action: ContainerAction, runtime: ContainerRuntime, container: string, sudo: boolean) =>
+  invoke<string>("server_container_command", { action, runtime, container, sudo });
+export const serverContainerAction = (host: string, action: ContainerAction, runtime: ContainerRuntime, container: string, sudo: boolean) =>
+  invoke<ActionResult>("server_container_action", { host, action, runtime, container, sudo });
+
 export interface Process {
   pid: number;
   ppid: number;

@@ -1,12 +1,12 @@
 # Server management
 
-See and manage a Linux server: its services (which are running, which have failed and why; start, stop or restart them), its processes, and what fills its disks. Setu uses the server's own tools (`systemctl`, `journalctl`, `ps`, `kill`, `df`, `du`) over SSH, so **nothing is installed on the server**. Every change shows you the exact command first and waits for your yes.
+See and manage a Linux server: its services (which are running, which have failed and why; start, stop or restart them), its Docker or Podman containers, its processes, and what fills its disks. Setu uses the server's own tools (`systemctl`, `journalctl`, `docker` or `podman`, `ps`, `kill`, `df`, `du`) over SSH, so **nothing is installed on the server**. Every change shows you the exact command first and waits for your yes.
 
 Open the **Servers** view from the side navigation (in both layouts), or the command palette (`Go to server management`). It can be turned off in Settings → Features (`serverManagement`).
 
 ![The services on a server, with a failed one open](images/server-services.png)
 
-Pick a saved host at the top right, then a tab: **Services**, **Processes** or **Disk**. Setu remembers the host and the tab.
+Pick a saved host at the top right, then a tab: **Services**, **Containers**, **Processes**, **Disk** or **Keys**. Setu remembers the host and the tab.
 
 ## Services
 
@@ -59,6 +59,27 @@ deploy ALL=(root) NOPASSWD: /usr/bin/systemctl, /usr/bin/journalctl
 
 If sudo wants a password, Setu tells you so; run the command in a terminal instead.
 
+## Containers
+
+The **Containers** tab lists the containers on the server, running or not, using the `docker` command (or `podman` when the server has no Docker). Nothing is installed on the server; a server with neither says so.
+
+![Containers on a server, with one that stopped open](images/server-containers.png)
+
+| In the list | Means |
+|---|---|
+| Green dot, **Running** | Up. **Running, healthy** when the image has a health check and it passes. |
+| Red dot, **Unhealthy** / **Stopped (exit 137)** / **Dead** | Something is wrong: a failing health check, or it stopped with an error code. |
+| Hollow dot, **Stopped (exit 0)** / **Created, not started** | Not running, without an error. |
+| Amber dot, **Starting** / **Restarting** | In the middle of it. |
+
+Type in **Filter by name, image or id** and use **All**, **Running**, **Stopped** and **Problems** to narrow the list. Click a container to see its image, id, status, ports, when it started and stopped, its exit code (and whether it ran out of memory), how often it was restarted and its restart policy, its Docker Compose project and service, its networks and its mounts. Under that are its newest log lines (**Last 50** to **Last 5000**, with times), output and errors together, and the exact command Setu ran.
+
+**Start**, **Stop** and **Restart** work like a service change: Setu shows the exact command (for example `docker restart web`), asks, runs it and shows what happened. A container that belongs to a Compose project gets a reminder that others may depend on it and that `docker compose up` brings it back.
+
+Setu never reads a container's environment variables or command line, which often hold passwords: only the fields above are asked for.
+
+If your user may not talk to Docker, Setu says so: turn on **Use sudo** (`sudo -n docker …`, so allow it without a password in sudoers) or add your user to the `docker` group. Removing containers, images, Compose projects and a shell inside a container come in a later step.
+
 ## Processes
 
 The **Processes** tab lists what runs on the server, busiest first (or **Most memory first**): process id, user, CPU, share of memory, memory in use, how long it has run, and the command's name. Type to filter by name, user or process id; ↻ reads the list again. Up to 500 processes are listed.
@@ -105,4 +126,4 @@ Keys are read and written over SFTP as the login user. **Use sudo** does not app
 
 - Logins work like tunnels and monitoring: the key, agent or saved password is used without asking, and the server's host key must already be trusted (connect once from **Hosts**). Setu keeps the connection for five minutes so moving between services is quick.
 - A build of Setu for an organization may refuse some changes by policy, and may record each change (who, which command, where, when and whether it worked; never the output).
-- Needs systemd. On a server without it, Setu says so.
+- Services need systemd and containers need Docker or Podman. On a server without them, Setu says so.

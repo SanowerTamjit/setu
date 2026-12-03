@@ -139,19 +139,18 @@ Setu is built in phases, each closing with a gate ([ROADMAP.md](ROADMAP.md) has 
 |---|---|---|
 | P1 | MVP: terminal, SSH, SFTP, vault, host list | Done |
 | **P2** | **Public 1.0** | **All 9 steps built; 1.0 waits on signed builds** |
-| P3 | Containers and Kubernetes, cloud, role workspaces, agents | Planned after 1.0 |
+| P3 | Containers and Kubernetes, fleet workflows, databases, sync, cloud inventory | Planned; step 1 (containers) in progress |
 | P4 | Enterprise governance (separate edition) | Planned |
 
 **Next, to reach 1.0:**
 
-- A short **Get started** guide inside the app for first-time users (in progress).
 - **Signed builds** on all three platforms (Apple notarization and Windows Authenticode), so the first-launch warnings go away.
 - The release **signing key for updates**, so Settings → Updates can install new versions (the stable channel and updater are already built).
 - Features graduating from beta to on-by-default once they have had some use.
 
 The 1.0 gate: a stable, signed release on macOS, Linux and Windows, with tunnels, monitoring and server management usable without reading the docs.
 
-**After 1.0 (Phase 3 and later)**, from the [module plan](docs/README.md#modules-and-phases): containers and Kubernetes, cloud integration, database access, more connection types (Mosh, Telnet, serial, RDP, VNC), self-hosted sync, a fuller ops editor and Git panel, network-device and security-operations workspaces, more role packs, and workflows with schedules, variables and fleet-wide dry runs.
+**Phase 3** is [planned step by step](ROADMAP.md#phase-3-containers-kubernetes-and-reach): containers over SSH (Docker and Podman, in progress), then Kubernetes through `kubectl` on a host you already reach, workflows with schedules, variables and fleet-wide dry runs, database access through a tunnel, self-hosted sync, cloud inventory and more connection types. Later, from the [module plan](docs/README.md#modules-and-phases): a fuller ops editor and Git panel, network-device and security-operations workspaces, and more role packs.
 
 Ideas and requests for later features are welcome as issues; they are labelled with their phase.
 
