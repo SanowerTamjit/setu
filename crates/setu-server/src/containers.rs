@@ -89,7 +89,7 @@ impl Runtime {
     }
 }
 
-fn sudo(use_sudo: bool) -> &'static str {
+pub(crate) fn sudo(use_sudo: bool) -> &'static str {
     // -n: fail at once instead of asking for a password Setu would never send.
     if use_sudo {
         "sudo -n "

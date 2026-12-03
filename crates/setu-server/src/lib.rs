@@ -16,6 +16,7 @@
 
 pub mod containers;
 pub mod disk;
+pub mod images;
 pub mod keys;
 pub mod processes;
 pub mod services;

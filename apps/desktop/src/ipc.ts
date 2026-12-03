@@ -1026,6 +1026,35 @@ export const serverContainerCommand = (action: ContainerAction, runtime: Contain
 export const serverContainerAction = (host: string, action: ContainerAction, runtime: ContainerRuntime, container: string, sudo: boolean) =>
   invoke<ActionResult>("server_container_action", { host, action, runtime, container, sudo });
 
+export type ImageAction = "remove" | "prune-dangling";
+
+export interface Image {
+  /** The full id, 64 hex digits. */
+  id: string;
+  repository: string | null;
+  tag: string | null;
+  /** The runtime's words, like "187MB". */
+  size: string;
+  created: string;
+  /** Names of the containers (running or not) that use it. */
+  usedBy: string[];
+  /** Untagged and used by no container. */
+  dangling: boolean;
+}
+
+export interface ImageList {
+  images: Image[];
+  truncated: boolean;
+}
+
+/** The images on a host and which containers use each. Read-only. */
+export const serverImages = (host: string, runtime: ContainerRuntime, sudo: boolean) => invoke<ImageList>("server_images", { host, runtime, sudo });
+/** The exact command an image clean-up would run; nothing runs. */
+export const serverImageCommand = (action: ImageAction, runtime: ContainerRuntime, image: string | null, sudo: boolean) =>
+  invoke<string>("server_image_command", { action, runtime, image, sudo });
+export const serverImageAction = (host: string, action: ImageAction, runtime: ContainerRuntime, image: string | null, sudo: boolean) =>
+  invoke<ActionResult>("server_image_action", { host, action, runtime, image, sudo });
+
 export interface Process {
   pid: number;
   ppid: number;

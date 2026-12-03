@@ -28,6 +28,7 @@ use setu_server::containers::{
     self, ContainerAction, ContainerDetails, ContainerList, ContainerStats, Runtime,
 };
 use setu_server::disk::{self, Filesystem, FolderSizes};
+use setu_server::images::{self, ImageAction, ImageList};
 use setu_server::keys::{self, KeyList, NewKey};
 use setu_server::processes::{self, ProcessList, Signal};
 use setu_server::services::{
@@ -296,10 +297,10 @@ async fn change(
     tool: &str,
     sudo: bool,
 ) -> Result<ActionResult, String> {
-    let result = if tool == "containers" {
-        containers::action_result
-    } else {
-        services::action_result
+    let result = match tool {
+        "containers" => containers::action_result,
+        "images" => images::action_result,
+        _ => services::action_result,
     };
     let audit = |outcome: AuditOutcome| {
         extensions.audit(AuditEvent {
@@ -499,6 +500,82 @@ pub async fn server_container_action(
         &extensions,
         command,
         "containers",
+        sudo,
+    )
+    .await
+}
+
+/// The images on a saved host and which containers use each. Read-only.
+#[tauri::command]
+pub async fn server_images(
+    sessions: State<'_, ServerSessions>,
+    hosts: State<'_, Hosts>,
+    vault: State<'_, VaultState>,
+    extensions: State<'_, Extensions>,
+    host: String,
+    runtime: String,
+    sudo: bool,
+) -> Result<ImageList, String> {
+    let host = saved_host(&hosts, &host)?;
+    let command = images::list_command(Runtime::parse(&runtime)?, sudo);
+    let (out, _) = sessions
+        .run(
+            &host,
+            &vault,
+            &extensions,
+            &command,
+            images::MAX_LIST_OUTPUT,
+            READ_TIMEOUT,
+        )
+        .await?;
+    images::parse_list(&out, sudo)
+}
+
+/// The exact command an image clean-up would run; nothing runs.
+#[tauri::command]
+pub fn server_image_command(
+    action: String,
+    runtime: String,
+    image: Option<String>,
+    sudo: bool,
+) -> Result<String, String> {
+    images::action_command(
+        ImageAction::parse(&action)?,
+        Runtime::parse(&runtime)?,
+        image.as_deref(),
+        sudo,
+    )
+}
+
+/// Runs an image clean-up the person agreed to, with the command built
+/// again here exactly as `server_image_command` showed it. Never forced.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn server_image_action(
+    sessions: State<'_, ServerSessions>,
+    hosts: State<'_, Hosts>,
+    vault: State<'_, VaultState>,
+    extensions: State<'_, Extensions>,
+    host: String,
+    action: String,
+    runtime: String,
+    image: Option<String>,
+    sudo: bool,
+) -> Result<ActionResult, String> {
+    let host = saved_host(&hosts, &host)?;
+    let command = images::action_command(
+        ImageAction::parse(&action)?,
+        Runtime::parse(&runtime)?,
+        image.as_deref(),
+        sudo,
+    )?;
+    change(
+        &sessions,
+        &host,
+        &vault,
+        &extensions,
+        command,
+        "images",
         sudo,
     )
     .await
