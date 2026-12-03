@@ -130,3 +130,21 @@ export function modelWords(model: string, origin: string | undefined, local: boo
   const host = origin.replace(/^https?:\/\//, "").replace(/:(443|80)$/, "");
   return `${model} at ${host}`;
 }
+
+/** The panel's "Use output" button, naming the terminal it reads. */
+export function attachWords(target: string | null): string {
+  if (!target) return "No terminal open";
+  return `Use output from ${target.length > 24 ? target.slice(0, 23) + "…" : target}`;
+}
+
+export const PANEL_MIN = 300;
+export const PANEL_MAX = 720;
+export const PANEL_DEFAULT = 380;
+
+/** The panel's width: what was saved, kept between the limits and to at most half the window. */
+export function panelWidth(saved: unknown, windowWidth: number): number {
+  const n = typeof saved === "string" ? Number(saved) : typeof saved === "number" ? saved : NaN;
+  const wanted = Number.isFinite(n) ? n : PANEL_DEFAULT;
+  const max = Math.max(PANEL_MIN, Math.min(PANEL_MAX, Math.floor(windowWidth / 2)));
+  return Math.round(Math.min(max, Math.max(PANEL_MIN, wanted)));
+}

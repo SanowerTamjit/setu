@@ -79,3 +79,25 @@ describe("modelWords", () => {
     expect(modelWords("m", "https://gw.example.com:8443", false)).toBe("m at gw.example.com:8443");
   });
 });
+
+describe("the panel beside the terminal", () => {
+  it("names the terminal its output button reads", async () => {
+    const { attachWords } = await import("../src/assistant-model");
+    expect(attachWords("db-1")).toBe("Use output from db-1");
+    expect(attachWords("this computer")).toBe("Use output from this computer");
+    expect(attachWords(null)).toBe("No terminal open");
+    expect(attachWords("a-very-long-host-name-in-production-eu-west")).toBe("Use output from a-very-long-host-name-i…");
+  });
+
+  it("keeps its width between the limits and to half the window", async () => {
+    const { PANEL_DEFAULT, PANEL_MAX, PANEL_MIN, panelWidth } = await import("../src/assistant-model");
+    expect(panelWidth(null, 1600)).toBe(PANEL_DEFAULT);
+    expect(panelWidth("garbage", 1600)).toBe(PANEL_DEFAULT);
+    expect(panelWidth("500", 1600)).toBe(500);
+    expect(panelWidth(10, 1600)).toBe(PANEL_MIN);
+    expect(panelWidth(5000, 3000)).toBe(PANEL_MAX);
+    // Never more than half a narrow window, but never under the minimum.
+    expect(panelWidth(600, 1000)).toBe(500);
+    expect(panelWidth(600, 400)).toBe(PANEL_MIN);
+  });
+});

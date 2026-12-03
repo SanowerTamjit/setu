@@ -545,6 +545,31 @@ fn segment_risk(seg: &str) -> (Risk, &'static str) {
                 (Changes, "talks to a database")
             }
         }
+        // On the READS list, but these flags delete, rotate or clear logs.
+        "journalctl"
+            if args.iter().any(|x| {
+                [
+                    "--vacuum-",
+                    "--rotate",
+                    "--flush",
+                    "--relinquish-var",
+                    "--setup-keys",
+                ]
+                .iter()
+                .any(|f| x.starts_with(f))
+            }) =>
+        {
+            (Changes, "deletes, rotates or moves journal files")
+        }
+        "dmesg"
+            if has(args, &["-c", "-C", "--clear", "--read-clear"])
+                || args
+                    .iter()
+                    .any(|x| x.starts_with("-n") || x.starts_with("--console-level")) =>
+        {
+            (Changes, "clears or changes the kernel log")
+        }
+        "visudo" if !has(args, &["-c", "--check"]) => (Changes, "edits who may use sudo"),
         "find" if has(args, &["-delete"]) => (Destructive, "deletes the files it finds"),
         "find" if has(args, &["-exec", "-execdir", "-ok"]) => {
             (Changes, "runs a command on each file")
@@ -635,6 +660,9 @@ mod tests {
             "nginx -t",
             "cat /etc/os-release",
             "curl -sI https://example.com",
+            "journalctl --disk-usage",
+            "dmesg -T | tail",
+            "sudo visudo -c",
         ] {
             assert_eq!(label(c), Risk::Reads, "{c}");
         }
@@ -653,6 +681,12 @@ mod tests {
             "sudo -u postgres psql -c 'select 1'",
             "docker compose up -d",
             "find /tmp -name x -exec chmod 600 {} \\;",
+            "sudo journalctl --vacuum-time=7d",
+            "journalctl --vacuum-size 500M",
+            "sudo journalctl --rotate",
+            "sudo dmesg -C",
+            "sudo dmesg --clear",
+            "sudo visudo",
         ] {
             assert_eq!(label(c), Risk::Changes, "{c}");
         }

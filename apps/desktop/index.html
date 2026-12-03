@@ -20,6 +20,8 @@
       <div class="workspace">
         <aside id="sidebar" class="sidebar" aria-label="Saved hosts"></aside>
         <main id="terminals" class="terminals"></main>
+        <div id="assistant-resize" class="asst-resize" role="separator" aria-orientation="vertical" aria-label="Resize the assistant panel" tabindex="0" hidden></div>
+        <aside id="assistant-panel" class="asst-view asst-panel" aria-label="Assistant" hidden></aside>
         <section id="hosts-home" class="hosts-home" aria-label="Hosts" hidden></section>
         <section id="workflows" class="workflows-view" aria-label="Workflows" hidden></section>
         <section id="tunnels" class="hosts-home tunnels-view" aria-label="Tunnels" hidden></section>
@@ -36,6 +38,7 @@
         <button id="status-files" class="status-button files-button" title="Browse and copy files on this server (Ctrl+Shift+E)" hidden>⇅ Files</button>
         <button id="status-memory" class="status-button memory-button" title="Setu is remembering the commands you run, on this device only. Open work memory." hidden>● Remembering</button>
         <button id="status-update" class="status-button update-button" title="A new version of Setu is out" hidden></button>
+        <button id="status-assistant" class="status-button" title="Assistant beside the terminal (Ctrl+Shift+A)" aria-pressed="false" hidden>✦ Assistant</button>
         <button id="status-vault" class="status-button" title="Open the vault"></button>
         <button id="status-palette" class="status-button" title="Commands (Ctrl+Shift+P)">⌘ Commands</button>
         <button id="status-settings" class="status-button" title="Settings (Ctrl+,)" aria-label="Settings">⚙</button>

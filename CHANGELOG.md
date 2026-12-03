@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Assistant beside the terminal** (experimental, with the assistant turned on): press **Ctrl+Shift+A** or click **✦ Assistant** in the status bar to keep the assistant open next to your terminal. It reads the terminal you are looking at ("Use output from db-1"), and **Insert** types a suggested command into it without running it. Drag its edge to resize it; Setu remembers whether it was open.
 - **Get started guide**: the Hosts screen now starts with a short checklist for someone new to Setu: save a host, connect, browse its files, forward a port, watch its CPU and memory, check its services and run a health check. Each step has a button that takes you there and ticks itself off when you have done it. Hide it when you are done; **Show the get started guide** in the command palette brings it back. You can turn it off in Settings → Features.
 - **Updates (stable channel)**: Settings → **Updates** checks for a new Setu release and installs it when you press **Download and install**. Every update is signed by Setu's release workflow, and your copy checks that signature (and the version it was made for) before installing anything, so it works the same on macOS and Windows before those builds are code-signed. Setu checks only when you ask, or once a day if you turn that on; when a version is out, the status bar shows it. Linux `.deb`/`.rpm` updates ask for your password through your system (pkexec), never through Setu. Nightly builds do not update themselves.
 - A project website with the features, downloads for every system, and a page about Setu Enterprise. It is published from the repository to GitHub Pages.
@@ -20,6 +21,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - The roadmap, the README and the website now show where Setu stands: all nine Phase 2 steps are built, and 1.0 waits on signed builds, the update signing key and a first-launch guide.
+
+### Fixed
+
+- The assistant labelled `journalctl --vacuum-time` (and `--vacuum-size`, `--rotate`), `dmesg --clear` and `visudo` as **Only reads**. They delete or change logs and the sudo rules, so they are now labelled **Makes changes**.
 
 ## [0.1.0] - 2026-12-01
 

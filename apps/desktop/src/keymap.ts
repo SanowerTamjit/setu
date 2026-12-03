@@ -29,6 +29,7 @@ const DEFAULT: Bindings = {
   "settings.open": ["Ctrl+,"],
   "terminal.copy": ["Ctrl+Shift+C"],
   "terminal.paste": ["Ctrl+Shift+V"],
+  "assistant.panel": ["Ctrl+Shift+A"],
 };
 
 /** Vim: Ctrl+Space, then a letter (h j k l move between panes). */
@@ -47,6 +48,7 @@ const VIM: Bindings = {
   "tab.previous": ["Ctrl+Space P"],
   "find.open": ["Ctrl+Space /"],
   "files.open": ["Ctrl+Space F"],
+  "assistant.panel": ["Ctrl+Space A"],
 };
 
 /** Emacs: Ctrl+X, then the key Emacs uses for windows (2, 3, o, 0). */

@@ -35,7 +35,7 @@ import { MonitorView } from "./monitor-view";
 import { ServerView } from "./server-view";
 import { ProblemsView } from "./problems-view";
 import { AssistantView } from "./assistant-view";
-import { lastLines } from "./assistant-model";
+import { PANEL_MAX, PANEL_MIN, lastLines, panelWidth } from "./assistant-model";
 import { forgetAssistantSettings, onAssistantSettings } from "./settings-assistant";
 import { memoryRecording, onMemoryChange, refreshMemoryState, registerMemorySnippets } from "./work-memory";
 import { memorySettings, memoryView } from "./ipc";
@@ -243,6 +243,7 @@ function renderStatus() {
   statusShell.textContent = active.detail;
   statusSize.textContent = active.sizeLabel;
   const term = terminalOf(active);
+  panel.targetChanged();
   statusFiles.hidden = !(term && term.isRemote && !term.hasExited && term.sessionId !== null);
 }
 
@@ -436,34 +437,150 @@ const problems = new ProblemsView(problemsEl, {
   badge: (text) => setBadge("problems", text),
 });
 
+/** The active terminal's selection, else its last lines (for the assistant). */
+function terminalText() {
+  const pane = terminalOf(active);
+  if (!pane) return null;
+  const where = pane.isRemote ? (pane.label ?? "a server") : "this computer";
+  const selection = pane.term.getSelection();
+  if (selection.trim()) return { label: `Selected text from ${where}`, text: selection };
+  const buffer = pane.term.buffer.active;
+  const lines: string[] = [];
+  for (let i = 0; i < buffer.length; i++) lines.push(buffer.getLine(i)?.translateToString(true) ?? "");
+  return { label: `Terminal output from ${where}`, text: lastLines(lines) };
+}
+
+/** Types a suggested command into the active terminal: one line, no Enter. */
+function insertCommand(command: string) {
+  const pane = terminalOf(active);
+  if (!pane) return false;
+  showView("terminals");
+  // Typed, not run: one line only, so nothing runs before Enter.
+  pane.term.paste(command.replace(/[\r\n]+/g, " ").trim());
+  pane.focus();
+  return true;
+}
+
+function assistantSetup() {
+  forgetAssistantSettings();
+  return openSettings("assistant");
+}
+
 const assistantEl = document.getElementById("assistant")!;
-const assistant = new AssistantView(assistantEl, {
-  terminalText: () => {
-    const pane = terminalOf(active);
-    if (!pane) return null;
-    const where = pane.isRemote ? (pane.label ?? "a server") : "this computer";
-    const selection = pane.term.getSelection();
-    if (selection.trim()) return { label: `Selected text from ${where}`, text: selection };
-    const buffer = pane.term.buffer.active;
-    const lines: string[] = [];
-    for (let i = 0; i < buffer.length; i++) lines.push(buffer.getLine(i)?.translateToString(true) ?? "");
-    return { label: `Terminal output from ${where}`, text: lastLines(lines) };
+const assistant = new AssistantView(assistantEl, { terminalText, insert: insertCommand, setup: assistantSetup });
+
+// The same assistant as a panel beside the terminals, with its own chat.
+const PANEL_OPEN_KEY = "setu.assistantPanel";
+const PANEL_WIDTH_KEY = "setu.assistantPanelWidth";
+const panelEl = document.getElementById("assistant-panel")!;
+const panelResize = document.getElementById("assistant-resize")!;
+const statusAssistant = document.getElementById("status-assistant") as HTMLButtonElement;
+let panelOpen = false;
+try {
+  panelOpen = localStorage.getItem(PANEL_OPEN_KEY) === "1";
+} catch {
+  // Closed unless remembered.
+}
+const panel = new AssistantView(
+  panelEl,
+  {
+    terminalText,
+    insert: insertCommand,
+    setup: assistantSetup,
+    target: () => {
+      const pane = terminalOf(active);
+      if (!pane || pane.hasExited) return null;
+      return pane.isRemote ? (pane.label ?? pane.title) : "this computer";
+    },
+    close: () => setPanel(false),
   },
-  insert: (command) => {
-    const pane = terminalOf(active);
-    if (!pane) return false;
-    showView("terminals");
-    // Typed, not run: one line only, so nothing runs before Enter.
-    pane.term.paste(command.replace(/[\r\n]+/g, " ").trim());
-    pane.focus();
-    return true;
-  },
-  setup: () => {
-    forgetAssistantSettings();
-    return openSettings("assistant");
-  },
+  { compact: true },
+);
+
+function savedPanelWidth() {
+  try {
+    return localStorage.getItem(PANEL_WIDTH_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function applyPanelWidth(width: number) {
+  panelEl.style.width = `${width}px`;
+  panelResize.setAttribute("aria-valuenow", String(width));
+}
+
+/** Shows the panel when it is open, the feature is on and the terminals are showing. */
+function syncPanel() {
+  const shown = panelOpen && enabled("assistant") && view === "terminals";
+  const was = !panelEl.hidden;
+  panelEl.hidden = !shown;
+  panelResize.hidden = !shown;
+  statusAssistant.hidden = !enabled("assistant");
+  statusAssistant.setAttribute("aria-pressed", String(panelOpen));
+  statusAssistant.classList.toggle("on", panelOpen);
+  if (shown) applyPanelWidth(panelWidth(savedPanelWidth(), window.innerWidth));
+  if (shown !== was) {
+    active?.refit();
+    if (shown) void panel.refresh();
+  }
+}
+
+function setPanel(open: boolean, focus = true) {
+  panelOpen = open;
+  try {
+    localStorage.setItem(PANEL_OPEN_KEY, open ? "1" : "0");
+  } catch {
+    // Remembered for this run only.
+  }
+  if (open && view !== "terminals") showView("terminals");
+  syncPanel();
+  if (!focus) return;
+  if (open) panel.focus();
+  else active?.focus();
+}
+
+statusAssistant.onclick = () => setPanel(!panelOpen);
+
+// Drag the panel's left edge to resize it; arrow keys work too.
+panelResize.setAttribute("aria-valuemin", String(PANEL_MIN));
+panelResize.setAttribute("aria-valuemax", String(PANEL_MAX));
+function resizePanel(width: number) {
+  const w = panelWidth(width, window.innerWidth);
+  applyPanelWidth(w);
+  try {
+    localStorage.setItem(PANEL_WIDTH_KEY, String(w));
+  } catch {
+    // Remembered for this run only.
+  }
+  active?.refit();
+}
+panelResize.onpointerdown = (e) => {
+  e.preventDefault();
+  panelResize.setPointerCapture(e.pointerId);
+  const startX = e.clientX;
+  const startW = panelEl.getBoundingClientRect().width;
+  panelResize.onpointermove = (m) => resizePanel(startW + (startX - m.clientX));
+  panelResize.onpointerup = () => {
+    panelResize.onpointermove = null;
+    panelResize.onpointerup = null;
+  };
+};
+panelResize.onkeydown = (e) => {
+  const w = panelEl.getBoundingClientRect().width;
+  if (e.key === "ArrowLeft") resizePanel(w + 20);
+  else if (e.key === "ArrowRight") resizePanel(w - 20);
+  else return;
+  e.preventDefault();
+};
+window.addEventListener("resize", () => {
+  if (!panelEl.hidden) applyPanelWidth(panelWidth(savedPanelWidth(), window.innerWidth));
 });
-onAssistantSettings(() => void assistant.refresh());
+
+onAssistantSettings(() => {
+  void assistant.refresh();
+  if (!panelEl.hidden) void panel.refresh();
+});
 
 /** The count of errors and warnings on the Problems button, in both layouts. */
 function setBadge(id: "problems", text: string) {
@@ -504,6 +621,7 @@ function showView(next: View) {
   problemsEl.hidden = next !== "problems";
   assistantEl.hidden = next !== "assistant";
   terminalsEl.hidden = next !== "terminals";
+  syncPanel();
   syncSidebar();
   sidebarButton.hidden = next !== "terminals";
   for (const [id, b] of railButtons) {
@@ -870,10 +988,18 @@ for (const c of [
     keywords: "ai explain error llm help why failed",
     when: () => enabled("assistant") && isTerminal(),
     run: () => {
-      // Read the terminal before the view changes.
-      showView("assistant");
-      assistant.explainTerminal();
+      // In the panel beside it, reading the terminal before focus moves.
+      setPanel(true, false);
+      panel.explainTerminal();
     },
+  },
+  {
+    id: "assistant.panel",
+    title: "Show or hide the assistant beside the terminal",
+    category: "View",
+    keywords: "ai llm chat side panel ask explain help",
+    when: () => enabled("assistant"),
+    run: () => setPanel(!panelOpen),
   },
   { id: "view.problems", title: "Go to problems", category: "View", keywords: "health check failed services disk full alerts diagnostics issues reboot clock ntp", when: () => enabled("problems"), run: () => showView("problems") },
   { id: "view.server", title: "Go to server management", category: "View", keywords: "systemd systemctl services service journal logs journalctl start stop restart reload enable disable", when: () => enabled("serverManagement"), run: () => showView("server") },
@@ -1230,6 +1356,7 @@ onSettingsChange((s, changed) => {
     if (enabled("problems")) void problems.refresh();
     studio.render();
     if (view === "assistant" && !enabled("assistant")) showView("terminals");
+    syncPanel();
   }
 });
 
@@ -1243,6 +1370,8 @@ async function boot() {
   buildRail();
   studio.buildViews();
   applyLayout(settings().layout);
+  // After settings: the assistant flag decides whether the panel can show.
+  syncPanel();
   // After settings: the work memory switch lives there.
   void refreshMemoryState();
   shells = found;
