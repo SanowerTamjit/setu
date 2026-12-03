@@ -1,4 +1,4 @@
-// The two window layouts. Classic is the rail and tab bar Setu has had since
+// The two window layouts. Classic is the navigation and tab bar Setu has had since
 // the redesign; Studio puts open sessions in a navigator on the left, a search
 // box for everything in a title bar, and the session's actions above the
 // terminal. Both show the same tabs, hosts and dialogs: switching keeps every
@@ -16,7 +16,7 @@ export const LAYOUTS: readonly LayoutInfo[] = [
   {
     id: "classic",
     name: "Classic",
-    description: "Icon rail, tabs across the top, status bar at the bottom.",
+    description: "Side navigation, tabs across the top, status bar at the bottom.",
   },
   {
     id: "studio",

@@ -20,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **A clearer side navigation in both layouts.** The row of unnamed icons on the left is now a navigation with names, grouped into **Operate** (Monitoring, Servers, Problems, Workflows), **Tools** (Tunnels, Network tools, Assistant) and **Library** (SSH keys, Snippets, Vault), with Commands, the layout switch and Settings at the bottom. **Hide names** folds it to icons and each layout remembers your choice. The arrow keys move through it. In Studio it replaces the row of view buttons in the title bar, which ran out of room and lost its names in smaller windows, so the search box has space again.
 - The roadmap, the README and the website now show where Setu stands: all nine Phase 2 steps are built, and 1.0 waits on signed builds, the update signing key and a first-launch guide.
 
 ### Fixed

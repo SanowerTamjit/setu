@@ -2,7 +2,7 @@
 
 The **Workflows** view lets you draw the steps you would otherwise type into several terminals: run commands on your saved hosts, in order or at the same time, stop for an approval before a risky step, and roll back when something fails. Each run is kept in history with what every host printed.
 
-Open it from the rail (Classic), the **Workflows** switch in the title bar (Studio), or the command palette (`Go to workflows`, `New workflow`). It can be turned off in Settings → Features (`workflows`).
+Open it from **Workflows** in the side navigation (in both layouts), or the command palette (`Go to workflows`, `New workflow`). It can be turned off in Settings → Features (`workflows`).
 
 ![A workflow running: each step lights up as it goes](images/workflow-running.png)
 

@@ -1,6 +1,6 @@
 # Settings and your files
 
-Open Settings with **Ctrl+,**, the gear at the bottom of the rail (Classic) or at the right of the title bar (Studio), or `Settings` in the command palette. Changes apply at once; there is no Save button.
+Open Settings with **Ctrl+,**, **Settings** at the bottom of the side navigation, or `Settings` in the command palette. Changes apply at once; there is no Save button.
 
 ## The pages
 

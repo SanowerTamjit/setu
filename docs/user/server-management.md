@@ -2,7 +2,7 @@
 
 See and manage a Linux server: its services (which are running, which have failed and why; start, stop or restart them), its processes, and what fills its disks. Setu uses the server's own tools (`systemctl`, `journalctl`, `ps`, `kill`, `df`, `du`) over SSH, so **nothing is installed on the server**. Every change shows you the exact command first and waits for your yes.
 
-Open the **Server** view from the rail (Classic), the **Server** switch in the title bar (Studio), or the command palette (`Go to server management`). It can be turned off in Settings → Features (`serverManagement`).
+Open the **Servers** view from the side navigation (in both layouts), or the command palette (`Go to server management`). It can be turned off in Settings → Features (`serverManagement`).
 
 ![The services on a server, with a failed one open](images/server-services.png)
 

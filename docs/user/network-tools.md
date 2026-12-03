@@ -2,7 +2,7 @@
 
 Quick checks for "can this reach that?": a **port check**, a **TLS certificate check**, a **DNS lookup**, **ping** and **Wake-on-LAN**. Each check runs either from your computer or **through a saved host**, so you can see a server's network the way the server sees it, without opening a terminal and remembering the right command.
 
-Open the **Network tools** view from the rail (Classic), the **Network** switch in the title bar (Studio), or the command palette (`Go to network tools`). It can be turned off in Settings → Features (`networkTools`).
+Open the **Network tools** view from the side navigation (in both layouts), or the command palette (`Go to network tools`). It can be turned off in Settings → Features (`networkTools`).
 
 ![Network tools, run from this computer](images/network-tools.png)
 

@@ -17,7 +17,7 @@ export interface ProblemsActions {
   showHosts: () => void;
   /** Opens what a problem is about (a service, Monitoring, a workflow…). */
   open: (action: ProblemAction) => void;
-  /** The number of errors and warnings changed (for the rail badge). */
+  /** The number of errors and warnings changed (for the navigation badge). */
   badge: (text: string) => void;
 }
 

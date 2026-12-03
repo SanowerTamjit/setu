@@ -48,7 +48,7 @@ Setu asks once what kind of work you do. **System administrator** turns on a pac
 
 The default layout is called **Classic**:
 
-- **The rail** on the far left: Hosts, Terminals, Workflows, SSH keys, Snippets and the Vault, then the layout switch, the command palette and Settings at the bottom.
+- **The side navigation** on the far left: Terminals and Hosts at the top, then the screens grouped under **Operate**, **Tools** and **Library** (SSH keys, Snippets, Vault), with Commands, the layout switch and Settings at the bottom. **Hide names** folds it down to icons.
 - **The tab bar** across the top. **+** opens a new tab with your default shell; **▾** next to it lists every shell Setu found (bash, zsh, fish, PowerShell, cmd, WSL distros…), your shell profiles, **New SSH connection** and the split commands.
 - **The terminal**, with the hosts sidebar beside it when you want it (Ctrl+Shift+H).
 - **The status bar** at the bottom: the current session and its size, **Files** for SSH tabs, the vault state, **Commands** (the palette) and the Setu version.
@@ -61,7 +61,7 @@ The one shortcut worth remembering is **Ctrl+Shift+P** (Cmd+Shift+P on macOS): t
 
 If you already use `ssh`, start by importing your hosts:
 
-1. Click **Hosts** in the rail, then **Import**, and choose your `~/.ssh/config`. PuTTY, MobaXterm, CSV/Termius and Ansible inventories are there too.
+1. Click **Hosts** in the side navigation, then **Import**, and choose your `~/.ssh/config`. PuTTY, MobaXterm, CSV/Termius and Ansible inventories are there too.
 2. Tick the hosts you want and click **Import N hosts**. Your SSH config is never changed.
 3. Click **Connect** on a host card.
 

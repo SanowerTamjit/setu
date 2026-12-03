@@ -1,6 +1,6 @@
 # SSH keys and known hosts
 
-The key button in the rail (Classic) or the title bar (Studio), or `Manage SSH keys` in the command palette (Ctrl+Shift+P), opens one dialog with two tabs. Everything here works on the same files as OpenSSH (`~/.ssh`), so `ssh`, `scp` and Setu stay in agreement.
+**SSH keys** in the side navigation (under Library), or `Manage SSH keys` in the command palette (Ctrl+Shift+P), opens one dialog with two tabs. Everything here works on the same files as OpenSSH (`~/.ssh`), so `ssh`, `scp` and Setu stay in agreement.
 
 ## Keys
 

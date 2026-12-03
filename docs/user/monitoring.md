@@ -2,7 +2,7 @@
 
 See how busy your servers are, live: CPU, memory, network traffic and how full each disk is. Setu reads the figures Linux keeps in `/proc` and from `df` over SSH, so **nothing is installed on the server** and no port is opened.
 
-Open the **Monitoring** view from the rail (Classic), the **Monitoring** switch in the title bar (Studio), or the command palette (`Go to monitoring`). It can be turned off in Settings → Features (`monitoring`).
+Open the **Monitoring** view from the side navigation (in both layouts), or the command palette (`Go to monitoring`). It can be turned off in Settings → Features (`monitoring`).
 
 ![Watching a host with high CPU and a nearly full disk](images/monitoring.png)
 

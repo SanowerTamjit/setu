@@ -40,7 +40,9 @@ import { forgetAssistantSettings, onAssistantSettings } from "./settings-assista
 import { memoryRecording, onMemoryChange, refreshMemoryState, registerMemorySnippets } from "./work-memory";
 import { memorySettings, memoryView } from "./ipc";
 import { enabled } from "./features";
-import { icon, type IconName } from "./icons";
+import { icon } from "./icons";
+import { SideNav } from "./nav";
+import { collapsedFrom, navGroups, type NavView } from "./nav-model";
 import { loadPacks, openRolePicker, registerSnippets, startPackLinks } from "./packs";
 import { loadSettings, onSettingsChange, settings, updateSettings, type LayoutName } from "./settings";
 import { applyTheme, THEMES } from "./themes";
@@ -582,28 +584,15 @@ onAssistantSettings(() => {
   if (!panelEl.hidden) void panel.refresh();
 });
 
-/** The count of errors and warnings on the Problems button, in both layouts. */
+/** The count of errors and warnings on the Problems entry, in both layouts. */
 function setBadge(id: "problems", text: string) {
-  const b = railButtons.get(id);
-  if (b) {
-    let badge = b.querySelector<HTMLElement>(".rail-badge");
-    if (!badge) {
-      badge = document.createElement("span");
-      badge.className = "rail-badge";
-      b.append(badge);
-    }
-    badge.textContent = text;
-    badge.hidden = !text;
-    b.title = text ? `Problems (${text})` : "Problems";
-  }
-  studio.badge(id, text);
+  nav.badge(id, text);
 }
 
-// The hosts view, workflows, tunnels, network tools and the terminals share the space right of the rail.
-type View = "terminals" | "hosts" | "workflows" | "tunnels" | "network" | "monitor" | "server" | "problems" | "assistant";
+// The hosts view, workflows, tunnels, network tools and the terminals share the space right of the navigation.
+type View = NavView;
 let view: View = "terminals";
 let sidebarWanted = true;
-const railButtons = new Map<string, HTMLButtonElement>();
 
 function showView(next: View) {
   if (next === view) {
@@ -624,9 +613,7 @@ function showView(next: View) {
   syncPanel();
   syncSidebar();
   sidebarButton.hidden = next !== "terminals";
-  for (const [id, b] of railButtons) {
-    if (id === "hosts" || id === "terminals" || id === "workflows" || id === "tunnels" || id === "network" || id === "monitor" || id === "server" || id === "problems" || id === "assistant") b.classList.toggle("current", id === next);
-  }
+  nav.setCurrent(next);
   studio.render();
   if (hosts) {
     hostsHome.render();
@@ -654,49 +641,68 @@ function showView(next: View) {
   }
 }
 
+// ---- Side navigation (both layouts) ----
+
+const NAV_KEY = { classic: "setu.nav.classic", studio: "setu.nav.studio" } as const;
+const navEl = document.getElementById("rail")!;
+const nav = new SideNav(navEl, {
+  open: (item) => {
+    if (item.kind === "view") showView(item.id as NavView);
+    else if (item.id === "keys") void runCommand("keys.open");
+    else if (item.id === "snippets") void runCommand("snippets.open");
+    else if (item.id === "vault") void runCommand("vault.open");
+  },
+  run: (id) => void runCommand(id),
+  shortcut: (id) => shortcut(id),
+  collapsedChanged: (collapsed) => {
+    try {
+      localStorage.setItem(NAV_KEY[layout], collapsed ? "collapsed" : "expanded");
+    } catch {
+      // Remembering the width is a convenience only.
+    }
+    if (!terminalsEl.hidden) active?.refit();
+  },
+});
+// A tab moved into its own window is just terminals.
+navEl.hidden = !isMainWindow;
+
+/** Draws the navigation for the features that are on and the active keymap. */
 function buildRail() {
-  const rail = document.getElementById("rail")!;
-  railButtons.clear();
-  const item = (id: string, name: IconName, label: string, run: () => void) => {
-    const b = document.createElement("button");
-    b.className = "rail-button";
-    b.title = label;
-    b.setAttribute("aria-label", label);
-    b.append(icon(name, 20));
-    b.onclick = run;
-    railButtons.set(id, b);
-    return b;
-  };
-  const logo = document.createElement("div");
-  logo.className = "rail-logo";
-  logo.title = "Setu";
-  logo.append(icon("logo", 22));
-  const spacer = document.createElement("div");
-  spacer.className = "rail-spacer";
-  rail.replaceChildren(
-    logo,
-    item("hosts", "hosts", "Hosts", () => showView("hosts")),
-    item("terminals", "terminal", "Terminals", () => showView("terminals")),
-    ...(enabled("workflows") ? [item("workflows", "workflow", "Workflows", () => showView("workflows"))] : []),
-    ...(enabled("tunnels") ? [item("tunnels", "tunnel", "Tunnels", () => showView("tunnels"))] : []),
-    ...(enabled("networkTools") ? [item("network", "network", "Network tools", () => showView("network"))] : []),
-    ...(enabled("monitoring") ? [item("monitor", "pulse", "Monitoring", () => showView("monitor"))] : []),
-    ...(enabled("serverManagement") ? [item("server", "server", "Server management", () => showView("server"))] : []),
-    ...(enabled("problems") ? [item("problems", "problems", "Problems", () => showView("problems"))] : []),
-    ...(enabled("assistant") ? [item("assistant", "assistant", "Assistant", () => showView("assistant"))] : []),
-    item("keys", "key", "SSH keys and known hosts", () => void runCommand("keys.open")),
-    item("snippets", "snippet", "Snippets", () => void showPalette("Snippet ")),
-    item("vault", "vault", "Vault", () => void openVaultDialog().then(() => active?.focus())),
-    spacer,
-    item("layout", "layout", "Switch to the Studio layout", () => void runCommand("layout.studio")),
-    item("palette", "command", "Commands (Ctrl+Shift+P)", () => void showPalette()),
-    item("settings", "settings", "Settings (Ctrl+,)", () => void runCommand("settings.open")),
+  nav.setGroups(
+    navGroups({
+      workflows: enabled("workflows"),
+      tunnels: enabled("tunnels"),
+      networkTools: enabled("networkTools"),
+      monitoring: enabled("monitoring"),
+      serverManagement: enabled("serverManagement"),
+      problems: enabled("problems"),
+      assistant: enabled("assistant"),
+    }),
   );
-  railButtons.get(view)?.classList.add("current");
-  // A tab moved into its own window is just terminals.
-  rail.hidden = !isMainWindow;
 }
-buildRail();
+
+/** Folds the navigation to icons as remembered for this layout. */
+function syncNav() {
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem(NAV_KEY[layout]);
+  } catch {
+    // Use the layout's default.
+  }
+  nav.setCollapsed(collapsedFrom(saved, layout));
+  const other = LAYOUTS.find((l) => l.id !== layout);
+  if (other) nav.setOtherLayout(`layout.${other.id}`, `${other.name} layout`);
+}
+
+function toggleNav() {
+  nav.setCollapsed(!nav.collapsed);
+  try {
+    localStorage.setItem(NAV_KEY[layout], nav.collapsed ? "collapsed" : "expanded");
+  } catch {
+    // Remembering the width is a convenience only.
+  }
+  if (!terminalsEl.hidden) active?.refit();
+}
 hostsPanel.onChange(() => {
   hostsHome.render();
   network.refresh();
@@ -730,14 +736,6 @@ const studio: Studio = new Studio({
     e.stopPropagation();
     toggleMenu();
   },
-  showView: (v) => showView(v),
-  workflows: () => enabled("workflows"),
-  tunnels: () => enabled("tunnels"),
-  network: () => enabled("networkTools"),
-  monitor: () => enabled("monitoring"),
-  server: () => enabled("serverManagement"),
-  problems: () => enabled("problems"),
-  assistant: () => enabled("assistant"),
   palette: () => void showPalette(),
   run: (id) => void runCommand(id),
   can: (id) => {
@@ -777,6 +775,7 @@ function applyLayout(next: LayoutName) {
   if (next === "studio") shared.forEach((s, i) => studioSlots[i].append(s.node));
   else for (const s of [...shared].reverse()) s.parent.insertBefore(s.node, s.next);
   toggleMenu(false);
+  syncNav();
   syncSidebar();
   studio.render();
   if (!terminalsEl.hidden) active?.refit();
@@ -1052,6 +1051,7 @@ for (const c of [
     },
   },
   { id: "sidebar.toggle", title: "Show or hide the hosts sidebar", category: "View", run: () => setSidebar(!sidebarWanted) },
+  { id: "nav.toggle", title: "Show or hide names in the navigation", category: "View", keywords: "sidebar rail menu collapse expand fold labels compact", when: () => isMainWindow, run: () => toggleNav() },
   { id: "find.open", title: "Find in scrollback", category: "Terminal", when: isTerminal, run: () => terminalOf(active)?.findBar.open() },
   { id: "files.open", title: "Open Files (SFTP) on this server", category: "Files", when: isRemote, run: () => openFiles() },
   { id: "settings.open", title: "Open settings", category: "Settings", keywords: "preferences options", run: () => openSettings().then(() => active?.focus()) },
@@ -1212,6 +1212,8 @@ function applyKeymap() {
   bindings = bindingsFor(settings().keymap);
   keys.setBindings(bindings);
   renderMenu();
+  // The navigation's tooltips show the shortcuts.
+  buildRail();
 }
 
 /** The first shortcut for a command in the active keymap, for menus and the palette. */
@@ -1352,7 +1354,6 @@ onSettingsChange((s, changed) => {
     statusMemory.hidden = !memoryRecording();
     // Views turned on or off appear or go at once.
     buildRail();
-    studio.buildViews();
     if (enabled("problems")) void problems.refresh();
     studio.render();
     if (view === "assistant" && !enabled("assistant")) showView("terminals");
@@ -1365,10 +1366,8 @@ async function boot() {
   // Before the first terminal draws, so the GPU renderer caches real icons.
   await preloadSymbols();
   applyTheme(settings().theme);
-  // The rail and view buttons were drawn with the flags' defaults; draw
-  // them again with the person's choices (an experimental view is off by default).
+  // Drawn once settings are in: an experimental view is off by default.
   buildRail();
-  studio.buildViews();
   applyLayout(settings().layout);
   // After settings: the assistant flag decides whether the panel can show.
   syncPanel();

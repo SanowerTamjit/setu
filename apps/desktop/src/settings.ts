@@ -7,7 +7,7 @@ import { cleanDone, type GuideStepId } from "./guide-model";
 export type ThemeName = "dark" | "light" | "high-contrast" | "ocean" | "paper" | "ember" | "sandstone";
 const THEME_NAMES: readonly ThemeName[] = ["dark", "light", "high-contrast", "ocean", "paper", "ember", "sandstone"];
 export type KeymapName = "default" | "vim" | "emacs";
-/** How the window is laid out: the rail and tab bar, or the Studio navigator. */
+/** How the window is laid out: the tab bar, or the Studio navigator. */
 export type LayoutName = "classic" | "studio";
 
 /** A shell profile the user defined: a base shell plus its own settings. */

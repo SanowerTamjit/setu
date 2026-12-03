@@ -30,6 +30,7 @@ const PATHS = {
   folder: "M3.5 7V18.5h17V8.5H11l-2-2.5H3.5z",
   chevronDown: "M7 10l5 5 5-5",
   chevronRight: "M10 7l5 5-5 5",
+  chevronLeft: "M14 7l-5 5 5 5",
   pause: "M9 6v12M15 6v12",
   lock: "M6.5 11h11v9h-11zM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 14.5v2",
   folderPlus: "M3.5 7V18.5h17V8.5H11l-2-2.5H3.5zM12 11v5M9.5 13.5h5",
