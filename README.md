@@ -12,7 +12,7 @@ It aims to replace the toolbox most operators juggle every day (a terminal, an S
 
 > **Setu 0.1.0 is out**, the first versioned release. [Download it](https://github.com/SanowerTamjit/setu/releases/latest) for macOS, Linux or Windows, and see [what's in it](CHANGELOG.md#010---2026-12-01).
 >
-> Setu is still pre-1.0: ready to try, not yet for production machines. Phase 2 (Public 1.0) has steps 1 to 8 built; signed builds, a stable channel and auto-update come next. See [what's next](#whats-next).
+> Setu is still pre-1.0: ready to try, not yet for production machines. All nine steps of Phase 2 (Public 1.0) are built, including the stable channel and in-app updates; signed builds and a first-launch guide come next. See [what's next](#whats-next).
 
 ## Install
 
@@ -79,6 +79,10 @@ Everything below is in the Community edition and stays free. Newer features sit 
 - Two layouts, **Classic** and **Studio**, and seven themes (Dark, Light, High contrast, Ember, Sandstone, Ocean, Paper).
 - Powerlevel10k, Oh My Zsh, Starship and Oh My Posh prompts look right with any font (the icons are built in), and you can import colour schemes from other terminals.
 
+### Updates
+
+- **Settings → Updates** *(beta)* checks for a new stable release and installs it when you say so. Every update is signed, and Setu checks the signature against a key built into the app before installing. Automatic daily checks are off until you turn them on. See [updates](docs/user/updates.md).
+
 ### Command line
 
 The `setu` CLI shares Setu's core: `setu doctor` checks your SSH setup (key permissions, agent, config, `known_hosts`) and suggests fixes, plus `setu hosts`, `setu hosts import`, `setu pack` and `setu paths`. See [the command line](docs/user/cli.md).
@@ -134,14 +138,15 @@ Setu is built in phases, each closing with a gate ([ROADMAP.md](ROADMAP.md) has 
 | Phase | Name | State |
 |---|---|---|
 | P1 | MVP: terminal, SSH, SFTP, vault, host list | Done |
-| **P2** | **Public 1.0** | **Steps 1–8 built, step 9 next** |
-| P3 | Containers and Kubernetes, cloud, role workspaces, agents | Planned |
+| **P2** | **Public 1.0** | **All 9 steps built; 1.0 waits on signed builds** |
+| P3 | Containers and Kubernetes, cloud, role workspaces, agents | Planned after 1.0 |
 | P4 | Enterprise governance (separate edition) | Planned |
 
-**Next, to reach 1.0 (Phase 2, step 9):**
+**Next, to reach 1.0:**
 
-- A **stable release channel** next to the nightly, and **auto-update** inside the app.
+- A short **Get started** guide inside the app for first-time users (in progress).
 - **Signed builds** on all three platforms (Apple notarization and Windows Authenticode), so the first-launch warnings go away.
+- The release **signing key for updates**, so Settings → Updates can install new versions (the stable channel and updater are already built).
 - Features graduating from beta to on-by-default once they have had some use.
 
 The 1.0 gate: a stable, signed release on macOS, Linux and Windows, with tunnels, monitoring and server management usable without reading the docs.
