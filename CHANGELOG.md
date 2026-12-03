@@ -22,6 +22,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - The roadmap, the README and the website now show where Setu stands: all nine Phase 2 steps are built, and 1.0 waits on signed builds, the update signing key and a first-launch guide.
 
+### Fixed
+
+- The assistant labelled `journalctl --vacuum-time` (and `--vacuum-size`, `--rotate`), `dmesg --clear` and `visudo` as **Only reads**. They delete or change logs and the sudo rules, so they are now labelled **Makes changes**.
+
 ## [0.1.0] - 2026-12-01
 
 The first versioned release. Everything Setu does so far is listed here; earlier builds were nightly snapshots only.
