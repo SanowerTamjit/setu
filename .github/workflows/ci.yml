@@ -101,6 +101,26 @@ jobs:
             echo "::warning file=CHANGELOG.md::Code changed but CHANGELOG.md did not. Add a line under Unreleased, or label the PR no-changelog."
           fi
 
+  agents:
+    name: AI assistant setup and docs reminder
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Fails if .claude/settings.json stops enabling the superpowers plugin
+      # or CLAUDE.md loses a standing rule (scripts/agents/check.mjs).
+      - run: node --test scripts/agents/*.test.mjs
+      - run: node scripts/agents/check.mjs
+      # A reminder, not a gate: warns when app or crate code changed but no
+      # docs or website file did.
+      - if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/agents/check.mjs --changed "$BASE" "$HEAD"
+
   test:
     name: Clippy and tests (${{ matrix.os }})
     strategy:

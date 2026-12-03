@@ -50,6 +50,38 @@ Linux needs `libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev`. Re-run only the t
 7. **UI changes need screenshots** in the PR (all three themes when it is visual).
 8. `unsafe` is denied. No `unwrap`/`expect` outside tests (clippy warns).
 
+## How to work: the superpowers workflow
+
+`.claude/settings.json` enables the [superpowers](https://github.com/obra/superpowers) plugin (`superpowers@claude-plugins-official`), so Claude Code offers to install it when you trust this folder. Use its skills for **every** feature and fix, in this order:
+
+1. **`brainstorming`** before building anything new: settle what and why, and write the design down. The maintainer is often away for hours: when a question would block you, pick the most likely answer, say so in the PR, and carry on.
+2. **`writing-plans`** for anything bigger than a one-file fix: small steps, each with its test.
+3. **`test-driven-development`**: write the failing test, watch it fail, then make it pass (rule 2).
+4. **`systematic-debugging`** for any bug or failing test: find the cause before changing code.
+5. **`requesting-code-review`** before opening the PR (plus `/security-review` for anything on the security checklist), and **`receiving-code-review`** when answering review comments.
+6. **`verification-before-completion`**: run the commands and look at the output (and the app, for UI) before saying something works.
+
+Other assistants (see `AGENTS.md`) follow the same steps without the plugin. Project rules here win where a skill says otherwise (for example: one PR per topic, never push to `master`).
+
+## Every change reaches Enterprise
+
+Setu Enterprise (`EDITIONS.md`) builds on these crates at one pinned commit and does **not** follow `master` on its own. So every change merged here has a matching Enterprise pull request, opened by the maintainer (or their assistant) in the private repository, that:
+
+- bumps Enterprise's pinned commit to the merge, and
+- puts the new feature under Enterprise's rules: access rules (RBAC) checked before it connects, the signed command policy for anything it runs or changes, audit records (who, what, where, when, outcome, never secrets or output), and the security and management rules there.
+
+Nothing about Enterprise goes into this repository beyond that: no Enterprise code, customer names, licence or signing keys. If Enterprise needs a hook, add a small public extension point here (no-op default, tests) in its own PR.
+
+## After a pull request merges
+
+Update everything that describes the change, in this repository and in Enterprise's:
+
+- `docs/user/` or `docs/developer/` pages (`docs/developer/docs-guide.md` says which) and their screenshots;
+- `README.md` (feature list, "What's next"), `ROADMAP.md`, `CHANGELOG.md`;
+- the website (`website/`, including its Enterprise page when Enterprise gains the feature); docs pages on the site are built from `docs/`.
+
+Do it in the same PR when you can. CI warns when app or crate code changes without any docs or website change (`node scripts/agents/check.mjs`).
+
 ## Security checklist (check every change against it)
 
 - [ ] No secret (password, passphrase, key, token, PIN, vault key) is logged, printed, put in an error message, stored outside the vault, or passed on a command line or in a URL.

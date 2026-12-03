@@ -17,4 +17,17 @@
 - [ ] New or risky feature behind a feature flag (`docs/developer/feature-flags.md`)
 - [ ] UI change: screenshots attached
 - [ ] New dependency: reason given, license allowed, no advisories
-- [ ] Written with an AI assistant: commits carry a `Co-Authored-By:` trailer
+- [ ] Written with an AI assistant: commits carry a `Co-Authored-By:` trailer, and the superpowers workflow in `CLAUDE.md` was followed (design, plan, test first, review, verified before done)
+
+## Docs and website
+
+- [ ] Matching `docs/user/` or `docs/developer/` page updated (and screenshots), plus `README.md` / `ROADMAP.md` where the feature list changes
+- [ ] Website (`website/`) updated if the change shows there, including the Enterprise page
+- [ ] Nothing to update, because: <!-- say why -->
+
+## Enterprise (maintainer)
+
+<!-- Enterprise pins one commit of this repository and does not follow master. -->
+
+- [ ] After merge: Enterprise PR bumps the pinned commit and puts this change under access rules, signed command policy, audit and Enterprise's security rules
+- [ ] After merge: Enterprise docs and the website's Enterprise page updated

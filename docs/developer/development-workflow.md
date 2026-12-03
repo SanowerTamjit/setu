@@ -10,7 +10,13 @@ Setu is maintained by one person a few hours a day, with AI coding assistants do
 4. **Show, don't tell.** UI changes come with screenshots from the real app (all themes when it is visual); the PR says how it was tested.
 5. **Two reviews.** An automated one (CI, CodeQL, dependency review, `/security-review` against the checklist in `CLAUDE.md`) and the maintainer's. Nothing merges on AI review alone.
 6. **Ship behind a flag when unsure** (`docs/developer/feature-flags.md`), so a problem is one switch away from fixed.
-7. **Write it down.** `CHANGELOG.md` for users, `docs/` for how it works, project memory or ADRs for decisions, so the next session (human or AI) starts with context.
+7. **Keep Enterprise in step.** Setu Enterprise pins one commit of this repository. After each merge the maintainer opens a matching Enterprise PR that bumps the pin and puts the change under Enterprise's access rules, signed policy and audit log; Enterprise CI flags when the pin falls behind `master`.
+8. **Update the docs and the website after every merge**: the user or developer guide page, `README.md`, `ROADMAP.md` and `website/` (and its Enterprise page). CI warns when code changes without any docs or website change.
+9. **Write it down.** `CHANGELOG.md` for users, `docs/` for how it works, project memory or ADRs for decisions, so the next session (human or AI) starts with context.
+
+## The superpowers workflow
+
+The repository's `.claude/settings.json` enables the [superpowers](https://github.com/obra/superpowers) plugin from the official Claude Code marketplace, so Claude Code offers to install it the first time you trust the folder (or run `/plugin install superpowers@claude-plugins-official`). Its skills give every change the same shape: **brainstorming** (what and why) → **writing-plans** (small steps) → **test-driven-development** → **systematic-debugging** for anything that fails → **requesting-code-review** → **verification-before-completion**. `CLAUDE.md` ("How to work") lists them; `node scripts/agents/check.mjs` (run in CI) fails if the plugin or the standing rules are dropped.
 
 ## Ground rules for AI assistants
 
@@ -24,4 +30,5 @@ Setu is maintained by one person a few hours a day, with AI coding assistants do
 - Does the PR do one thing, and does the description match the diff?
 - Did CI pass on all three systems? Any new dependency, and why?
 - Security-sensitive paths (`setu-ssh`, `setu-vault`, credentials, host keys, workflows)? Read those lines yourself.
-- Changelog, docs and screenshots present?
+- Changelog, docs, website and screenshots present?
+- After merging: Enterprise PR opened (pin bump + access rules, policy, audit)?
