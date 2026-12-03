@@ -63,7 +63,7 @@ Everything below is in the Community edition and stays free. Newer features sit 
 - **Tunnels** *(beta)*: saved local (`-L`), remote (`-R`) and SOCKS (`-D`) forwards, started with one click, with live connection counts and reconnect after a drop.
 - **Network tools** *(beta)*: port check, TLS certificate check, DNS lookup, ping and Wake-on-LAN, run from your computer or through a saved host.
 - **Monitoring** *(beta)*: live CPU, memory, network and disk for up to 24 Linux hosts, per-process, per-core and per-disk details, alerts with desktop notifications, and nothing installed on the server.
-- **Server management** *(beta)*: systemd services with their logs, processes, what fills the disks, and which SSH keys may log in (`authorized_keys`). Every change shows the exact command and asks first.
+- **Server management** *(beta)*: systemd services with their logs, Docker or Podman containers with their logs, processes, what fills the disks, and which SSH keys may log in (`authorized_keys`). Every change shows the exact command and asks first.
 - **Problems** *(beta)*: one list of failed services, full disks, pending restarts, clock drift, monitoring alerts and failed workflows across your hosts, with snoozing.
 - **Workflows and the task board** *(beta)*: a visual builder for jobs that run commands on many servers, with approvals, failure branches, a live run view and run history, plus a To do / Doing / Done board.
 - **Work memory** *(beta, off until you turn it on)*: Setu notices work you repeat and suggests workflows and snippets. Secrets are masked and nothing leaves your device.
