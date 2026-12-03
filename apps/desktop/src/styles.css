@@ -9287,3 +9287,153 @@ button.with-icon {
 :root[data-theme="high-contrast"] .update-card {
   border-left-width: 4px;
 }
+
+/* The assistant panel beside the terminals (main.ts, assistant-view.ts compact) */
+.asst-panel {
+  flex: none;
+  width: 380px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg-elevated);
+  border-left: 1px solid var(--border);
+}
+
+.asst-panel[hidden],
+.asst-resize[hidden] {
+  display: none;
+}
+
+.asst-resize {
+  flex: none;
+  width: 5px;
+  margin-right: -5px;
+  position: relative;
+  z-index: 2;
+  cursor: col-resize;
+}
+
+.asst-resize:hover,
+.asst-resize:focus-visible {
+  background: var(--accent-soft);
+  outline: none;
+}
+
+.asst-panel .asst-inner {
+  flex: 1;
+  max-width: none;
+  min-height: 0;
+  margin: 0;
+  padding: var(--space-3);
+  gap: var(--space-3);
+  overflow: hidden;
+}
+
+.asst-panel .home-header {
+  flex: none;
+  gap: var(--space-2);
+}
+
+.asst-panel .home-title {
+  min-width: 0;
+  gap: var(--space-2);
+}
+
+.asst-panel .home-title h2 {
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+
+.asst-panel .asst-model {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.asst-panel .home-actions {
+  flex: none;
+  gap: 4px;
+}
+
+.asst-panel .home-actions .with-icon {
+  padding: 0 8px;
+}
+
+.asst-panel .home-actions .with-icon span {
+  display: none;
+}
+
+.asst-panel .asst-empty {
+  flex: none;
+}
+
+.asst-panel .asst-welcome {
+  padding: var(--space-4) var(--space-2);
+}
+
+.asst-panel .asst-log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  gap: var(--space-3);
+}
+
+.asst-panel .asst-q {
+  max-width: 92%;
+}
+
+.asst-panel .asst-composer {
+  position: static;
+  flex: none;
+  margin-top: auto;
+  padding: var(--space-2);
+  box-shadow: none;
+}
+
+.asst-panel .asst-input {
+  min-height: 0;
+}
+
+.asst-panel .asst-composer-bar {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.asst-panel .asst-cmd {
+  flex-wrap: wrap;
+}
+
+.asst-panel .asst-note {
+  font-size: var(--fs-xs);
+}
+
+.statusbar .status-button.on {
+  color: var(--accent);
+}
+
+/* Studio: the panel is a card of its own to the right of the stage */
+:root[data-layout="studio"] .workspace:has(> .asst-panel:not([hidden])) {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+:root[data-layout="studio"] .workspace:has(> .asst-panel:not([hidden])) > :not(.asst-panel):not(.asst-resize) {
+  grid-column: 1;
+}
+
+:root[data-layout="studio"] .workspace > .asst-resize {
+  grid-column: 2;
+  grid-row: 1 / -1;
+  width: var(--space-3);
+  margin-right: 0;
+  background: transparent;
+}
+
+:root[data-layout="studio"] .workspace > .asst-panel {
+  grid-column: 3;
+  grid-row: 1 / -1;
+  border: 1px solid var(--st-edge, var(--border));
+  border-radius: 16px;
+  box-shadow: var(--st-card-shadow, none);
+}

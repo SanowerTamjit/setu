@@ -32,6 +32,19 @@ Type a question and press **Enter** (Shift+Enter for a new line), or start from 
 - The answer streams in as the model writes it. **Stop** ends it.
 - Follow-up questions keep the conversation; **New chat** starts again.
 
+## Beside the terminal
+
+You can keep the assistant open next to your terminal instead of switching to its view: press **Ctrl+Shift+A** (Ctrl+Space A with the Vim keys), click **✦ Assistant** in the status bar, or choose `Show or hide the assistant beside the terminal` in the command palette. The same shortcut closes it, as does **×** in its corner.
+
+![The assistant beside an SSH terminal](images/assistant-panel.png)
+
+- The panel always works with the terminal you are looking at: **Use output from db-1** names it, and changes when you switch tabs or panes.
+- **Insert** types a suggested command into that terminal without pressing Enter, so you can read it next to the output it is about. Destructive commands still ask first.
+- `Ask the assistant about this terminal's output or selection` now opens the panel with the output attached.
+- Drag the panel's left edge (or focus it and use the arrow keys) to make it wider or narrower. Setu remembers whether it was open and how wide, on this computer.
+- The panel keeps its own conversation, apart from the Assistant view's. The same rules apply to both: nothing is sent until you set up a model, secrets are removed first, and the first question shows exactly what is sent.
+- It shows only with the terminals, in both layouts.
+
 ## What is sent, and what is not
 
 Before anything is sent, Setu takes out:

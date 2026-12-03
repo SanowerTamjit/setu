@@ -33,6 +33,7 @@ On macOS, Cmd works wherever this page says Ctrl. Setu's own shortcuts use **Ctr
 | Ctrl+Shift+W | Close the focused pane (or the tab, if it has one pane) |
 | Ctrl+Shift+F | Find in the scrollback (Enter next, Shift+Enter previous, Escape closes) |
 | Ctrl+Shift+E | Open Files (SFTP) on this SSH tab's server |
+| Ctrl+Shift+A | Show or hide the assistant beside the terminal (when the assistant is turned on) |
 | Ctrl+Shift+C, Ctrl+Shift+V | Copy the selection, paste |
 
 ## Vim and Emacs profiles

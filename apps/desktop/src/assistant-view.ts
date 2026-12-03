@@ -7,6 +7,9 @@
 // Suggested commands are never run here: Insert types one line into the
 // terminal without pressing Enter, and a command labelled destructive asks
 // once more first. Pure logic lives in assistant-model.ts.
+//
+// The same class draws the panel beside the terminals (`compact`), which
+// keeps its own conversation and always works with the active terminal.
 
 import { confirmDialog, copyText, el, errorText, modal } from "./dom";
 import { icon } from "./icons";
@@ -20,7 +23,7 @@ import {
   type HostAlias,
   type SuggestedCommand,
 } from "./ipc";
-import { RISK_LABEL, commandsIn, contextSummary, coversBlock, inline, isShell, modelWords, restore, segments } from "./assistant-model";
+import { RISK_LABEL, attachWords, commandsIn, contextSummary, coversBlock, inline, isShell, modelWords, restore, segments } from "./assistant-model";
 
 export interface AssistantActions {
   /** The active terminal's selection, else its last lines; null without one. */
@@ -29,6 +32,15 @@ export interface AssistantActions {
   insert: (command: string) => boolean;
   /** Opens Settings → Assistant. */
   setup: () => Promise<void>;
+  /** The panel only: the active terminal's name ("db-1", "this computer"), or null. */
+  target?: () => string | null;
+  /** The panel only: close it. */
+  close?: () => void;
+}
+
+export interface AssistantOptions {
+  /** Drawn as the narrow panel beside the terminals. */
+  compact?: boolean;
 }
 
 interface Answer {
@@ -64,13 +76,21 @@ export class AssistantView {
   private readonly model: HTMLElement;
   private readonly composer: HTMLElement;
   private readonly empty: HTMLElement;
+  private readonly attach: HTMLButtonElement;
+  private readonly compact: boolean;
 
   constructor(
     private readonly root: HTMLElement,
     private readonly actions: AssistantActions,
+    options: AssistantOptions = {},
   ) {
+    this.compact = options.compact ?? false;
     this.model = el("span", { className: "muted asst-model" });
     const fresh = el("button", { type: "button", className: "with-icon" }, icon("plus", 14), el("span", {}, "New chat"));
+    if (this.compact) {
+      fresh.title = "New chat";
+      fresh.setAttribute("aria-label", "New chat");
+    }
     fresh.onclick = () => this.clear();
     const setup = el("button", { type: "button", className: "with-icon" }, icon("settings", 14), el("span", {}, "Model"));
     setup.onclick = () => void this.actions.setup().then(() => this.refresh());
@@ -84,10 +104,12 @@ export class AssistantView {
         void this.ask();
       }
     };
-    const attach = el("button", { type: "button", className: "with-icon" }, icon("terminal", 14), el("span", {}, "Use terminal output"));
+    const attach = el("button", { type: "button", className: "with-icon asst-attach" }, icon("terminal", 14), el("span", {}, "Use terminal output"));
     attach.title = "Attach the active terminal's selection, or its last lines";
     attach.onclick = () => this.attachTerminal();
-    const preview = el("button", { type: "button", className: "link-button" }, "Preview what is sent");
+    this.attach = attach;
+    const preview = el("button", { type: "button", className: "link-button" }, this.compact ? "Preview" : "Preview what is sent");
+    if (this.compact) preview.title = "Preview exactly what is sent";
     preview.onclick = () => void this.preview();
     this.send = el("button", { type: "button", className: "primary" }, "Ask");
     this.send.onclick = () => void this.ask();
@@ -105,6 +127,9 @@ export class AssistantView {
       el("div", { className: "asst-composer-bar" }, attach, preview, el("span", { className: "spacer" }), this.stop, this.send),
       this.note,
     );
+    const close = el("button", { type: "button", className: "icon-button asst-panel-close", title: "Close the panel" }, icon("close", 14));
+    close.setAttribute("aria-label", "Close the assistant panel");
+    close.onclick = () => this.actions.close?.();
     this.root.replaceChildren(
       el(
         "div",
@@ -112,8 +137,8 @@ export class AssistantView {
         el(
           "header",
           { className: "home-header" },
-          el("div", { className: "home-title" }, el("h1", {}, "Assistant"), this.model),
-          el("div", { className: "home-actions" }, fresh, setup),
+          el("div", { className: "home-title" }, el(this.compact ? "h2" : "h1", {}, "Assistant"), this.model),
+          el("div", { className: "home-actions" }, fresh, setup, ...(this.compact && this.actions.close ? [close] : [])),
         ),
         this.empty,
         this.log,
@@ -135,6 +160,15 @@ export class AssistantView {
       this.problem = errorText(err);
     }
     this.render();
+  }
+
+  /** The active terminal changed: say which one "Use output" reads. */
+  targetChanged() {
+    if (!this.compact) return;
+    const words = attachWords(this.actions.target?.() ?? null);
+    const label = this.attach.querySelector("span");
+    if (label) label.textContent = words;
+    this.attach.disabled = !this.actions.target?.();
   }
 
   /** Starts a question about the active terminal's selection or output. */
@@ -289,6 +323,7 @@ export class AssistantView {
   }
 
   private render() {
+    this.targetChanged();
     const s = this.status;
     const provider = s?.settings.provider;
     this.model.textContent = provider ? modelWords(provider.model, s?.origin, s?.local ?? false) : "";
@@ -325,8 +360,12 @@ export class AssistantView {
           el("p", { className: "muted" }, "Try one of these, or type your own question:"),
           ...[
             ["Explain the last error in my terminal", true],
-            ["Why would nginx fail to start after a config change?", false],
-            ["Write a command to find the 10 largest files under /var", false],
+            ...(this.compact
+              ? [["What does this command do?", true]]
+              : [
+                  ["Why would nginx fail to start after a config change?", false],
+                  ["Write a command to find the 10 largest files under /var", false],
+                ]),
           ].map(([q, ctx]) => {
             const b = el("button", { type: "button", className: "asst-hint" }, String(q));
             b.onclick = () => {
@@ -365,7 +404,10 @@ export class AssistantView {
     const atEnd = this.log.scrollHeight - this.log.scrollTop - this.log.clientHeight < 40;
     this.log.replaceChildren(...parts);
     this.log.hidden = !parts.length;
-    if (atEnd || this.running !== null) this.root.scrollTop = this.root.scrollHeight;
+    if (atEnd || this.running !== null) {
+      this.root.scrollTop = this.root.scrollHeight;
+      if (this.compact) this.log.scrollTop = this.log.scrollHeight;
+    }
   }
 
   private question(q: AssistantTurn): HTMLElement {
