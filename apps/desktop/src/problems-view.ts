@@ -5,6 +5,7 @@
 // src-tauri/src/problems.rs does the work; the logic for filtering and
 // grouping is in problems-model.ts.
 
+import { markGuideStep } from "./guide";
 import { el, errorText } from "./dom";
 import { icon, type IconName } from "./icons";
 import { problemsCheck, problemsList, problemsSnooze, problemsUnsnooze, type Finding, type Host, type ProblemAction, type ProblemsList, type Severity, type SnoozedFinding } from "./ipc";
@@ -122,6 +123,7 @@ export class ProblemsView {
           void this.refresh();
         }
       });
+      markGuideStep("problems");
     } catch (err) {
       this.problem = errorText(err);
     }

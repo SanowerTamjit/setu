@@ -2,6 +2,7 @@
 // a card with its state, live connection counts and Start/Stop. The Rust
 // side (src-tauri/src/tunnels.rs) runs them and reconnects after a drop.
 
+import { markGuideStep } from "./guide";
 import { confirmDialog, el, errorText, field, modal } from "./dom";
 import { icon } from "./icons";
 import {
@@ -205,7 +206,10 @@ export class TunnelsView {
 
   private async toggle(t: TunnelEntry) {
     try {
-      if (canStart(t)) await tunnelStart(t.id);
+      if (canStart(t)) {
+        await tunnelStart(t.id);
+        markGuideStep("tunnel");
+      }
       else await tunnelStop(t.id);
     } catch (err) {
       this.flash(errorText(err), true);

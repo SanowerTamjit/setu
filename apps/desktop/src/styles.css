@@ -2705,6 +2705,165 @@ button.with-icon {
   display: none;
 }
 
+/* Get started guide (guide.ts) */
+.home-guide[hidden] {
+  display: none;
+}
+
+.guide-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-lg);
+}
+
+.guide-card.complete {
+  border-left-color: var(--success);
+}
+
+.guide-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.guide-head > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.guide-head h2 {
+  margin: 0 0 4px;
+  font-size: var(--fs-lg);
+}
+
+.guide-head p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.guide-progress {
+  padding-top: 2px;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.guide-hide {
+  background: none;
+  border-color: transparent;
+  color: var(--muted);
+}
+
+.guide-hide:hover {
+  color: var(--text);
+}
+
+.guide-bar {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--bg-hover);
+  overflow: hidden;
+}
+
+.guide-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 200ms;
+}
+
+.guide-card.complete .guide-bar-fill {
+  background: var(--success);
+}
+
+.guide-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide-step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 10px var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.guide-step.next {
+  border-color: var(--ring);
+  background: var(--accent-soft);
+}
+
+.guide-step.waiting {
+  opacity: 0.55;
+}
+
+.guide-check {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+}
+
+.guide-step.done .guide-check {
+  border-color: var(--success);
+  background: var(--success);
+  color: var(--bg);
+}
+
+.guide-check .icon {
+  color: inherit;
+  stroke-width: 3;
+}
+
+.guide-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.guide-text small {
+  line-height: 1.4;
+}
+
+.guide-step.done .guide-text strong {
+  color: var(--muted);
+}
+
+.guide-step button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.guide-again button {
+  font-size: var(--fs-sm);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 .home-groups {
   display: flex;
   flex-direction: column;

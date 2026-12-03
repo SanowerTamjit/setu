@@ -27,6 +27,7 @@ import { copyText } from "./dom";
 import "./known-hosts";
 import { openJumpMap } from "./jump-map";
 import { HostsHome } from "./hosts-home";
+import { markGuideStep, showGuide } from "./guide";
 import { WorkflowsView } from "./workflows-view";
 import { TunnelsView } from "./tunnels-view";
 import { NetView } from "./net-view";
@@ -285,6 +286,7 @@ async function newSshTab(options: DialogOptions = {}, label?: string, then?: (ta
       }
       renderTabs();
       renderStatus();
+      markGuideStep("connect", label);
       then?.(tab.focused);
     } catch (err) {
       // Remove the half-open tab; the dialog shows what went wrong.
@@ -333,6 +335,7 @@ async function openFiles(from: TerminalTab | null = terminalOf(active)) {
   try {
     await tab.start();
     tab.focus();
+    markGuideStep("files", from.label ?? undefined);
   } catch (err) {
     const message = document.createElement("div");
     message.className = "files-error";
@@ -363,6 +366,34 @@ const hostsHome = new HostsHome(hostsHomeEl, hostsPanel, {
   map: () => void openJumpMap(hostsPanel.hosts, (h) => connectHost(h)),
   defaultUser: () => localUser,
   openCount,
+  guide: (step, host) => {
+    if (step === "host") return void hostsPanel.editHost(null);
+    if (step === "tunnel") return showView("tunnels");
+    if (step === "problems") {
+      showView("problems");
+      return void problems.check([]);
+    }
+    if (!host) return;
+    if (step === "connect") {
+      showView("terminals");
+      connectHost(host);
+    } else if (step === "files") {
+      showView("terminals");
+      // Over a connection that is already open, else connect first.
+      const open = tabs
+        .filter((t): t is PaneTab => t instanceof PaneTab)
+        .flatMap((t) => t.panes)
+        .find((p) => p.isRemote && p.label === host.name && !p.hasExited && p.sessionId !== null);
+      if (open) void openFiles(open);
+      else connectHost(host, (tab) => void openFiles(tab));
+    } else if (step === "monitor") {
+      showView("monitor");
+      monitor.add(host.name, true);
+    } else if (step === "server") {
+      showView("server");
+      server.open(host.name, "services");
+    }
+  },
 });
 
 const workflowsEl = document.getElementById("workflows")!;
@@ -924,6 +955,17 @@ for (const c of [
   { id: "hosts.jumpMap", title: "Jump-host map", category: "Hosts", keywords: "bastion proxyjump topology diagram", run: () => openJumpMap(hostsPanel.hosts, (h) => connectHost(h)).then(() => active?.focus()) },
   { id: "hosts.import", title: "Import hosts", category: "Hosts", keywords: "putty mobaxterm termius csv ansible inventory ssh config", run: () => hostsPanel.openImport() },
   { id: "packs.open", title: "Packs and snippets", category: "Settings", keywords: "role pack install snippet", run: () => openSettings("packs").then(() => active?.focus()) },
+  {
+    id: "guide.show",
+    title: "Show the get started guide",
+    category: "Help",
+    keywords: "tour welcome onboarding checklist help new first steps tutorial",
+    when: () => enabled("gettingStarted"),
+    run: () => {
+      showGuide();
+      showView("hosts");
+    },
+  },
   { id: "role.choose", title: "Choose your role", category: "Settings", keywords: "sysadmin devops secops netops pack", run: () => openRolePicker().then(() => active?.focus()) },
   { id: "keys.open", title: "Manage SSH keys", category: "SSH", keywords: "keygen ed25519 rsa agent fingerprint public key", run: () => openKeyManager().then(() => active?.focus()) },
   { id: "knownHosts.open", title: "Known hosts", category: "SSH", keywords: "known_hosts host key fingerprint forget remove", run: () => openKeyManager("known-hosts").then(() => active?.focus()) },
@@ -1174,6 +1216,8 @@ window.addEventListener("beforeunload", () => flushSave());
 
 onSettingsChange((s, changed) => {
   if (changed.theme) applyTheme(s.theme);
+  // A step ticked off, or the guide hidden, shows on the Hosts screen at once.
+  if ((changed.guide || changed.features) && view === "hosts") hostsHome.render();
   if (changed.keymap) applyKeymap();
   if (changed.layout) applyLayout(s.layout);
   if (changed.shellProfiles) renderMenu();
