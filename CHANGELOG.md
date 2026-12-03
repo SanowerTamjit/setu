@@ -16,6 +16,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The website's try-it terminal and tour work better: the next mission is highlighted and can be clicked, the terminal no longer jumps around, the tour has back, next and pause buttons, every job fits on screen, screenshots are no longer cropped and open full size, and the step numbers draw correctly.
 - The documentation is now part of the website, instead of links to files on GitHub: the user guide, the developer guide and the security docs, with a sidebar, search across every page (Ctrl+K or ⌘K), "On this page", copy buttons on code, screenshots that open full size, previous and next links, and a menu on phones. It is made from the same files in the repository, so it is always up to date.
 
+### Changed
+
+- The roadmap, the README and the website now show where Setu stands: all nine Phase 2 steps are built, and 1.0 waits on signed builds, the update signing key and a first-launch guide.
+
 ## [0.1.0] - 2026-12-01
 
 The first versioned release. Everything Setu does so far is listed here; earlier builds were nightly snapshots only.
