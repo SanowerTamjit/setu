@@ -63,7 +63,7 @@ If sudo wants a password, Setu tells you so; run the command in a terminal inste
 
 The **Containers** tab lists the containers on the server, running or not, using the `docker` command (or `podman` when the server has no Docker). Nothing is installed on the server; a server with neither says so.
 
-![Containers on a server, with one that stopped open](images/server-containers.png)
+![Containers on a server grouped by Compose project, with live CPU and memory](images/server-containers.png)
 
 | In the list | Means |
 |---|---|
@@ -72,13 +72,15 @@ The **Containers** tab lists the containers on the server, running or not, using
 | Hollow dot, **Stopped (exit 0)** / **Created, not started** | Not running, without an error. |
 | Amber dot, **Starting** / **Restarting** | In the middle of it. |
 
+Containers that belong to a **Docker Compose** project are listed together under the project's name, with how many are running and stopped; click the name to fold the group away. The rest are under **Other containers**. Running containers show their **CPU** and **memory** on the right (for example `3% · 120 MiB`), read with `docker stats --no-stream` every 5 seconds while the tab is on screen, and the open container shows its memory against its limit (`120 MiB of 1.9 GiB (6%)`). CPU is a share of one core, so a busy container on a big server can pass 100%.
+
 Type in **Filter by name, image or id** and use **All**, **Running**, **Stopped** and **Problems** to narrow the list. Click a container to see its image, id, status, ports, when it started and stopped, its exit code (and whether it ran out of memory), how often it was restarted and its restart policy, its Docker Compose project and service, its networks and its mounts. Under that are its newest log lines (**Last 50** to **Last 5000**, with times), output and errors together, and the exact command Setu ran.
 
 **Start**, **Stop** and **Restart** work like a service change: Setu shows the exact command (for example `docker restart web`), asks, runs it and shows what happened. A container that belongs to a Compose project gets a reminder that others may depend on it and that `docker compose up` brings it back.
 
 Setu never reads a container's environment variables or command line, which often hold passwords: only the fields above are asked for.
 
-If your user may not talk to Docker, Setu says so: turn on **Use sudo** (`sudo -n docker …`, so allow it without a password in sudoers) or add your user to the `docker` group. Removing containers, images, Compose projects and a shell inside a container come in a later step.
+If your user may not talk to Docker, Setu says so: turn on **Use sudo** (`sudo -n docker …`, so allow it without a password in sudoers) or add your user to the `docker` group. Images with a careful clean-up and a shell inside a container come next; removing containers and acting on a whole Compose project are not planned yet.
 
 ## Processes
 

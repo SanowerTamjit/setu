@@ -97,7 +97,7 @@ Images, stats and grouping have one sensible way each: fixed `docker` commands w
 
 - Shell default `sh`, with a picker for `bash`/`ash`.
 - Grouping view-only; no project-wide actions.
-- Container shell ships behind its own flag `container-shell`, **off by default** while it's beta (security first): people turn it on in Settings → Features. Stats and images follow the existing `containers` flag.
+- Container shell ships behind its own flag `container-shell`, **off by default** while it's beta (security first): people turn it on in Settings → Features. **Owner confirmed 2026-12-03.** Stats and images follow the existing `containers` flag.
 
 ## Left to the builder
 
