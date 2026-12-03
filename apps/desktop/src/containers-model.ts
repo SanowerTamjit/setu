@@ -2,7 +2,7 @@
 // changes make sense, filtering, the facts shown and the question asked
 // before a change. server-containers.ts draws it.
 
-import type { Container, ContainerAction, ContainerDetails } from "./ipc";
+import type { Container, ContainerAction, ContainerDetails, ContainerStat } from "./ipc";
 import type { StateKind } from "./server-model";
 
 export type ContainerFilter = "all" | "running" | "stopped" | "problem";
@@ -120,4 +120,58 @@ export function containerFacts(d: ContainerDetails, status: string, ports: strin
     ["Mounts", d.mounts.length ? d.mounts.join("\n") : null],
   ];
   return rows.filter((r): r is [string, string] => !!r[1]);
+}
+
+/** Containers of one Compose project, or (project null) the ones in none. */
+export interface ContainerGroup {
+  project: string | null;
+  containers: Container[];
+  running: number;
+  stopped: number;
+}
+
+/** Groups containers by Compose project: projects by name, then the rest. */
+export function groupContainers(list: Container[]): ContainerGroup[] {
+  const by = new Map<string | null, Container[]>();
+  for (const c of list) {
+    const k = c.project || null;
+    by.set(k, [...(by.get(k) ?? []), c]);
+  }
+  const keys = [...by.keys()].filter((k): k is string => k !== null).sort((a, b) => a.localeCompare(b));
+  const order: (string | null)[] = by.has(null) ? [...keys, null] : keys;
+  return order.map((project) => {
+    const containers = [...(by.get(project) ?? [])].sort((a, b) => a.name.localeCompare(b.name));
+    const running = containers.filter((c) => c.state === "running").length;
+    return { project, containers, running, stopped: containers.length - running };
+  });
+}
+
+/** The stats row for a container: `stats` prints the short id, so match by prefix. */
+export function statFor(id: string, stats: ContainerStat[]): ContainerStat | null {
+  const full = id.toLowerCase();
+  return stats.find((s) => s.id.length >= 12 && full.startsWith(s.id.toLowerCase())) ?? null;
+}
+
+/** "512 B", "12.5 MiB", "120 MiB", "1.9 GiB". */
+export function formatBytes(n: number): string {
+  const units = ["B", "KiB", "MiB", "GiB", "TiB"];
+  let v = Math.max(0, n);
+  let i = 0;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  if (i === 0) return `${Math.round(v)} B`;
+  const shown = v >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10);
+  return `${shown} ${units[i]}`;
+}
+
+/** The short line on a list row: "3% · 120 MiB". */
+export function statText(s: ContainerStat): string {
+  return `${Math.round(s.cpu)}% · ${formatBytes(s.memUsed)}`;
+}
+
+/** Memory for the facts: "120 MiB of 1.9 GiB (6%)". */
+export function memoryText(s: ContainerStat): string {
+  return `${formatBytes(s.memUsed)} of ${formatBytes(s.memLimit)} (${Math.round(s.memPercent)}%)`;
 }

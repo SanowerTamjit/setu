@@ -32,8 +32,15 @@ const MAX_STATUS: usize = 80;
 const MAX_PORTS: usize = 300;
 const MAX_TEXT: usize = 600;
 
-/// The `ps` template: tab-separated, only the fields shown.
-const LIST_FORMAT: &str = r#"{{.ID}}{{"\t"}}{{.Names}}{{"\t"}}{{.Image}}{{"\t"}}{{.State}}{{"\t"}}{{.Status}}{{"\t"}}{{.Ports}}{{"\t"}}{{.CreatedAt}}"#;
+/// The `ps` template: tab-separated, only the fields shown, then the
+/// Compose project and service labels (by name: other labels can hold
+/// secrets). Docker reads a label with `.Label`, Podman with `index .Labels`.
+const LIST_FORMAT: &str = r#"{{.ID}}{{"\t"}}{{.Names}}{{"\t"}}{{.Image}}{{"\t"}}{{.State}}{{"\t"}}{{.Status}}{{"\t"}}{{.Ports}}{{"\t"}}{{.CreatedAt}}{{"\t"}}{{.Label "com.docker.compose.project"}}{{"\t"}}{{.Label "com.docker.compose.service"}}"#;
+const PODMAN_LIST_FORMAT: &str = r#"{{.ID}}{{"\t"}}{{.Names}}{{"\t"}}{{.Image}}{{"\t"}}{{.State}}{{"\t"}}{{.Status}}{{"\t"}}{{.Ports}}{{"\t"}}{{.CreatedAt}}{{"\t"}}{{index .Labels "com.docker.compose.project"}}{{"\t"}}{{index .Labels "com.docker.compose.service"}}"#;
+/// Fields in a list line.
+const LIST_FIELDS: usize = 9;
+/// Longest Compose project or service name kept.
+const MAX_LABEL: usize = 128;
 
 /// The `inspect` template: one `key=value` per line. Free-text fields
 /// (labels, networks, mounts) come last, and the first line for a key
@@ -121,7 +128,8 @@ if command -v docker >/dev/null 2>&1; then r=docker; \
 elif command -v podman >/dev/null 2>&1; then r=podman; \
 else echo @@none; exit 0; fi; \
 echo \"@@runtime $r\"; \
-{}\"$r\" ps -a --no-trunc --format '{LIST_FORMAT}' 2>&1 | head -n {}",
+if [ \"$r\" = podman ]; then f='{PODMAN_LIST_FORMAT}'; else f='{LIST_FORMAT}'; fi; \
+{}\"$r\" ps -a --no-trunc --format \"$f\" 2>&1 | head -n {}",
         sudo(use_sudo),
         MAX_CONTAINERS + 1
     )
@@ -143,6 +151,10 @@ pub struct Container {
     pub health: Option<String>,
     pub ports: String,
     pub created: String,
+    /// The Compose project it belongs to, if any.
+    pub project: Option<String>,
+    /// Its Compose service, if any.
+    pub service: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -210,6 +222,13 @@ fn health_of(status: &str) -> Option<String> {
     }
 }
 
+/// A Compose label as shown: one line, no control characters, capped;
+/// none when empty or `<no value>` (a missing label in a Go template).
+fn label(s: &str) -> Option<String> {
+    let t = field(s, MAX_LABEL);
+    (!t.is_empty() && t != "<no value>").then_some(t)
+}
+
 /// Reads the output of [`list_command`].
 pub fn parse_list(output: &str, use_sudo: bool) -> Result<ContainerList, String> {
     let mut runtime = None;
@@ -230,8 +249,10 @@ pub fn parse_list(output: &str, use_sudo: bool) -> Result<ContainerList, String>
                 .map(|r| r.binary().to_string());
             continue;
         }
-        let parts: Vec<&str> = line.split('\t').collect();
-        if parts.len() != 7 {
+        // The last field takes any extra tabs, so a label holding one
+        // cannot move the fields before it.
+        let parts: Vec<&str> = line.splitn(LIST_FIELDS, '\t').collect();
+        if parts.len() != LIST_FIELDS {
             if other.len() < MAX_TEXT {
                 other.push_str(line);
                 other.push('\n');
@@ -258,6 +279,8 @@ pub fn parse_list(output: &str, use_sudo: bool) -> Result<ContainerList, String>
             status,
             ports: field(parts[5], MAX_PORTS),
             created: field(parts[6], 40),
+            project: label(parts[7]),
+            service: label(parts[8]),
         });
     }
     if runtime.is_none() {
@@ -279,6 +302,126 @@ pub fn parse_list(output: &str, use_sudo: bool) -> Result<ContainerList, String>
         containers,
         truncated,
     })
+}
+
+/// The `stats` template: id, CPU, memory used / limit, memory share.
+const STATS_FORMAT: &str =
+    r#"{{.ID}}{{"\t"}}{{.CPUPerc}}{{"\t"}}{{.MemUsage}}{{"\t"}}{{.MemPerc}}"#;
+/// Output kept from the stats command.
+pub const MAX_STATS_OUTPUT: usize = 256 * 1024;
+
+/// Reads CPU and memory of every running container once (`--no-stream`).
+/// Read-only; the template names nothing but the numbers shown.
+pub fn stats_command(runtime: Runtime, use_sudo: bool) -> String {
+    format!(
+        "export LC_ALL=C; {}{} stats --no-stream --format '{STATS_FORMAT}' 2>&1",
+        sudo(use_sudo),
+        runtime.binary()
+    )
+}
+
+/// One running container's CPU and memory.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContainerStat {
+    /// The id as the runtime prints it in `stats` (often the short id).
+    pub id: String,
+    /// CPU, in percent of one core (can pass 100 on several cores).
+    pub cpu: f64,
+    /// Memory used, in bytes.
+    pub mem_used: u64,
+    /// Memory limit, in bytes (the host's memory when there is no limit).
+    pub mem_limit: u64,
+    pub mem_percent: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContainerStats {
+    pub stats: Vec<ContainerStat>,
+    pub truncated: bool,
+}
+
+/// "0.15%" as a number, never below 0.
+fn percent(s: &str) -> Option<f64> {
+    let n: f64 = s.trim().strip_suffix('%')?.trim().parse().ok()?;
+    n.is_finite().then_some(n.max(0.0))
+}
+
+/// "12.5MiB" or "12.5MB" (Podman writes decimal units) in bytes.
+fn bytes(s: &str) -> Option<u64> {
+    let t = s.trim();
+    let split = t
+        .find(|c: char| !(c.is_ascii_digit() || c == '.'))
+        .unwrap_or(t.len());
+    let (num, unit) = t.split_at(split);
+    let n: f64 = num.parse().ok()?;
+    let scale: f64 = match unit.trim() {
+        "B" => 1.0,
+        "kB" | "KB" => 1e3,
+        "KiB" => 1024.0,
+        "MB" => 1e6,
+        "MiB" => 1024.0 * 1024.0,
+        "GB" => 1e9,
+        "GiB" => 1024.0 * 1024.0 * 1024.0,
+        "TB" => 1e12,
+        "TiB" => 1024.0 * 1024.0 * 1024.0 * 1024.0,
+        _ => return None,
+    };
+    let v = n * scale;
+    (v.is_finite() && v >= 0.0).then_some(v as u64)
+}
+
+/// Reads the output of [`stats_command`]. A row whose numbers don't read
+/// (a container that just stopped prints `--`) is left out.
+pub fn parse_stats(output: &str, use_sudo: bool) -> Result<ContainerStats, String> {
+    let mut stats = Vec::new();
+    let mut truncated = false;
+    let mut other = String::new();
+    for line in output.lines() {
+        let parts: Vec<&str> = line.split('\t').collect();
+        if parts.len() != 4 {
+            if other.len() < MAX_TEXT && !line.trim().is_empty() {
+                other.push_str(line);
+                other.push('\n');
+            }
+            continue;
+        }
+        let id = parts[0].trim();
+        if !(12..=64).contains(&id.len()) || !id.chars().all(|c| c.is_ascii_hexdigit()) {
+            continue;
+        }
+        let Some((used, limit)) = parts[2].split_once('/') else {
+            continue;
+        };
+        let (Some(cpu), Some(mem_used), Some(mem_limit), Some(mem_percent)) = (
+            percent(parts[1]),
+            bytes(used),
+            bytes(limit),
+            percent(parts[3]),
+        ) else {
+            continue;
+        };
+        if stats.len() >= MAX_CONTAINERS {
+            truncated = true;
+            continue;
+        }
+        stats.push(ContainerStat {
+            id: id.to_ascii_lowercase(),
+            cpu,
+            mem_used,
+            mem_limit,
+            mem_percent,
+        });
+    }
+    if stats.is_empty() && !other.trim().is_empty() {
+        let said = field(&other, 300);
+        return Err(match explain(&said, use_sudo) {
+            Some(hint) => format!("{hint} ({said})"),
+            None => format!("could not read container stats: {said}"),
+        });
+    }
+    Ok(ContainerStats { stats, truncated })
 }
 
 /// The command that reads one container's status.
@@ -548,7 +691,7 @@ mod tests {
 
     fn row(id: &str, name: &str, image: &str, state: &str, status: &str, ports: &str) -> String {
         format!(
-            "{id}\t{name}\t{image}\t{state}\t{status}\t{ports}\t2026-12-03 09:00:00 +0000 UTC\n"
+            "{id}\t{name}\t{image}\t{state}\t{status}\t{ports}\t2026-12-03 09:00:00 +0000 UTC\t\t\n"
         )
     }
 
@@ -589,6 +732,94 @@ mod tests {
         assert_eq!(list.containers[1].state, "exited");
         assert_eq!(list.containers[1].health, None);
         assert!(!list.truncated);
+    }
+
+    #[test]
+    fn compose_labels_are_read() {
+        let line = |project: &str, service: &str| {
+            format!("{ID1}\tshop-web-1\tnginx\trunning\tUp\t\t2026-12-03 09:00:00 +0000 UTC\t{project}\t{service}\n")
+        };
+        let read = |l: String| {
+            parse_list(&format!("@@runtime docker\n{l}"), false)
+                .unwrap_or_else(|e| panic!("{e}"))
+                .containers
+        };
+        let c = read(line("shop", "web"));
+        assert_eq!(c[0].project.as_deref(), Some("shop"));
+        assert_eq!(c[0].service.as_deref(), Some("web"));
+        let c = read(line("", "<no value>"));
+        assert_eq!((c[0].project.clone(), c[0].service.clone()), (None, None));
+        let c = read(line(&"p".repeat(300), "web"));
+        assert_eq!(c[0].project.as_ref().map(|p| p.chars().count()), Some(128));
+        // A tab or escape inside the last label keeps the row and its fields.
+        let c = read(line("shop", "a\tb\u{1b}[31m"));
+        assert_eq!(c.len(), 1);
+        assert_eq!(c[0].name, "shop-web-1");
+        assert_eq!(c[0].service.as_deref(), Some("a b"));
+        // Each runtime gets its own template; neither reads every label.
+        let cmd = list_command(false);
+        assert!(cmd.contains(r#"{{.Label "com.docker.compose.project"}}"#));
+        assert!(cmd.contains(r#"{{index .Labels "com.docker.compose.project"}}"#));
+    }
+
+    #[test]
+    fn stats_are_read() {
+        let out = format!(
+            "{}\t0.15%\t12.5MiB / 1.944GiB\t0.63%\n{}\t101.20%\t12.5MB / 2.08GB\t0.60%\n",
+            &ID1[..12],
+            &ID2[..12]
+        );
+        let s = parse_stats(&out, false).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(s.stats.len(), 2);
+        let a = &s.stats[0];
+        assert_eq!(a.id, &ID1[..12]);
+        assert!((a.cpu - 0.15).abs() < 1e-9);
+        assert_eq!(a.mem_used, 13_107_200);
+        assert_eq!(a.mem_limit, (1.944 * 1024.0 * 1024.0 * 1024.0) as u64);
+        assert!((a.mem_percent - 0.63).abs() < 1e-9);
+        // Podman writes decimal units.
+        let b = &s.stats[1];
+        assert_eq!((b.mem_used, b.mem_limit), (12_500_000, 2_080_000_000));
+        assert!((b.cpu - 101.2).abs() < 1e-9);
+        assert!(!s.truncated);
+    }
+
+    #[test]
+    fn stats_rows_that_do_not_parse_are_dropped() {
+        let out = format!(
+            "{id}\t--\t-- / --\t--\n{id}\t1%\t5MiB\n{id}\tx%\t1MiB / 2MiB\t1%\nnot-hex!\t1%\t1MiB / 2MiB\t1%\n{id}\t-3%\t1MiB / 2MiB\t50%\n",
+            id = &ID1[..12]
+        );
+        let s = parse_stats(&out, false).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(s.stats.len(), 1);
+        assert_eq!(s.stats[0].cpu, 0.0);
+        // Nothing running is not an error.
+        assert!(parse_stats("", false).is_ok_and(|s| s.stats.is_empty()));
+    }
+
+    #[test]
+    fn stats_are_capped_and_problems_explained() {
+        let mut out = String::new();
+        for i in 0..MAX_CONTAINERS + 2 {
+            out.push_str(&format!("{i:012x}\t1%\t1MiB / 2MiB\t50%\n"));
+        }
+        let s = parse_stats(&out, false).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(s.stats.len(), MAX_CONTAINERS);
+        assert!(s.truncated);
+        let e = parse_stats("permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock\n", false).err().unwrap_or_default();
+        assert!(e.contains("Use sudo"), "{e}");
+    }
+
+    #[test]
+    fn stats_command_is_exact() {
+        assert_eq!(
+            stats_command(Runtime::Docker, false),
+            r#"export LC_ALL=C; docker stats --no-stream --format '{{.ID}}{{"\t"}}{{.CPUPerc}}{{"\t"}}{{.MemUsage}}{{"\t"}}{{.MemPerc}}' 2>&1"#
+        );
+        assert!(stats_command(Runtime::Podman, true).contains("sudo -n podman stats --no-stream"));
+        for f in [".Env", ".Cmd", ".Args", ".Command", ".Labels"] {
+            assert!(!stats_command(Runtime::Docker, false).contains(f));
+        }
     }
 
     #[test]

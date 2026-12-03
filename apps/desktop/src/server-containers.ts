@@ -12,13 +12,18 @@ import {
   serverContainerDetails,
   serverContainerLogs,
   serverContainers,
+  serverContainerStats,
   type ActionResult,
   type Container,
   type ContainerAction,
   type ContainerDetails,
   type ContainerRuntime,
+  type ContainerStat,
 } from "./ipc";
-import { containerActions, containerConfirm, containerCounts, containerFacts, containerState, filterContainers, shortId, type ContainerFilter } from "./containers-model";
+import { containerActions, containerConfirm, containerCounts, containerFacts, containerState, filterContainers, groupContainers, memoryText, shortId, statFor, statText, type ContainerFilter } from "./containers-model";
+
+/** How often CPU and memory are read while the tab is on screen. */
+const STATS_EVERY_MS = 5000;
 import { confirmBody, resultBox, type PaneContext } from "./server-panes";
 import { DEFAULT_LOG_LINES, LOG_LINES } from "./server-model";
 
@@ -36,6 +41,11 @@ export class ContainersPane {
   private lines = DEFAULT_LOG_LINES;
   private loadedFor = "";
   private gen = 0;
+  private stats: ContainerStat[] = [];
+  private statsTimer: number | null = null;
+  private statsBusy = false;
+  /** Compose projects folded away, for this host. */
+  private readonly folded = new Set<string>();
 
   constructor(private readonly ctx: PaneContext) {
     this.search = el("input", { type: "search", className: "srv-search", placeholder: "Filter by name, image or id", spellcheck: false, autocomplete: "off" });
@@ -64,7 +74,11 @@ export class ContainersPane {
   async load(force = false) {
     const host = this.ctx.host();
     if (!host || (!force && this.loadedFor === host)) return;
-    if (this.loadedFor !== host) this.selected = null;
+    if (this.loadedFor !== host) {
+      this.selected = null;
+      this.folded.clear();
+      this.stats = [];
+    }
     this.loadedFor = host;
     const gen = ++this.gen;
     this.containers = [];
@@ -86,6 +100,7 @@ export class ContainersPane {
       }
       if (this.selected && !this.containers.some((c) => c.name === this.selected)) this.selected = null;
       this.renderList();
+      this.startStats();
       if (this.selected) void this.select(this.selected);
       else this.renderDetail(null);
     } catch (err) {
@@ -96,6 +111,9 @@ export class ContainersPane {
 
   /** Forgets the list (the host changed). */
   reset() {
+    this.stopStats();
+    this.stats = [];
+    this.folded.clear();
     this.loadedFor = "";
     this.containers = [];
     this.runtime = null;
@@ -106,6 +124,55 @@ export class ContainersPane {
 
   focus() {
     this.search.focus();
+  }
+
+  /** Reads CPU and memory now and every few seconds while the tab shows. */
+  private startStats() {
+    this.stopStats();
+    void this.readStats();
+    this.statsTimer = window.setInterval(() => void this.readStats(), STATS_EVERY_MS);
+  }
+
+  private stopStats() {
+    if (this.statsTimer !== null) window.clearInterval(this.statsTimer);
+    this.statsTimer = null;
+  }
+
+  private async readStats() {
+    // Only while this tab is on screen, and one read at a time.
+    if (this.statsBusy || !this.runtime || !this.root.isConnected || document.visibilityState !== "visible") return;
+    if (!this.containers.some((c) => c.state === "running")) return;
+    const host = this.ctx.host();
+    const gen = this.gen;
+    this.statsBusy = true;
+    try {
+      const r = await serverContainerStats(host, this.runtime, this.ctx.sudo());
+      if (gen !== this.gen || this.ctx.host() !== host) return;
+      this.stats = r.stats;
+      this.paintStats();
+    } catch {
+      // Stats are extra: keep the list as it is and try again next time.
+    } finally {
+      this.statsBusy = false;
+    }
+  }
+
+  /** Puts fresh numbers on the rows and the open container, without redrawing. */
+  private paintStats() {
+    for (const row of this.list.querySelectorAll<HTMLElement>(".srv-row")) {
+      const c = this.containers.find((x) => x.name === row.dataset.name);
+      const out = row.querySelector<HTMLElement>(".srv-row-stat");
+      if (!c || !out) continue;
+      const s = c.state === "running" ? statFor(c.id, this.stats) : null;
+      out.textContent = s ? statText(s) : "";
+      out.hidden = !s;
+    }
+    const c = this.containers.find((x) => x.name === this.selected);
+    const cpu = this.detail.querySelector<HTMLElement>("[data-fact=cpu]");
+    const mem = this.detail.querySelector<HTMLElement>("[data-fact=memory]");
+    const s = c && c.state === "running" ? statFor(c.id, this.stats) : null;
+    if (cpu) cpu.textContent = s ? `${s.cpu.toFixed(1)}%` : "…";
+    if (mem) mem.textContent = s ? memoryText(s) : "…";
   }
 
   private renderList() {
@@ -122,22 +189,54 @@ export class ContainersPane {
       this.list.replaceChildren(el("p", { className: "muted srv-loading" }, !this.runtime ? "No container runtime." : this.containers.length ? "No container matches." : "No containers."));
       return;
     }
+    const groups = groupContainers(shown);
+    // Headers only when something belongs to a Compose project.
+    const headed = groups.some((g) => g.project !== null);
     this.list.replaceChildren(
-      ...shown.map((x) => {
-        const st = containerState(x);
-        const row = el(
-          "button",
-          { type: "button", className: `srv-row${x.name === this.selected ? " current" : ""}`, role: "option" },
-          el("span", { className: `srv-dot state-${st.kind}`, title: st.label }),
-          el("span", { className: "srv-row-text" }, el("span", { className: "srv-row-name" }, x.name), el("span", { className: "srv-row-desc muted" }, x.image)),
-          el("span", { className: `srv-state state-${st.kind}` }, st.label),
-        );
-        row.setAttribute("aria-selected", String(x.name === this.selected));
-        row.dataset.name = x.name;
-        row.onclick = () => void this.select(x.name);
-        return row;
+      ...groups.flatMap((g) => {
+        const rows = (headed && this.folded.has(g.project ?? "")) ? [] : g.containers.map((x) => this.row(x));
+        return headed ? [this.groupHeader(g.project, g.running, g.stopped), ...rows] : rows;
       }),
     );
+  }
+
+  private groupHeader(project: string | null, running: number, stopped: number): HTMLElement {
+    const key = project ?? "";
+    const open = !this.folded.has(key);
+    const counts = [running ? `${running} running` : "", stopped ? `${stopped} stopped` : ""].filter(Boolean).join(" · ");
+    const b = el(
+      "button",
+      { type: "button", className: "srv-group", title: project ? `Compose project ${project}` : "Containers in no Compose project" },
+      el("span", { className: "srv-group-caret" }, open ? "▾" : "▸"),
+      el("span", { className: "srv-group-name" }, project ?? "Other containers"),
+      el("span", { className: "srv-group-count muted" }, counts),
+    );
+    b.setAttribute("aria-expanded", String(open));
+    b.querySelector(".srv-group-caret")?.setAttribute("aria-hidden", "true");
+    b.onclick = () => {
+      if (open) this.folded.add(key);
+      else this.folded.delete(key);
+      this.renderList();
+    };
+    return b;
+  }
+
+  private row(x: Container): HTMLElement {
+    const st = containerState(x);
+    const s = x.state === "running" ? statFor(x.id, this.stats) : null;
+    const stat = el("span", { className: "srv-row-stat muted", hidden: !s }, s ? statText(s) : "");
+    stat.title = "CPU · memory";
+    const row = el(
+      "button",
+      { type: "button", className: `srv-row${x.name === this.selected ? " current" : ""}`, role: "option" },
+      el("span", { className: `srv-dot state-${st.kind}`, title: st.label }),
+      el("span", { className: "srv-row-text" }, el("span", { className: "srv-row-name" }, x.name), el("span", { className: "srv-row-desc muted" }, x.image)),
+      el("span", { className: "srv-row-end" }, el("span", { className: `srv-state state-${st.kind}` }, st.label), stat),
+    );
+    row.setAttribute("aria-selected", String(x.name === this.selected));
+    row.dataset.name = x.name;
+    row.onclick = () => void this.select(x.name);
+    return row;
   }
 
   private onListKey(e: KeyboardEvent) {
@@ -188,6 +287,14 @@ export class ContainersPane {
     });
     const facts = d ? containerFacts(d, c.status, c.ports) : ([["Image", c.image], ["Id", shortId(c.id)], ["Status", c.status], ...(c.ports ? [["Ports", c.ports]] : [])] as [string, string][]);
     const factList = el("dl", { className: "srv-facts" }, ...facts.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
+    if (current.state === "running") {
+      const s = statFor(c.id, this.stats);
+      const cpu = el("dd", {}, s ? `${s.cpu.toFixed(1)}%` : "…");
+      const mem = el("dd", {}, s ? memoryText(s) : "…");
+      cpu.dataset.fact = "cpu";
+      mem.dataset.fact = "memory";
+      factList.append(el("dt", {}, "CPU"), cpu, el("dt", {}, "Memory"), mem);
+    }
     const logs = el("pre", { className: "srv-logs", tabIndex: 0 }, loading ? "" : "Reading logs…");
     logs.setAttribute("aria-label", `Logs of ${c.name}`);
     const ran = el("p", { className: "srv-ran muted" });

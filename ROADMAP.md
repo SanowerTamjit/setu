@@ -33,7 +33,7 @@ The same principles hold as in Phase 2:
 | # | Deliverable | Module | Status |
 | --- | --- | --- | --- |
 | 1 | **Containers over SSH**: a Containers tab in the Server view for Docker or Podman on a saved host: list, status, logs, start, stop and restart | 10 | **Built** ([#74](https://github.com/SanowerTamjit/setu/pull/74)). Beta flag `containers`; never reads a container's environment or command line |
-| 2 | Containers, more: Compose projects grouped together, live CPU and memory per container, a shell inside a container in a terminal tab, images with a careful clean-up | 10 | Planned |
+| 2 | Containers, more: Compose projects grouped together, live CPU and memory per container, a shell inside a container in a terminal tab, images with a careful clean-up | 10 | In progress: Compose grouping and live CPU and memory built; images and the container shell next ([design and threat model](docs/superpowers/specs/2026-12-03-containers-more-design.md)) |
 | 3 | **Kubernetes, read-only**: `kubectl` on a saved host (or a bastion) over SSH: namespaces, workloads, pods, logs and events, with no cluster credentials copied to this computer | 10 | Planned |
 | 4 | Kubernetes changes: restart a rollout, scale, delete a pod, and a port-forward as a tunnel, each shown and asked first | 10, 5 | Planned |
 | 5 | Workflows, grown up: schedules on this computer, variables, and fleet-wide runs with a dry run first | 9 | Planned |

@@ -969,6 +969,9 @@ export interface Container {
   health: "healthy" | "unhealthy" | "starting" | null;
   ports: string;
   created: string;
+  /** Its Compose project and service, if it belongs to one. */
+  project: string | null;
+  service: string | null;
 }
 
 export interface ContainerList {
@@ -998,6 +1001,23 @@ export interface ContainerDetails {
 export const serverContainers = (host: string, sudo: boolean) => invoke<ContainerList>("server_containers", { host, sudo });
 export const serverContainerDetails = (host: string, runtime: ContainerRuntime, container: string, sudo: boolean) =>
   invoke<ContainerDetails>("server_container_details", { host, runtime, container, sudo });
+/** CPU and memory of one running container. `id` may be the short id. */
+export interface ContainerStat {
+  id: string;
+  cpu: number;
+  memUsed: number;
+  memLimit: number;
+  memPercent: number;
+}
+
+export interface ContainerStats {
+  stats: ContainerStat[];
+  truncated: boolean;
+}
+
+/** CPU and memory of every running container, read once. Read-only. */
+export const serverContainerStats = (host: string, runtime: ContainerRuntime, sudo: boolean) =>
+  invoke<ContainerStats>("server_container_stats", { host, runtime, sudo });
 export const serverContainerLogs = (host: string, runtime: ContainerRuntime, container: string, lines: number, sudo: boolean) =>
   invoke<ServiceLogs>("server_container_logs", { host, runtime, container, lines, sudo });
 /** The exact command a container change would run; nothing runs. */
