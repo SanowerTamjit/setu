@@ -1,7 +1,8 @@
 // The Studio layout: a second way to lay out the window, next to the Classic
-// rail and tab bar. A title bar with a search box for everything, a
-// navigator that lists open sessions above the saved hosts, and a header over
-// the terminal with the actions for that session.
+// tab bar. A title bar with a search box for everything, a navigator that
+// lists open sessions above the saved hosts, and a header over the terminal
+// with the actions for that session. The side navigation (nav.ts) is shared
+// with Classic and sits left of the navigator.
 //
 // Studio does not own any tabs or panels. It shows the same tabs as the tab
 // bar, and while it is on, main.ts moves a few shared pieces (the hosts tree,
@@ -35,16 +36,6 @@ export interface StudioActions {
   newTab: () => void;
   /** Opens or closes the shell menu (moved into `menuSlot`). */
   shellMenu: (e: MouseEvent) => void;
-  showView: (view: StudioView) => void;
-  /** Whether the Workflows view is turned on (feature flag). */
-  workflows: () => boolean;
-  /** Whether the Tunnels view is turned on (feature flag). */
-  tunnels: () => boolean;
-  network: () => boolean;
-  monitor: () => boolean;
-  server: () => boolean;
-  problems: () => boolean;
-  assistant: () => boolean;
   palette: () => void;
   /** Runs a command by id; `can` says whether it applies right now. */
   run: (id: string) => void;
@@ -74,8 +65,6 @@ export class Studio {
   private readonly navToggle: HTMLButtonElement;
   private readonly sessions: HTMLElement;
   private readonly sessionCount: HTMLElement;
-  private readonly viewButtons = new Map<StudioView, HTMLButtonElement>();
-  private readonly views: HTMLElement;
   private readonly searchKeys: HTMLElement;
   private readonly headerMain: HTMLElement;
   private readonly headerActions: HTMLElement;
@@ -83,10 +72,6 @@ export class Studio {
   constructor(private readonly actions: StudioActions) {
     // ---- Title bar ----
     const brand = el("div", { className: "st-brand" }, icon("logo", 20), el("span", {}, "Setu"));
-    const views = el("div", { className: "st-views", role: "tablist" });
-    views.setAttribute("aria-label", "View");
-    this.views = views;
-    this.buildViews();
     this.searchKeys = el("kbd", { className: "st-search-keys" });
     const search = el(
       "button",
@@ -103,17 +88,8 @@ export class Studio {
       { className: "st-titlebar studio-only" },
       this.navToggle,
       brand,
-      views,
       search,
-      el(
-        "div",
-        { className: "st-tools" },
-        this.statusSlot,
-        this.tool("key", "SSH keys and known hosts", () => actions.run("keys.open")),
-        this.tool("snippet", "Snippets", () => actions.run("snippets.open")),
-        this.tool("layout", "Switch to the Classic layout", () => actions.run("layout.classic")),
-        this.tool("settings", "Settings (Ctrl+,)", () => actions.run("settings.open")),
-      ),
+      el("div", { className: "st-tools" }, this.statusSlot),
     );
 
     // ---- Navigator ----
@@ -158,52 +134,10 @@ export class Studio {
   }
 
   /** Redraws the session list and the header; cheap, called on every change. */
-  /** Shows a count (or nothing, for "") on a view's button. */
-  badge(id: StudioView, text: string) {
-    const b = this.viewButtons.get(id);
-    if (!b) return;
-    let badge = b.querySelector<HTMLElement>(".st-badge");
-    if (!badge) {
-      badge = el("span", { className: "st-badge" });
-      b.append(badge);
-    }
-    badge.textContent = text;
-    badge.hidden = !text;
-  }
-
-  /** The view buttons, for the features that are on (again after a Features change). */
-  buildViews() {
-    const actions = this.actions;
-    this.viewButtons.clear();
-    this.views.replaceChildren();
-    for (const [id, label, name] of [
-      ["terminals", "Terminals", "terminal"],
-      ["hosts", "Hosts", "hosts"],
-      ...(actions.workflows() ? ([["workflows", "Workflows", "workflow"]] as const) : []),
-      ...(actions.tunnels() ? ([["tunnels", "Tunnels", "tunnel"]] as const) : []),
-      ...(actions.network() ? ([["network", "Network", "network"]] as const) : []),
-      ...(actions.monitor() ? ([["monitor", "Monitoring", "pulse"]] as const) : []),
-      ...(actions.server() ? ([["server", "Server", "server"]] as const) : []),
-      ...(actions.problems() ? ([["problems", "Problems", "problems"]] as const) : []),
-      ...(actions.assistant() ? ([["assistant", "Assistant", "assistant"]] as const) : []),
-    ] as const) {
-      const b = el("button", { type: "button", className: "st-view", title: label }, icon(name, 15), el("span", { className: "st-view-label" }, label));
-      b.setAttribute("role", "tab");
-      b.setAttribute("aria-label", label);
-      b.onclick = () => actions.showView(id);
-      this.viewButtons.set(id, b);
-      this.views.append(b);
-    }
-  }
-
   render() {
     const tabs = this.actions.tabs();
     const active = this.actions.active();
     const view = this.actions.view();
-    for (const [id, b] of this.viewButtons) {
-      b.classList.toggle("current", id === view);
-      b.setAttribute("aria-selected", String(id === view));
-    }
     this.searchKeys.textContent = this.actions.shortcut("palette.open") ?? "";
     this.searchKeys.hidden = !this.searchKeys.textContent;
     this.navToggle.setAttribute("aria-pressed", String(!this.navigator.hidden));

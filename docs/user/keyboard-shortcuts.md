@@ -14,6 +14,15 @@ On macOS, Cmd works wherever this page says Ctrl. Setu's own shortcuts use **Ctr
 | Ctrl+Shift+H | Show the hosts sidebar and search it |
 | Ctrl+Shift+N | Move the tab into a window of its own |
 
+## In the side navigation
+
+| Key | Action |
+|---|---|
+| Tab | Move into the navigation, at the screen you are on |
+| Up, Down | Previous and next entry (wraps around) |
+| Home, End | First and last entry |
+| Enter, Space | Open the entry |
+
 ## In a terminal
 
 | Shortcut | Action |

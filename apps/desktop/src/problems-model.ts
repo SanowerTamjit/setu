@@ -56,7 +56,7 @@ export function groupByHost(list: Finding[]): ProblemGroup[] {
   });
 }
 
-/** The number on the rail: errors and warnings. */
+/** The number in the navigation: errors and warnings. */
 export function badgeText(c: ProblemCounts): string {
   const n = c.errors + c.warnings;
   if (n <= 0) return "";

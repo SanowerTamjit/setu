@@ -27,12 +27,30 @@ The terminal font size is set there too. Themes are also in the command palette 
 
 Settings → Appearance → **Layout** switches how the window is arranged. Both show the same tabs, hosts and dialogs, and switching keeps every shell and connection running.
 
-- **Classic** (the default): the icon rail on the left, tabs across the top, the hosts sidebar beside the terminal and a status bar at the bottom.
-- **Studio**: a futuristic look (glass panels over a deep background with a faint grid, neon edges and glows, HUD-style labels; High contrast stays plain black and white) with a title bar with a search box for everything (it opens the command palette), a **Terminals / Hosts** switch, and the vault, keys, snippets and settings on the right. The navigator on the left lists open sessions with their state (a green dot for a connected SSH session, amber while it waits to reconnect, red once it has exited), with the saved hosts tree under them. Above the terminal, a header shows the session's name, state, address and size, with buttons for Files, Split right, Split down, Find and Move to a new window. The button left of the Setu name hides or shows the navigator.
+- **Classic** (the default): the side navigation on the left, tabs across the top, the hosts sidebar beside the terminal and a status bar at the bottom.
+- **Studio**: a futuristic look (glass panels over a deep background with a faint grid, neon edges and glows, HUD-style labels; High contrast stays plain black and white) with a title bar with a search box for everything (it opens the command palette) and the vault on the right. The side navigation sits on the far left as a slim glass panel, and the navigator next to it lists open sessions with their state (a green dot for a connected SSH session, amber while it waits to reconnect, red once it has exited), with the saved hosts tree under them. Above the terminal, a header shows the session's name, state, address and size, with buttons for Files, Split right, Split down, Find and Move to a new window. The button left of the Setu name hides or shows the navigator.
 
 ![The Studio layout with a split SSH session](images/layout-studio.png)
 
-Switch from the palette too (`Layout: Classic layout`, `Layout: Studio layout`), or with the layout button in the Classic rail and in the Studio title bar. The choice is saved as `"layout"` in `settings.json`.
+Switch from the palette too (`Layout: Classic layout`, `Layout: Studio layout`), or with **Studio layout** / **Classic layout** at the bottom of the side navigation. The choice is saved as `"layout"` in `settings.json`.
+
+### The side navigation
+
+Both layouts share one navigation on the left, grouped by what you came to do:
+
+- **Terminals** and **Hosts** at the top.
+- **Operate**: Monitoring, Servers, Problems (with a count of errors and warnings) and Workflows.
+- **Tools**: Tunnels, Network tools and the Assistant.
+- **Library**: SSH keys, Snippets and the Vault. These open a dialog or the palette and leave the screen as it is.
+- At the bottom: **Commands** (the palette), the layout switch and **Settings**.
+
+Screens you turn off in Settings → Features leave the navigation, and so does a group that ends up empty. The screen you are on is highlighted.
+
+**Hide names** at the bottom folds the navigation down to icons (hover one to see its name, with its shortcut); **Show names** brings the names back. Classic starts with names and Studio with icons, since Studio already has the navigator beside it; each layout remembers your choice on this device. `Show or hide names in the navigation` in the command palette does the same.
+
+With the keyboard, Tab moves into the navigation at the current screen, the up and down arrows move between entries (Home and End jump to the first and last), and Enter or Space opens one.
+
+![The side navigation in Classic, with names and folded to icons](images/navigation-classic.png)
 
 ## Rendering, fonts and ligatures
 

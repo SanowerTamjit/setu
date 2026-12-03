@@ -2,7 +2,7 @@
 
 One list of what needs attention across your saved hosts, like the problems list in a code editor: failed services, disks filling up, a restart needed after updates and clocks out of sync, together with alerts from [Monitoring](monitoring.md) and [workflows](workflows.md) that failed.
 
-Open the **Problems** view from the rail (Classic), the **Problems** switch in the title bar (Studio), or the command palette (`Go to problems`). The number on its button counts errors and warnings. It can be turned off in Settings → Features (`problems`).
+Open the **Problems** view from the side navigation (in both layouts), or the command palette (`Go to problems`). The number beside it counts errors and warnings. It can be turned off in Settings → Features (`problems`).
 
 ![Problems found on three hosts](images/problems.png)
 

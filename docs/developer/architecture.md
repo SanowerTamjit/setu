@@ -74,8 +74,9 @@ Plain TypeScript and DOM, no framework; Vite builds it and the Rust crate embeds
 
 | Area | Files |
 |---|---|
-| Start-up, rail, views, the command registry | `main.ts`, `commands.ts`, `palette.ts`, `keymap.ts` |
-| Layouts | `layouts.ts` (the switch), `studio.ts` (Studio's title bar and navigator) |
+| Start-up, views, the command registry | `main.ts`, `commands.ts`, `palette.ts`, `keymap.ts` |
+| Side navigation (both layouts): groups, folding, arrow keys | `nav.ts`, `nav-model.ts` |
+| Layouts | `layouts.ts` (the switch), `studio.ts` (Studio's title bar and navigator); the side navigation in `nav.ts` is shared |
 | Terminals | `tab.ts`, `terminal-tab.ts`, `pane-tab.ts`, `find-bar.ts`, `secret-mask.ts` + `secrets.ts`, `paste-guard.ts`, `session.ts` |
 | SSH, hosts, keys | `ssh-dialog.ts`, `hosts-home.ts`, `hosts-panel.ts`, `host-dialog.ts`, `import-dialog.ts`, `jump-map.ts`, `key-manager.ts`, `known-hosts.ts` |
 | Files | `files-tab.ts`, `permissions-dialog.ts` |

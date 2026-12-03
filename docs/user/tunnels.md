@@ -2,7 +2,7 @@
 
 A tunnel carries network connections through an SSH login, the way `ssh -L`, `ssh -R` and `ssh -D` do. Use one to open a database or admin page that only listens inside a server's network, to let a server reach a dev server on your laptop, or to browse as if you were in the server's network.
 
-Open the **Tunnels** view from the rail (Classic), the **Tunnels** switch in the title bar (Studio), or the command palette (`Go to tunnels`). It can be turned off in Settings → Features (`tunnels`).
+Open the **Tunnels** view from the side navigation (in both layouts), or the command palette (`Go to tunnels`). It can be turned off in Settings → Features (`tunnels`).
 
 ![Three running tunnels with their connection counts](images/tunnels-view.png)
 

@@ -2,7 +2,7 @@
 
 Ask about an error, a log or a command, and get an answer from a model **you** choose: one running on your own computer (Ollama, LM Studio) or an OpenAI-compatible or Anthropic API with your own key. Setu has no model of its own and no account: nothing is sent anywhere until you set one up.
 
-The assistant is **experimental and off by default**. Turn it on in Settings → Features (`assistant`) or Settings → Assistant. It adds an **Assistant** button to the rail (Classic) and the title bar (Studio), and `Go to the assistant` to the command palette.
+The assistant is **experimental and off by default**. Turn it on in Settings → Features (`assistant`) or Settings → Assistant. It adds **Assistant** to the side navigation (under Tools), and `Go to the assistant` to the command palette.
 
 ![The assistant explaining why nginx failed, with suggested commands and how risky each is](images/assistant.png)
 
