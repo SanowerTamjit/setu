@@ -125,6 +125,15 @@ export const FLAGS = [
     since: "0.2.0",
   },
   {
+    id: "container-shell",
+    title: "Shell inside a container",
+    description:
+      "An Open shell button on running containers in the Containers tab: a terminal tab running docker exec (or podman exec) with sh, bash or ash inside the container. Setu shows the exact command and asks every time. Experimental, so off until you turn it on, because a shell inside a container is often root there.",
+    stage: "experimental",
+    default: false,
+    since: "0.2.0",
+  },
+  {
     id: "problems",
     title: "Problems",
     description:

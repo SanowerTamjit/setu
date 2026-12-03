@@ -262,6 +262,8 @@ pub fn run_with(extensions: Extensions) {
             server::server_containers,
             server::server_container_details,
             server::server_container_stats,
+            server::server_container_shell,
+            server::server_container_shell_command,
             server::server_images,
             server::server_image_command,
             server::server_image_action,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { containerActions, containerConfirm, containerCounts, containerFacts, containerState, filterContainers, formatBytes, groupContainers, memoryText, shortId, statFor, statText } from "../src/containers-model";
+import { containerActions, containerConfirm, shellConfirm, containerCounts, containerFacts, containerState, filterContainers, formatBytes, groupContainers, memoryText, shortId, statFor, statText } from "../src/containers-model";
 import type { Container, ContainerDetails, ContainerStat } from "../src/ipc";
 
 const c = (over: Partial<Container>): Container => ({
@@ -111,5 +111,14 @@ describe("containers model", () => {
     expect(formatBytes(125829120)).toBe("120 MiB");
     expect(formatBytes(2087354106)).toBe("1.9 GiB");
     expect(formatBytes(0)).toBe("0 B");
+  });
+
+  it("warns plainly before a shell inside a container", () => {
+    const q = shellConfirm(c({ name: "web" }), "prod-1");
+    expect(q.title).toBe("Open a shell in web?");
+    expect(q.what).toBe("Open a terminal inside the container web on prod-1.");
+    expect(q.button).toBe("Open shell");
+    expect(q.warning).toContain("often root");
+    expect(q.warning).toContain("runs there");
   });
 });

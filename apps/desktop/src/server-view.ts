@@ -14,6 +14,8 @@ import {
   serverServiceLogs,
   serverServices,
   type ActionResult,
+  type ContainerRuntime,
+  type ContainerShell,
   type Host,
   type LogLevel,
   type Service,
@@ -31,6 +33,8 @@ export interface ServerActions {
   hosts: () => Host[];
   /** Opens the hosts view, for an empty inventory. */
   showHosts: () => void;
+  /** Opens a shell inside a container in a new terminal tab. */
+  openContainerShell: (host: string, runtime: ContainerRuntime, container: string, shell: ContainerShell, sudo: boolean) => Promise<void>;
 }
 
 const PREFS = "setu.server";
@@ -134,7 +138,7 @@ export class ServerView {
     this.processes = new ProcessesPane(ctx);
     this.disk = new DiskPane(ctx);
     this.keys = new KeysPane(ctx);
-    this.containers = new ContainersPane(ctx);
+    this.containers = new ContainersPane(ctx, actions.openContainerShell);
     this.images = new ImagesPane(ctx);
     const tabs = el("div", { className: "srv-tabs", role: "tablist" });
     tabs.setAttribute("aria-label", "Server");
