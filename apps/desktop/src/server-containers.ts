@@ -293,7 +293,7 @@ export class ContainersPane {
       b.onclick = () => void this.change(c, d, a.action);
       return b;
     });
-    if (this.openShell && enabled("container-shell")) {
+    if (this.openShell && enabled("containerShell")) {
       const pick = el("select", { className: "srv-select srv-shell-pick", disabled: current.state !== "running" || loading }, ...(["sh", "bash", "ash"] as const).map((s) => el("option", { value: s, selected: s === this.shell }, s)));
       pick.setAttribute("aria-label", "Shell");
       pick.onchange = () => (this.shell = pick.value as ContainerShell);
