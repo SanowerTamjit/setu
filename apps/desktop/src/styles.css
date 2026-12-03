@@ -2804,6 +2804,10 @@ button.with-icon {
   background: var(--accent-soft);
 }
 
+.guide-step.waiting {
+  opacity: 0.55;
+}
+
 .guide-check {
   display: inline-flex;
   flex: none;
@@ -2819,6 +2823,11 @@ button.with-icon {
   border-color: var(--success);
   background: var(--success);
   color: var(--bg);
+}
+
+.guide-check .icon {
+  color: inherit;
+  stroke-width: 3;
 }
 
 .guide-text {

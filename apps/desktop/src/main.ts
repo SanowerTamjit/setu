@@ -379,7 +379,13 @@ const hostsHome = new HostsHome(hostsHomeEl, hostsPanel, {
       connectHost(host);
     } else if (step === "files") {
       showView("terminals");
-      connectHost(host, (tab) => void openFiles(tab));
+      // Over a connection that is already open, else connect first.
+      const open = tabs
+        .filter((t): t is PaneTab => t instanceof PaneTab)
+        .flatMap((t) => t.panes)
+        .find((p) => p.isRemote && p.label === host.name && !p.hasExited && p.sessionId !== null);
+      if (open) void openFiles(open);
+      else connectHost(host, (tab) => void openFiles(tab));
     } else if (step === "monitor") {
       showView("monitor");
       monitor.add(host.name, true);

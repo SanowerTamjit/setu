@@ -58,7 +58,7 @@ export function guideCard(hostNames: readonly string[], run: (id: GuideStepId, h
     check.setAttribute("aria-hidden", "true");
     return el(
       "li",
-      { className: "guide-step" + (item.done ? " done" : "") + (item.step.id === state.next ? " next" : "") },
+      { className: "guide-step" + (item.done ? " done" : "") + (item.step.id === state.next ? " next" : "") + (item.ready ? "" : " waiting") },
       check,
       el(
         "span",
