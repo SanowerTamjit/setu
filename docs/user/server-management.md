@@ -78,9 +78,22 @@ Type in **Filter by name, image or id** and use **All**, **Running**, **Stopped*
 
 **Start**, **Stop** and **Restart** work like a service change: Setu shows the exact command (for example `docker restart web`), asks, runs it and shows what happened. A container that belongs to a Compose project gets a reminder that others may depend on it and that `docker compose up` brings it back.
 
+### Images
+
+The **Images** tab lists the images on the server with their size, when they were made and which containers use them. **All**, **In use**, **Unused** and **Dangling** narrow the list; a *dangling* image is an untagged one that no container uses, usually left over from a build.
+
+![Images on a server, with one that two containers use open](images/server-images.png)
+
+Setu cleans up carefully:
+
+- **Remove image** appears only for an image that no container uses, running or stopped, and removes it by its full id (`docker image rm 3f4a…`). Setu never adds `--force`, so if a container started from it in the meantime, or it has more than one name, Docker keeps it and Setu tells you why.
+- **Remove dangling images** runs `docker image prune -f`. The `-f` only skips Docker's own "are you sure?", because Setu has already asked you. Without `-a`, only dangling images go and tagged images are kept.
+
+Setu never removes volumes, networks or build cache, and never runs `docker system prune`.
+
 Setu never reads a container's environment variables or command line, which often hold passwords: only the fields above are asked for.
 
-If your user may not talk to Docker, Setu says so: turn on **Use sudo** (`sudo -n docker …`, so allow it without a password in sudoers) or add your user to the `docker` group. Images with a careful clean-up and a shell inside a container come next; removing containers and acting on a whole Compose project are not planned yet.
+If your user may not talk to Docker, Setu says so: turn on **Use sudo** (`sudo -n docker …`, so allow it without a password in sudoers) or add your user to the `docker` group. A shell inside a container comes next; removing containers and acting on a whole Compose project are not planned yet.
 
 ## Processes
 

@@ -25,13 +25,16 @@ const IMAGES_FORMAT: &str =
 /// Which image each container (running or not) uses: image id and name.
 const USED_FORMAT: &str = r#"{{.Image}}{{"\t"}}{{.Name}}"#;
 
-/// Lists images, then (after `@@used`) the image id and name of every
-/// container. Container ids come from the runtime itself and are hex; they
-/// are passed to `inspect` as words, never run.
+/// Lists images, then (after `@@dangling`) the runtime's own list of
+/// dangling images (newer Docker leaves them out of the plain list), then
+/// (after `@@used`) the image id and name of every container. Container ids
+/// come from the runtime itself and are hex; they are passed to `inspect`
+/// as words, never run.
 pub fn list_command(runtime: Runtime, use_sudo: bool) -> String {
     let r = format!("{}{}", sudo(use_sudo), runtime.binary());
     format!(
         "export LC_ALL=C; {r} images --no-trunc --format '{IMAGES_FORMAT}' 2>&1 | head -n {n}; \
+echo @@dangling; {r} images --no-trunc --filter dangling=true --format '{IMAGES_FORMAT}' 2>/dev/null | head -n {n}; \
 echo @@used; ids=$({r} ps -aq --no-trunc 2>/dev/null | head -n {n}); \
 [ -n \"$ids\" ] && {r} inspect --type container --format '{USED_FORMAT}' $ids 2>&1 | head -n {n}; true",
         n = MAX_IMAGES + 1
@@ -82,7 +85,13 @@ fn named(s: &str, max: usize) -> Option<String> {
 
 /// Reads the output of [`list_command`].
 pub fn parse_list(output: &str, use_sudo: bool) -> Result<ImageList, String> {
-    let (images_part, used_part) = output.split_once("@@used").unwrap_or((output, ""));
+    let (listed, used_part) = output.split_once("@@used").unwrap_or((output, ""));
+    let (images_part, dangling_part) = listed.split_once("@@dangling").unwrap_or((listed, ""));
+    let dangling_ids: Vec<String> = dangling_part
+        .lines()
+        .filter_map(|l| l.split('\t').next().and_then(|id| check_image_id(id).ok()))
+        .take(MAX_IMAGES)
+        .collect();
     let mut used: Vec<(String, String)> = Vec::new();
     for line in used_part.lines().take(MAX_IMAGES) {
         let Some((image, name)) = line.split_once('\t') else {
@@ -95,7 +104,9 @@ pub fn parse_list(output: &str, use_sudo: bool) -> Result<ImageList, String> {
     let mut images: Vec<Image> = Vec::new();
     let mut truncated = false;
     let mut other = String::new();
-    for line in images_part.lines() {
+    // Dangling rows come after the plain list; a row already listed is
+    // skipped below.
+    for line in images_part.lines().chain(dangling_part.lines()) {
         let parts: Vec<&str> = line.split('\t').collect();
         let id = match (parts.len(), parts.first().map(|p| check_image_id(p))) {
             (5, Some(Ok(id))) => id,
@@ -125,7 +136,9 @@ pub fn parse_list(output: &str, use_sudo: bool) -> Result<ImageList, String> {
             .collect();
         used_by.sort();
         used_by.dedup();
-        let dangling = repository.is_none() && tag.is_none() && used_by.is_empty();
+        // The runtime's own word for it (so `prune` removes exactly
+        // these), and never one a container uses.
+        let dangling = dangling_ids.contains(&id) && used_by.is_empty();
         images.push(Image {
             id,
             repository,
@@ -249,6 +262,8 @@ sha256:{A}\tmy/nginx\tv1\t52.4MB\t2026-11-01 10:00:00 +0000 UTC\n\
 sha256:{B}\t<none>\t<none>\t4.3MB\t2026-10-01 10:00:00 +0000 UTC\n\
 {C}\tbusybox\tlatest\t4.3MB\t2026-09-01 10:00:00 +0000 UTC\n\
 nothex\tx\ty\t1MB\tz\n\
+@@dangling\n\
+sha256:{B}\t<none>\t<none>\t4.3MB\t2026-10-01 10:00:00 +0000 UTC\n\
 @@used\n\
 sha256:{A}\t/shop-web-1\n\
 sha256:{A}\t/web; reboot\n\
@@ -268,8 +283,21 @@ sha256:{C}\t/backup\n"
         assert!(none.dangling);
         assert_eq!(l.images[2].used_by, vec!["backup".to_string()]);
         // An untagged image a container still uses is not dangling.
-        let used_untagged = format!("{B}\t<none>\t<none>\t1MB\tx\n@@used\n{B}\t/old\n");
+        let used_untagged = format!("@@dangling\n{B}\t<none>\t<none>\t1MB\tx\n@@used\n{B}\t/old\n");
         let l = parse_list(&used_untagged, false).unwrap_or_else(|e| panic!("{e}"));
+        assert!(!l.images[0].dangling);
+        // Newer Docker lists dangling images only under the filter: they
+        // still show, once.
+        let hidden = format!(
+            "{A}\tnginx\talpine\t1MB\tx\n@@dangling\n{B}\t<none>\t<none>\t1MB\tx\n@@used\n"
+        );
+        let l = parse_list(&hidden, false).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(l.images.len(), 2);
+        assert!(l.images[1].dangling);
+        // An untagged image the runtime does not call dangling (an
+        // intermediate layer) is not offered to prune.
+        let layer = format!("{B}\t<none>\t<none>\t1MB\tx\n@@dangling\n@@used\n");
+        let l = parse_list(&layer, false).unwrap_or_else(|e| panic!("{e}"));
         assert!(!l.images[0].dangling);
     }
 
