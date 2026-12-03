@@ -151,6 +151,15 @@ export const FLAGS = [
     default: true,
     since: "0.2.0",
   },
+  {
+    id: "gettingStarted",
+    title: "Get started guide",
+    description:
+      "A short checklist on the Hosts screen for someone new to Setu: save a host, connect, browse files, forward a port, watch a server, check its services and run a health check. Each step has a button that takes you there and ticks itself when you have done it. Hide it from the guide itself; bring it back from the command palette.",
+    stage: "beta",
+    default: true,
+    since: "0.2.0",
+  },
 ] as const satisfies readonly FeatureFlag[];
 
 export type FlagId = (typeof FLAGS)[number]["id"];

@@ -26,6 +26,22 @@ Setu opens straight into a terminal running your default shell. There is no acco
 
 ![Setu on first launch, Classic layout](images/first-launch.png)
 
+### The Get started guide
+
+The **Hosts** screen starts with a short checklist, **Get started with Setu**, for the main things Setu does:
+
+1. **Save a host**: add a server, or import your SSH config and others.
+2. **Connect to it**: open a terminal on the server.
+3. **Browse its files**: copy files to and from it.
+4. **Forward a port**: reach a database or web page on the server from this computer ([Tunnels](tunnels.md)).
+5. **Watch CPU, memory and disk** ([Monitoring](monitoring.md)).
+6. **Check its services**: systemd services and their logs ([Server management](server-management.md)).
+7. **Run a health check** ([Problems](problems.md)).
+
+Each step has a button that takes you there, using the host you connected to last (or your first host by name). A step ticks itself off once you have done it, wherever you did it from: the guide does not run anything for you, and the health check only reads. Click **Hide** to put the guide away; **Show the get started guide** in the command palette brings it back. Steps for a feature you turned off in Settings → Features are left out.
+
+![The Get started guide on the Hosts screen](images/getting-started-guide.png)
+
 Setu asks once what kind of work you do. **System administrator** turns on a pack of 25 ready-made commands (snippets); you can skip the question, and change it later in Settings → Packs. See [Snippets and packs](packs.md).
 
 ### A tour of the window

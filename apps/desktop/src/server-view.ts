@@ -3,6 +3,7 @@
 // command first (asked from Rust, which builds the same command again when
 // it runs) and waits for a yes. src-tauri/src/server.rs does the work.
 
+import { markGuideStep } from "./guide";
 import { confirmDialog, el, errorText } from "./dom";
 import { icon } from "./icons";
 import {
@@ -287,6 +288,7 @@ export class ServerView {
       const r = await serverServices(host);
       if (gen !== this.generation) return;
       this.services = r.services;
+      markGuideStep("server", host);
       this.listNote.hidden = !r.truncated;
       this.listNote.textContent = r.truncated ? "This server has more services than Setu lists; filter to find one." : "";
       if (this.selected && !this.services.some((s) => s.name === this.selected)) this.selected = null;

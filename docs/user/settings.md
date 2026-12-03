@@ -35,6 +35,7 @@ Newer features ship behind switches, so if one misbehaves on your computer you c
 | Work memory and automation suggestions | Hides the Memory tab and stops all remembering |
 | Prompt themes | No built-in Nerd Font symbols, Unicode 11 widths or imported colour schemes |
 | Updates (stable channel) | Hides Settings → Updates and stops daily checks |
+| Get started guide | Hides the checklist on the Hosts screen (your progress is kept) |
 
 **Use the defaults** clears your choices. Security protections are never behind a switch.
 

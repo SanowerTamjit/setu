@@ -2,6 +2,8 @@
 // search, tag filters, and one-click connect and Files.
 
 import { el } from "./dom";
+import { guideCard } from "./guide";
+import type { GuideStepId } from "./guide-model";
 import type { HostsPanel } from "./hosts-panel";
 import { icon } from "./icons";
 import type { Host } from "./ipc";
@@ -13,6 +15,8 @@ export interface HostsHomeActions {
   defaultUser: () => string;
   /** How many open panes are connected to this host. */
   openCount: (host: Host) => number;
+  /** A Get started step's button: take the person there. */
+  guide: (step: GuideStepId, host: Host | null) => void;
 }
 
 function initials(name: string) {
@@ -39,6 +43,7 @@ export class HostsHome {
   private readonly notice: HTMLDivElement;
   private readonly count: HTMLSpanElement;
   private readonly footer: HTMLDivElement;
+  private readonly guide: HTMLDivElement;
   private noticeTimer: number | undefined;
 
   constructor(
@@ -77,6 +82,7 @@ export class HostsHome {
     this.grid = el("div", { className: "home-groups" });
     this.notice = el("div", { className: "home-notice", hidden: true });
     this.footer = el("div", { className: "home-footer muted" });
+    this.guide = el("div", { className: "home-guide" });
     this.root.replaceChildren(
       el(
         "div",
@@ -93,6 +99,7 @@ export class HostsHome {
             button("plus", "New host", () => void this.panel.editHost(null), true),
           ),
         ),
+        this.guide,
         el("label", { className: "home-search" }, icon("search", 16), this.search),
         this.chips,
         this.notice,
@@ -131,6 +138,12 @@ export class HostsHome {
     const hosts = this.visible();
     this.count.textContent = all.length ? `${all.length} saved` : "";
     this.footer.textContent = this.panel.path ? `Saved in ${this.panel.path}` : "";
+    const card = guideCard(
+      all.map((h) => h.name),
+      (step, name) => this.actions.guide(step, all.find((h) => h.name === name) ?? null),
+    );
+    this.guide.replaceChildren(...(card ? [card] : []));
+    this.guide.hidden = !card;
 
     const tags = [...new Set(all.flatMap((h) => h.tags ?? []))].sort((a, b) => a.localeCompare(b));
     if (this.tag && !tags.includes(this.tag)) this.tag = null;

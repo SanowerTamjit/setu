@@ -3,6 +3,7 @@
 // host is a panel fed by a channel from src-tauri/src/monitor.rs; it keeps
 // running while other views are open, until its panel is closed.
 
+import { markGuideStep } from "./guide";
 import { el, errorText } from "./dom";
 import { icon } from "./icons";
 import { monitorStart, monitorStop, type ActiveAlert, type Host, type MonitorEvent, type MonitorLimits, type MonitorOptions, type Snapshot } from "./ipc";
@@ -120,6 +121,7 @@ class Panel {
     const p = this.prefs();
     try {
       this.id = await monitorStart(this.host.name, p.interval, p, (e) => this.event(e));
+      markGuideStep("monitor", this.host.name);
     } catch (err) {
       this.event({ kind: "problem", message: errorText(err), stopped: true });
     }

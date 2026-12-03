@@ -2,6 +2,7 @@
 // a default, so a missing or older file just means defaults.
 
 import { invoke } from "@tauri-apps/api/core";
+import { cleanDone, type GuideStepId } from "./guide-model";
 
 export type ThemeName = "dark" | "light" | "high-contrast" | "ocean" | "paper" | "ember" | "sandstone";
 const THEME_NAMES: readonly ThemeName[] = ["dark", "light", "high-contrast", "ocean", "paper", "ember", "sandstone"];
@@ -69,6 +70,8 @@ export interface Settings {
   updateLastCheck: number;
   /** A version the person chose to skip; it is not announced again. */
   updateSkipped: string;
+  /** The Get started guide on the Hosts screen: steps done, and whether it was hidden. */
+  guide: { done: GuideStepId[]; hidden: boolean };
 }
 
 export type RendererName = "auto" | "gpu" | "dom";
@@ -94,6 +97,7 @@ export const DEFAULTS: Settings = {
   updateAutoCheck: false,
   updateLastCheck: 0,
   updateSkipped: "",
+  guide: { done: [], hidden: false },
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -152,6 +156,10 @@ export function sanitize(raw: unknown): Settings {
   if (typeof r.updateAutoCheck === "boolean") s.updateAutoCheck = r.updateAutoCheck;
   if (typeof r.updateLastCheck === "number" && Number.isFinite(r.updateLastCheck) && r.updateLastCheck >= 0) s.updateLastCheck = r.updateLastCheck;
   if (typeof r.updateSkipped === "string" && /^[0-9A-Za-z.+-]{0,40}$/.test(r.updateSkipped)) s.updateSkipped = r.updateSkipped;
+  if (r.guide && typeof r.guide === "object") {
+    const g = r.guide as Record<string, unknown>;
+    s.guide = { done: cleanDone(g.done), hidden: g.hidden === true };
+  }
   if (r.renderer === "auto" || r.renderer === "gpu" || r.renderer === "dom") s.renderer = r.renderer;
   if (Array.isArray(r.shellProfiles)) {
     s.shellProfiles = r.shellProfiles.flatMap((p): ShellProfileSetting[] => {
