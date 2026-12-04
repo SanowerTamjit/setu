@@ -18,7 +18,10 @@
 //! `sudo` is only ever run with `-n`: Setu never types a password into it.
 
 use crate::hosts::Hosts;
-use crate::ssh::{check_access, connect_client, user_or_local, ConnectRequest, Login};
+use crate::ssh::{
+    check_access, connect_client, open_terminal, user_or_local, ConnectRequest, Login, ShellError,
+};
+use crate::terminals::Terminals;
 use crate::vault::VaultState;
 use setu_core::extend::{
     AuditAction, AuditEvent, AuditOutcome, CommandCheck, CommandOrigin, Extensions, PolicyDecision,
@@ -503,6 +506,95 @@ pub async fn server_container_action(
         sudo,
     )
     .await
+}
+
+/// The exact command a container shell would run; nothing runs.
+#[tauri::command]
+pub fn server_container_shell_command(
+    runtime: String,
+    container: String,
+    shell: String,
+    sudo: bool,
+) -> Result<String, String> {
+    containers::shell_command(Runtime::parse(&runtime)?, &container, &shell, sudo)
+}
+
+/// Opens a shell inside a running container in a new terminal tab: one
+/// fixed command (`docker exec -it -- NAME sh`) in a PTY on a connection of
+/// its own (kept server connections close when idle; a terminal must not).
+/// Asks the access policy and the command policy first and records
+/// `server.change` with the command, never what is typed or shown.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn server_container_shell(
+    window: tauri::Window,
+    terminals: State<'_, Terminals>,
+    hosts: State<'_, Hosts>,
+    vault: State<'_, VaultState>,
+    extensions: State<'_, Extensions>,
+    host: String,
+    runtime: String,
+    container: String,
+    shell: String,
+    sudo: bool,
+    cols: u16,
+    rows: u16,
+    on_output: tauri::ipc::Channel<tauri::ipc::InvokeResponseBody>,
+    on_exit: tauri::ipc::Channel<u32>,
+) -> Result<u32, String> {
+    let host = saved_host(&hosts, &host)?;
+    let command = containers::shell_command(Runtime::parse(&runtime)?, &container, &shell, sudo)?;
+    let check = CommandCheck {
+        host: &host.name,
+        command: &command,
+        origin: CommandOrigin::Server { tool: "containers" },
+    };
+    if let PolicyDecision::Deny { reason } = extensions.check_command(&check) {
+        return Err(format!(
+            "Your organization's policy does not allow this: {reason}"
+        ));
+    }
+    let audit = |outcome: AuditOutcome| {
+        extensions.audit(AuditEvent {
+            action: AuditAction::ServerChange,
+            outcome,
+            target: target(&host),
+            detail: command.clone(),
+        });
+    };
+    let login = Login::for_host(&host);
+    let opened = async {
+        check_access(&extensions, login.clone())
+            .await
+            .map_err(|e| e.unattended_message())?;
+        let (client, _) = connect_client(ConnectRequest::for_host(&host), &vault)
+            .await
+            .map_err(|e| e.unattended_message())?;
+        open_terminal(
+            &terminals,
+            window.label(),
+            Arc::new(client),
+            &extensions,
+            Arc::new(login),
+            cols,
+            rows,
+            on_output,
+            on_exit,
+            Some(command.clone()),
+        )
+        .await
+        .map_err(|e| match e {
+            ShellError::Ssh(e) => e.to_string(),
+            ShellError::State(message) => message,
+        })
+    }
+    .await;
+    audit(if opened.is_ok() {
+        AuditOutcome::Succeeded
+    } else {
+        AuditOutcome::Failed
+    });
+    opened
 }
 
 /// The images on a saved host and which containers use each. Read-only.

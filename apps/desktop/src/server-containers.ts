@@ -13,14 +13,17 @@ import {
   serverContainerLogs,
   serverContainers,
   serverContainerStats,
+  serverContainerShellCommand,
   type ActionResult,
   type Container,
   type ContainerAction,
   type ContainerDetails,
   type ContainerRuntime,
+  type ContainerShell,
   type ContainerStat,
 } from "./ipc";
-import { containerActions, containerConfirm, containerCounts, containerFacts, containerState, filterContainers, groupContainers, memoryText, shortId, statFor, statText, type ContainerFilter } from "./containers-model";
+import { enabled } from "./features";
+import { shellConfirm, containerActions, containerConfirm, containerCounts, containerFacts, containerState, filterContainers, groupContainers, memoryText, shortId, statFor, statText, type ContainerFilter } from "./containers-model";
 
 /** How often CPU and memory are read while the tab is on screen. */
 const STATS_EVERY_MS = 5000;
@@ -47,7 +50,12 @@ export class ContainersPane {
   /** Compose projects folded away, for this host. */
   private readonly folded = new Set<string>();
 
-  constructor(private readonly ctx: PaneContext) {
+  private shell: ContainerShell = "sh";
+
+  constructor(
+    private readonly ctx: PaneContext,
+    private readonly openShell?: (host: string, runtime: ContainerRuntime, container: string, shell: ContainerShell, sudo: boolean) => Promise<void>,
+  ) {
     this.search = el("input", { type: "search", className: "srv-search", placeholder: "Filter by name, image or id", spellcheck: false, autocomplete: "off" });
     this.search.oninput = () => this.renderList();
     const chips = el("div", { className: "srv-filters", role: "group" });
@@ -280,11 +288,19 @@ export class ContainersPane {
     }
     const current = d ? { ...c, state: d.state } : c;
     const st = containerState(current);
-    const buttons = containerActions(current).map((a) => {
+    const buttons: HTMLElement[] = containerActions(current).map((a) => {
       const b = el("button", { type: "button", className: a.danger ? "srv-action risky" : "srv-action", disabled: !a.available || loading }, a.label);
       b.onclick = () => void this.change(c, d, a.action);
       return b;
     });
+    if (this.openShell && enabled("containerShell")) {
+      const pick = el("select", { className: "srv-select srv-shell-pick", disabled: current.state !== "running" || loading }, ...(["sh", "bash", "ash"] as const).map((s) => el("option", { value: s, selected: s === this.shell }, s)));
+      pick.setAttribute("aria-label", "Shell");
+      pick.onchange = () => (this.shell = pick.value as ContainerShell);
+      const open = el("button", { type: "button", className: "srv-action risky", disabled: current.state !== "running" || loading, title: "A terminal inside the container" }, icon("terminal", 14), " Open shell");
+      open.onclick = () => void this.shellIn(c, d);
+      buttons.push(open, pick);
+    }
     const facts = d ? containerFacts(d, c.status, c.ports) : ([["Image", c.image], ["Id", shortId(c.id)], ["Status", c.status], ...(c.ports ? [["Ports", c.ports]] : [])] as [string, string][]);
     const factList = el("dl", { className: "srv-facts" }, ...facts.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
     if (current.state === "running") {
@@ -342,6 +358,29 @@ export class ContainersPane {
       if (this.selected !== name) return;
       out.textContent = errorText(err);
       out.classList.add("srv-logs-problem");
+    }
+  }
+
+  /** Shows the exact command, asks, then opens the shell in a terminal tab. */
+  private async shellIn(c: Container, d: ContainerDetails | null) {
+    const host = this.ctx.host();
+    const sudo = this.ctx.sudo();
+    const runtime = this.runtime;
+    const shell = this.shell;
+    if (!runtime || !this.openShell) return;
+    let command: string;
+    try {
+      command = await serverContainerShellCommand(runtime, c.name, shell, sudo);
+    } catch (err) {
+      this.renderDetail(c, d, false, errorText(err));
+      return;
+    }
+    const q = shellConfirm(c, host);
+    if (!(await confirmDialog(q.title, confirmBody(q.what, host, command, sudo, q.warning), q.button, true, true))) return;
+    try {
+      await this.openShell(host, runtime, c.name, shell, sudo);
+    } catch (err) {
+      if (this.selected === c.name) this.renderDetail(c, d, false, errorText(err));
     }
   }
 

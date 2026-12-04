@@ -175,3 +175,13 @@ export function statText(s: ContainerStat): string {
 export function memoryText(s: ContainerStat): string {
   return `${formatBytes(s.memUsed)} of ${formatBytes(s.memLimit)} (${Math.round(s.memPercent)}%)`;
 }
+
+/** The question asked before opening a shell inside a container. */
+export function shellConfirm(c: Pick<Container, "name">, host: string): { title: string; what: string; button: string; warning: string } {
+  return {
+    title: `Open a shell in ${c.name}?`,
+    what: `Open a terminal inside the container ${c.name} on ${host}.`,
+    button: "Open shell",
+    warning: "You will be inside the container as its default user, often root. Anything you type runs there and can change or break what it serves.",
+  };
+}

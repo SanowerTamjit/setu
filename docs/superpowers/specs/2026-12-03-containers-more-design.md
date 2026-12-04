@@ -62,13 +62,13 @@ Images, stats and grouping have one sensible way each: fixed `docker` commands w
 - List: `<runtime> images --no-trunc --format '{{.ID}}\t{{.Repository}}\t{{.Tag}}\t{{.Size}}\t{{.CreatedAt}}'`, plus the container list Setu already has (its image ids come from a second fixed `ps -a --format '{{.ImageID}}'` read) to mark images **in use**. Capped at 1000 images.
 - Remove one image: offered only when no container (running or stopped) uses it. Command: `<runtime> image rm <sha256 id>` — by full id, never by name, never `-f`. Rust re-checks the id is `sha256:` + 64 hex (or 64 hex), and Docker itself refuses to remove an image a container uses without `-f`, so there are two locks.
 - Remove dangling images: `<runtime> image prune -f` (the `-f` only skips Docker's own y/N prompt; without `-a` it removes only untagged, unreferenced layers). Setu shows the count and total size it found first.
-- Both go through `change()` with tool `"containers"`: confirm dialog with the exact command, Enterprise policy check, audit `server.change`.
+- Both go through `change()` with tool `"images"`: confirm dialog with the exact command, Enterprise policy check, audit `server.change`.
 
 ### 2c. Container shell
 
 - `setu-ssh`: `SshClient::open_exec_pty(command, size, on_output, on_exit)`: same as `open_shell`, but `channel.exec(command)` after `request_pty` instead of `request_shell`. The command string is built only by `setu-server`.
-- `setu-server::containers::shell_command(runtime, name, shell, sudo)`: shell from a fixed list `["sh", "bash", "ash"]` (default `sh`, which every image with a shell has); the name passes `check_container`. Result: `docker exec -it -- <name> sh` (with `sudo` in front when the host uses sudo; sudo then asks in the terminal itself, and Setu never types the password).
-- Tauri `server_container_shell(host, runtime, name, shell, sudo, cols, rows)`: access check, policy check (`CommandOrigin::Server { tool: "containers" }`), audit `server.change` with the command (never output), then opens a terminal tab through the same path as SSH tabs (`start_recording` applies, so Enterprise session recording covers it).
+- `setu-server::containers::shell_command(runtime, name, shell, sudo)`: shell from a fixed list `["sh", "bash", "ash"]` (default `sh`, which every image with a shell has); the name passes `check_container`. Result: `docker exec -it -- <name> sh` (with `sudo -n` in front when **Use sudo** is on, like every other server command, so Setu never types a password into sudo).
+- Tauri `server_container_shell(host, runtime, name, shell, sudo, cols, rows)`: on a connection of its own (kept server connections close after 5 idle minutes, which would end the shell); access check, policy check (`CommandOrigin::Server { tool: "containers" }`), audit `server.change` with the command (never output), then opens a terminal tab through the same path as SSH tabs (`start_recording` applies, so Enterprise session recording covers it).
 - UI: "Open shell" button on a running container → confirm dialog with the exact command and a warning ("You'll be inside the container as its default user, often root. Anything you type runs there.") → new terminal tab titled `<container> on <host>`.
 
 ### Threat model (all three parts)
@@ -82,7 +82,7 @@ Images, stats and grouping have one sensible way each: fixed `docker` commands w
 | A shell opening by accident | 2c | Running containers only; confirm dialog with the exact command every time |
 | Wide access from the shell (often root inside the container) | 2c | Same SSH user and sudo rule as everything else; nothing beyond what `docker exec` on the server already allows; Enterprise policy can deny `*docker exec*` per host; session recording in Enterprise |
 | Terminal escape sequences from the container | 2c | Same xterm.js handling as SSH tabs (no new terminal features) |
-| sudo password exposure | 2c | Setu never types it into the PTY; sudo asks in the terminal |
+| sudo password exposure | 2c | `sudo -n` as everywhere else: sudo never asks, Setu never types a password |
 | Resource use from polling | 2a | 5 s interval, visible tab only, one in flight, output capped |
 | Enterprise bypass | all | Every change and the shell go through `change()` / the same policy + audit call; reads go through the access check like step 1 |
 
@@ -97,7 +97,7 @@ Images, stats and grouping have one sensible way each: fixed `docker` commands w
 
 - Shell default `sh`, with a picker for `bash`/`ash`.
 - Grouping view-only; no project-wide actions.
-- Container shell ships behind its own flag `container-shell`, **off by default** while it's beta (security first): people turn it on in Settings → Features. **Owner confirmed 2026-12-03.** Stats and images follow the existing `containers` flag.
+- Container shell ships behind its own flag `containerShell`, **off by default** while it's beta (security first): people turn it on in Settings → Features. **Owner confirmed 2026-12-03.** Stats and images follow the existing `containers` flag.
 
 ## Left to the builder
 

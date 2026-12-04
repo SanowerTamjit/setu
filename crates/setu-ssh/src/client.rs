@@ -558,6 +558,38 @@ impl SshClient {
         Ok(SshShell::start(channel, on_output, on_exit))
     }
 
+    /// Runs one command in a PTY of the given size instead of a login shell
+    /// (for example `docker exec -it web sh`). The session ends when the
+    /// command does. The caller builds `command` from checked inputs: it is
+    /// passed to the server's shell as is.
+    pub async fn open_exec_pty<O, E>(
+        &self,
+        command: &str,
+        size: ShellSize,
+        on_output: O,
+        on_exit: E,
+    ) -> Result<SshShell, SshError>
+    where
+        O: FnMut(&[u8]) + Send + 'static,
+        E: FnOnce(Option<u32>) + Send + 'static,
+    {
+        let channel = self.handle.channel_open_session().await?;
+        let _ = channel.set_env(false, "COLORTERM", "truecolor").await;
+        channel
+            .request_pty(
+                true,
+                "xterm-256color",
+                size.cols.into(),
+                size.rows.into(),
+                0,
+                0,
+                &[],
+            )
+            .await?;
+        channel.exec(true, command).await?;
+        Ok(SshShell::start(channel, on_output, on_exit))
+    }
+
     /// Runs one command without a PTY and returns its stdout and exit code.
     /// Opens a channel running a subsystem (such as `sftp`) as a byte stream.
     pub(crate) async fn subsystem(

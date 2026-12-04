@@ -397,6 +397,43 @@ async fn interactive_shell_echoes_and_resizes() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn one_command_runs_in_a_pty_and_ends_the_session() {
+    let sshd = sshd_or_skip!();
+    sshd.trust().await;
+    let client = connect(&sshd.opts()).await.expect("connect");
+    let (tx, rx) = mpsc::channel::<Vec<u8>>();
+    let (exit_tx, exit_rx) = mpsc::channel::<Option<u32>>();
+    // `tty` prints the terminal's name only when there is one, and the
+    // session ends with the command's own exit code.
+    let shell = client
+        .open_exec_pty(
+            "tty; stty size; read line; echo got-$line; exit 3",
+            ShellSize { cols: 90, rows: 25 },
+            move |b| {
+                let _ = tx.send(b.to_vec());
+            },
+            move |code| {
+                let _ = exit_tx.send(code);
+            },
+        )
+        .await
+        .expect("exec pty");
+    let mut out = Vec::new();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while Instant::now() < deadline && !String::from_utf8_lossy(&out).contains("25 90") {
+        if let Ok(chunk) = rx.recv_timeout(Duration::from_millis(100)) {
+            out.extend_from_slice(&chunk);
+        }
+    }
+    let text = String::from_utf8_lossy(&out).into_owned();
+    assert!(text.contains("/dev/"), "no terminal: {text:?}");
+    assert!(text.contains("25 90"), "size not applied: {text:?}");
+    shell.write(b"hello\n").expect("write");
+    let code = exit_rx.recv_timeout(Duration::from_secs(10)).expect("exit");
+    assert_eq!(code, Some(3));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn proxy_jump_through_a_bastion() {
     let sshd = sshd_or_skip!();
     sshd.trust().await;

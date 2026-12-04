@@ -556,7 +556,7 @@ impl ConnectFailure {
     }
 }
 
-enum ShellError {
+pub(crate) enum ShellError {
     Ssh(SshError),
     State(String),
 }
@@ -593,6 +593,28 @@ async fn open_shell(
     on_output: Channel<InvokeResponseBody>,
     on_exit: Channel<u32>,
 ) -> Result<u32, ShellError> {
+    open_terminal(
+        state, window, client, extensions, login, cols, rows, on_output, on_exit, None,
+    )
+    .await
+}
+
+/// Opens a terminal on `client`: a login shell, or with `command` one
+/// command in a PTY (a shell inside a container). Recording, when the build
+/// records sessions, covers both.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn open_terminal(
+    state: &Terminals,
+    window: &str,
+    client: Arc<setu_ssh::SshClient>,
+    extensions: &Extensions,
+    login: Arc<Login>,
+    cols: u16,
+    rows: u16,
+    on_output: Channel<InvokeResponseBody>,
+    on_exit: Channel<u32>,
+    command: Option<String>,
+) -> Result<u32, ShellError> {
     let id = state.next_id();
     let pipes = state.pipes(id, on_output, on_exit, window);
     let recording = start_recording(extensions, &login, cols, rows);
@@ -601,19 +623,19 @@ async fn open_shell(
     }
     let on_exit = state.exit_handler(id, Arc::clone(&pipes));
     let ends = recording.clone();
-    let shell = client
-        .open_shell(
-            ShellSize { cols, rows },
-            recorded_sink(pipes, recording.clone()),
-            // 255 is what OpenSSH reports when the connection drops without a status.
-            move |code| {
-                if let Some(r) = &ends {
-                    r.finish(code);
-                }
-                on_exit(code.unwrap_or(255))
-            },
-        )
-        .await;
+    let sink = recorded_sink(pipes, recording.clone());
+    // 255 is what OpenSSH reports when the connection drops without a status.
+    let exit = move |code: Option<u32>| {
+        if let Some(r) = &ends {
+            r.finish(code);
+        }
+        on_exit(code.unwrap_or(255))
+    };
+    let size = ShellSize { cols, rows };
+    let shell = match &command {
+        Some(c) => client.open_exec_pty(c, size, sink, exit).await,
+        None => client.open_shell(size, sink, exit).await,
+    };
     let shell = match shell {
         Ok(s) => s,
         Err(e) => {

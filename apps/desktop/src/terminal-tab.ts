@@ -20,6 +20,9 @@ import {
   resizeTerminal,
   sshConnect,
   sshOpenShell,
+  serverContainerShell,
+  type ContainerRuntime,
+  type ContainerShell,
   terminalAttach,
   writeTerminal,
   type ConnectRequest,
@@ -286,6 +289,29 @@ export class TerminalTab implements Tab {
     const port = request.port && request.port !== 22 ? `:${request.port}` : "";
     const via = request.jump ? ` via ${request.jump}` : "";
     this.detail = `ssh ${title}${port}${via}`;
+    this.events.onTitle(this);
+    this.refit();
+  }
+
+  /** Opens a shell inside a running container on a saved host. */
+  async startContainerShell(host: string, runtime: ContainerRuntime, container: string, shell: ContainerShell, sudo: boolean) {
+    this.fit.fit();
+    this.id = await serverContainerShell(
+      host,
+      runtime,
+      container,
+      shell,
+      sudo,
+      this.term.cols,
+      this.term.rows,
+      (data) => this.write(data),
+      (code) => this.handleExit(code),
+    );
+    this.isRemote = true;
+    this.reconnect = null;
+    this.title = `${container} on ${host}`;
+    this.label = this.title;
+    this.detail = `${runtime} exec ${container} ${shell} · ${host}`;
     this.events.onTitle(this);
     this.refit();
   }
