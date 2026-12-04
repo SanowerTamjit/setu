@@ -11,9 +11,14 @@ import { fileURLToPath } from "node:url";
 /** Problems in index.html: inline scripts and styles, inline event handlers, style attributes. */
 export function checkHtml(html) {
   const problems = [];
-  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
-    if (m[2].trim() !== "") problems.push("inline <script> body");
-    else if (!/\bsrc\s*=/i.test(m[1])) problems.push("<script> without src");
+  // Look at every opening tag; never hunt for the closing tag with a regex (end tags
+  // like "</script\t\n bar>" are valid HTML and would slip past it).
+  for (const m of html.matchAll(/<script\b[^>]*>/gi)) {
+    if (!/\bsrc\s*=/i.test(m[0])) problems.push("<script> without src");
+    const rest = html.slice(m.index + m[0].length);
+    const lt = rest.indexOf("<");
+    const body = lt === -1 ? rest : rest.slice(0, lt);
+    if (body.trim() !== "" || lt === -1 || !/^<\/script/i.test(rest.slice(lt, lt + 8))) problems.push("inline <script> body");
   }
   if (/<style\b/i.test(html)) problems.push("inline <style> element");
   if (/<[^>]+\sstyle\s*=/i.test(html)) problems.push("style= attribute");

@@ -12,8 +12,18 @@ describe("web bundle checker", () => {
   });
 
   it("rejects_inline_script_bodies", () => {
-    expect(checkHtml(`<script>alert(1)</script>`).length).toBe(1);
-    expect(checkHtml(`<script type="module">import "x"</script>`).length).toBe(1);
+    expect(checkHtml(`<script>alert(1)</script>`)).toContain("inline <script> body");
+    expect(checkHtml(`<script type="module">import "x"</script>`)).toContain("inline <script> body");
+  });
+
+  it("fails_closed_on_odd_script_end_tags_and_unclosed_scripts", () => {
+    expect(checkHtml(`<script>alert(1)</script\t\n bar>`)).toContain("inline <script> body");
+    expect(checkHtml(`<script src="/a.js">x</script >`)).toContain("inline <script> body");
+    expect(checkHtml(`<SCRIPT>x</SCRIPT>`)).toContain("inline <script> body");
+    expect(checkHtml(`<script type="module" crossorigin src="/assets/i.js"></script>`)).toEqual([]);
+    expect(checkHtml(`<script src="/a.js">`).length).toBeGreaterThan(0);
+    expect(checkHtml(`<script>`).length).toBeGreaterThan(0);
+    expect(checkHtml(`<script>alert(1)`).length).toBeGreaterThan(0);
   });
 
   it("rejects_inline_event_handlers_and_style_attributes", () => {
