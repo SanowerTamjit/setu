@@ -323,6 +323,10 @@ async function containerShellTab(host: string, runtime: ContainerRuntime, contai
     active = null;
     if (previous) activate(previous);
     renderTabs();
+    // Back to the Server view, where the container shows why the shell did
+    // not open (a policy refusal, a lost connection): on the Terminals view
+    // the person would see nothing at all.
+    showView("server");
     throw err;
   }
 }
