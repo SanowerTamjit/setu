@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { containerActions, containerConfirm, containerCounts, containerFacts, containerState, filterContainers, shortId } from "../src/containers-model";
-import type { Container, ContainerDetails } from "../src/ipc";
+import { containerActions, containerConfirm, containerCounts, containerFacts, containerState, filterContainers, formatBytes, groupContainers, memoryText, shortId, statFor, statText } from "../src/containers-model";
+import type { Container, ContainerDetails, ContainerStat } from "../src/ipc";
 
 const c = (over: Partial<Container>): Container => ({
   id: "3f4a9c1e2b7d8a6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f",
@@ -11,6 +11,8 @@ const c = (over: Partial<Container>): Container => ({
   health: null,
   ports: "",
   created: "",
+  project: null,
+  service: null,
   ...over,
 });
 
@@ -77,5 +79,37 @@ describe("containers model", () => {
     expect(f["Mounts"]).toBeUndefined();
     expect(f["Finished"]).toBeUndefined();
     expect(shortId("abc")).toBe("abc");
+  });
+
+  it("groups containers by Compose project, projects first by name", () => {
+    const groups = groupContainers([
+      c({ name: "solo" }),
+      c({ name: "shop-db", project: "shop", state: "exited" }),
+      c({ name: "blog-web", project: "blog" }),
+      c({ name: "shop-web", project: "shop" }),
+    ]);
+    expect(groups.map((g) => g.project)).toEqual(["blog", "shop", null]);
+    expect(groups[1]).toMatchObject({ running: 1, stopped: 1 });
+    expect(groups[1].containers.map((x) => x.name)).toEqual(["shop-db", "shop-web"]);
+    expect(groups[2].containers.map((x) => x.name)).toEqual(["solo"]);
+    expect(groupContainers([])).toEqual([]);
+  });
+
+  it("finds a container's stats by its short or full id", () => {
+    const s: ContainerStat = { id: "3f4a9c1e2b7d", cpu: 3.24, memUsed: 125829120, memLimit: 2040109465, memPercent: 6.17 };
+    expect(statFor(c({}).id, [s])).toBe(s);
+    expect(statFor("aaaaaaaaaaaa", [s])).toBeNull();
+    expect(statFor(c({}).id, [{ ...s, id: c({}).id }])?.cpu).toBe(3.24);
+    expect(statText(s)).toBe("3% · 120 MiB");
+    expect(statText({ ...s, cpu: 0.04 })).toBe("0% · 120 MiB");
+    expect(memoryText(s)).toBe("120 MiB of 1.9 GiB (6%)");
+  });
+
+  it("writes byte counts in binary units", () => {
+    expect(formatBytes(512)).toBe("512 B");
+    expect(formatBytes(13107200)).toBe("12.5 MiB");
+    expect(formatBytes(125829120)).toBe("120 MiB");
+    expect(formatBytes(2087354106)).toBe("1.9 GiB");
+    expect(formatBytes(0)).toBe("0 B");
   });
 });

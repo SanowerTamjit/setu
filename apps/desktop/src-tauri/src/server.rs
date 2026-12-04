@@ -24,7 +24,9 @@ use setu_core::extend::{
     AuditAction, AuditEvent, AuditOutcome, CommandCheck, CommandOrigin, Extensions, PolicyDecision,
 };
 use setu_hosts::Host;
-use setu_server::containers::{self, ContainerAction, ContainerDetails, ContainerList, Runtime};
+use setu_server::containers::{
+    self, ContainerAction, ContainerDetails, ContainerList, ContainerStats, Runtime,
+};
 use setu_server::disk::{self, Filesystem, FolderSizes};
 use setu_server::keys::{self, KeyList, NewKey};
 use setu_server::processes::{self, ProcessList, Signal};
@@ -395,6 +397,32 @@ pub async fn server_container_details(
         )
         .await?;
     containers::parse_details(container, &out)
+}
+
+/// CPU and memory of every running container, read once. Read-only.
+#[tauri::command]
+pub async fn server_container_stats(
+    sessions: State<'_, ServerSessions>,
+    hosts: State<'_, Hosts>,
+    vault: State<'_, VaultState>,
+    extensions: State<'_, Extensions>,
+    host: String,
+    runtime: String,
+    sudo: bool,
+) -> Result<ContainerStats, String> {
+    let host = saved_host(&hosts, &host)?;
+    let command = containers::stats_command(Runtime::parse(&runtime)?, sudo);
+    let (out, _) = sessions
+        .run(
+            &host,
+            &vault,
+            &extensions,
+            &command,
+            containers::MAX_STATS_OUTPUT,
+            READ_TIMEOUT,
+        )
+        .await?;
+    containers::parse_stats(&out, sudo)
 }
 
 /// A container's newest log lines; `lines` is clamped.
