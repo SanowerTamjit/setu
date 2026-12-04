@@ -1,6 +1,7 @@
 // A Files tab: this computer on the left, the server on the right (SFTP on
 // an SSH tab's connection), and a transfer queue below.
 
+import { transport } from "./transport";
 import { confirmDialog, el, errorText, field, modal } from "./dom";
 import { enabled } from "./features";
 import {
@@ -23,7 +24,6 @@ import {
   type TransferProgress,
 } from "./ipc";
 import { icon } from "./icons";
-import { listen } from "@tauri-apps/api/event";
 import { openPermissions } from "./permissions-dialog";
 import { settings, updateSettings } from "./settings";
 import { registerSettingsSection } from "./settings-dialog";
@@ -430,7 +430,7 @@ export class FilesTab implements Tab {
     };
     this.queueList = el("div", { className: "queue-list" });
     this.editList = el("div", { className: "edit-list", hidden: true });
-    void listen<RemoteEditEvent>("remote-edit", (e) => this.onEditEvent(e.payload)).then((un) => {
+    void transport().listen<RemoteEditEvent>("remote-edit", (e) => this.onEditEvent(e)).then((un) => {
       if (this.disposed) un();
       else this.unlistenEdits = un;
     });

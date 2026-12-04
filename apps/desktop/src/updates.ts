@@ -5,7 +5,7 @@
 // signature check and the install are done in Rust (updates.rs); this file
 // only shows them. Logic that can be tested is in update-model.ts.
 
-import { listen } from "@tauri-apps/api/event";
+import { transport } from "./transport";
 import { confirmDialog, el, errorText } from "./dom";
 import { enabled } from "./features";
 import { updateCheck, updateInstall, updateRestart, updateStatus, type UpdateInfo, type UpdateInstalled, type UpdateProgress, type UpdateStatus } from "./ipc";
@@ -94,9 +94,9 @@ function skip() {
   changed();
 }
 
-void listen<UpdateProgress>("update-progress", (e) => {
+void transport().listen<UpdateProgress>("update-progress", (progress) => {
   if (phase.kind !== "downloading") return;
-  phase = { kind: "downloading", progress: e.payload };
+  phase = { kind: "downloading", progress };
   changed();
 });
 
@@ -141,6 +141,7 @@ export function startDailyChecks() {
 
 registerSettingsSection({
   id: "updates",
+  desktopOnly: true,
   title: "Updates",
   render(body, rerender) {
     const heading = el("h3", {}, "Updates");

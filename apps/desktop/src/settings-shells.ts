@@ -113,6 +113,7 @@ function editor(
 
 registerSettingsSection({
   id: "shells",
+  desktopOnly: true,
   title: "Shells",
   render(body, rerender) {
     if (!detected) {

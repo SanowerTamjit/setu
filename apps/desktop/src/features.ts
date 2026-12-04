@@ -184,8 +184,26 @@ export type FlagId = (typeof FLAGS)[number]["id"];
 
 const byId = new Map<string, FeatureFlag>(FLAGS.map((f) => [f.id, f]));
 
-/** Whether a feature is on: the person's choice, else the flag's default. */
+export type Platform = "desktop" | "web";
+
+/**
+ * Whether this is the web build (`vite build --mode web`, VITE_SETU_PLATFORM=web)
+ * served by a gateway, not the Tauri desktop app. Anything but exactly "web" is desktop.
+ */
+export function isWeb(): boolean {
+  return import.meta.env.VITE_SETU_PLATFORM === "web";
+}
+
+export function platform(): Platform {
+  return isWeb() ? "web" : "desktop";
+}
+
+/** Features that need this computer (its updater, a model on it) and are off on the web whatever was chosen. */
+const DESKTOP_ONLY: ReadonlySet<string> = new Set<FlagId>(["assistant", "updates", "packLinks"]);
+
+/** Whether a feature is on: the person's choice, else the flag's default. Desktop-only ones are never on in the web build. */
 export function enabled(id: FlagId): boolean {
+  if (isWeb() && DESKTOP_ONLY.has(id)) return false;
   const chosen = settings().features[id];
   if (typeof chosen === "boolean") return chosen;
   return byId.get(id)?.default ?? false;
