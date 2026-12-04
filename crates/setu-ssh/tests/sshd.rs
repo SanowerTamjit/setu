@@ -131,6 +131,7 @@ fn start_sshd() -> Option<Sshd> {
     keygen(&d.join("user_key"), "");
     keygen(&d.join("encrypted_key"), "s3cret");
     keygen(&d.join("other_key"), "");
+    keygen(&d.join("ca_key"), "");
     let authorized = [
         std::fs::read_to_string(d.join("user_key.pub")).expect("pub"),
         std::fs::read_to_string(d.join("encrypted_key.pub")).expect("pub"),
@@ -143,7 +144,8 @@ fn start_sshd() -> Option<Sshd> {
         "Port {port}\nListenAddress 127.0.0.1\nHostKey {host}\nAuthorizedKeysFile {auth}\n\
          PidFile {pid}\nStrictModes no\nUsePAM no\nPasswordAuthentication no\n\
          KbdInteractiveAuthentication no\nPubkeyAuthentication yes\nPermitRootLogin yes\n\
-         AllowTcpForwarding yes\nSubsystem sftp internal-sftp\nLogLevel ERROR\n",
+         TrustedUserCAKeys {ca}\nAllowTcpForwarding yes\nSubsystem sftp internal-sftp\nLogLevel ERROR\n",
+        ca = d.join("ca_key.pub").display(),
         host = d.join("host_key").display(),
         auth = d.join("authorized_keys").display(),
         pid = d.join("sshd.pid").display(),
@@ -1014,4 +1016,68 @@ async fn tcp_streams_through_the_server() {
         .open_tcp("a b", 443, Duration::from_secs(5))
         .await
         .is_err());
+}
+
+/// Signs `user_key.pub` with the test CA for `principal` (valid 5 minutes) and
+/// returns the key and certificate loaded into memory, as a gateway would.
+fn certificate_for(
+    sshd: &Sshd,
+    principal: &str,
+) -> (
+    std::sync::Arc<russh::keys::PrivateKey>,
+    russh::keys::Certificate,
+) {
+    let status = Command::new("ssh-keygen")
+        .args(["-q", "-s"])
+        .arg(sshd.path("ca_key"))
+        .args(["-I", "setu-test-cert", "-n", principal, "-V", "+5m"])
+        .arg(sshd.path("user_key.pub"))
+        .status()
+        .expect("run ssh-keygen -s");
+    assert!(status.success(), "ssh-keygen -s failed");
+    let key = russh::keys::load_secret_key(sshd.path("user_key"), None).expect("key");
+    let cert = russh::keys::load_openssh_certificate(sshd.path("user_key-cert.pub")).expect("cert");
+    (std::sync::Arc::new(key), cert)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn certificate_auth_logs_in_when_server_trusts_ca() {
+    let sshd = sshd_or_skip!();
+    sshd.trust().await;
+    let (key, cert) = certificate_for(&sshd, &sshd.user);
+    let mut opts = sshd.opts();
+    opts.auth = vec![Auth::Certificate { key, cert }];
+    let client = connect(&opts).await.expect("connect with certificate");
+    let (out, code) = client.exec("echo cert-ok").await.expect("exec");
+    assert_eq!(String::from_utf8_lossy(&out), "cert-ok\n");
+    assert_eq!(code, Some(0));
+    client.disconnect().await.expect("disconnect");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn certificate_auth_refused_for_other_principal() {
+    let sshd = sshd_or_skip!();
+    sshd.trust().await;
+    // The key itself is not in authorized_keys of this test's user via the
+    // certificate path; only the principal decides, and it is not the user.
+    let (key, cert) = certificate_for(&sshd, "ops");
+    let mut opts = sshd.opts();
+    opts.auth = vec![Auth::Certificate { key, cert }];
+    match connect(&opts).await {
+        Err(SshError::AuthFailed { tried, .. }) => assert_eq!(tried, vec!["certificate"]),
+        other => panic!("expected AuthFailed, got {other:?}"),
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn certificate_debug_redacts_key() {
+    let sshd = sshd_or_skip!();
+    let (key, cert) = certificate_for(&sshd, "ops");
+    let shown = format!("{:?}", Auth::Certificate { key, cert });
+    assert!(shown.contains("key_id"), "{shown}");
+    assert!(
+        shown.contains("setu-test-cert") && shown.contains("ops"),
+        "{shown}"
+    );
+    assert!(!shown.contains("PRIVATE"), "{shown}");
 }

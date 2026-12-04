@@ -12,6 +12,9 @@ use std::time::Duration;
 use zeroize::Zeroizing;
 
 /// One way to prove who you are to the server.
+// `Certificate` holds a whole certificate by value (a public interface other
+// crates build); an `Auth` is made a few at a time, so the size is harmless.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone)]
 pub enum Auth {
     /// Keys held by the running ssh-agent (`SSH_AUTH_SOCK` on Unix, the
@@ -23,6 +26,14 @@ pub enum Auth {
         passphrase: Option<Zeroizing<String>>,
     },
     Password(Zeroizing<String>),
+    /// An OpenSSH user certificate and its private key, both held in memory
+    /// (never read from or written to disk). The server must trust the CA
+    /// that signed the certificate, and the certificate must name the login
+    /// user as a principal.
+    Certificate {
+        key: Arc<russh::keys::PrivateKey>,
+        cert: russh::keys::Certificate,
+    },
 }
 
 impl std::fmt::Debug for Auth {
@@ -36,6 +47,13 @@ impl std::fmt::Debug for Auth {
                 .field("passphrase", &passphrase.as_ref().map(|_| "<redacted>"))
                 .finish(),
             Auth::Password(_) => write!(f, "Password(<redacted>)"),
+            // The private key is never printed; the certificate is public.
+            Auth::Certificate { cert, .. } => f
+                .debug_struct("Certificate")
+                .field("key_id", &cert.key_id())
+                .field("principals", &cert.valid_principals())
+                .field("valid_before", &cert.valid_before())
+                .finish(),
         }
     }
 }
@@ -46,6 +64,7 @@ impl Auth {
             Auth::Agent => "ssh-agent".into(),
             Auth::KeyFile { path, .. } => format!("key {}", path.display()),
             Auth::Password(_) => "password".into(),
+            Auth::Certificate { .. } => "certificate".into(),
         }
     }
 
@@ -416,6 +435,10 @@ async fn authenticate(
             }
             Auth::Password(pw) => handle
                 .authenticate_password(&opts.user, pw.as_str())
+                .await?
+                .success(),
+            Auth::Certificate { key, cert } => handle
+                .authenticate_openssh_cert(&opts.user, key.clone(), cert.clone())
                 .await?
                 .success(),
         };

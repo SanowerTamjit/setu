@@ -11,6 +11,7 @@ What Setu protects, from whom, and where each protection lives. Update this file
 | Private keys | `~/.ssh` | Made 0600, never overwritten; passphrases never on a command line |
 | Trust in servers | `~/.ssh/known_hosts` | Strict checking; changed keys refused with a warning; only keys a server actually offered can be trusted; host names that would be patterns are refused |
 | Files being edited | per-user private folder | 0700 random folder under `XDG_RUNTIME_DIR` or `~/.cache` (Linux), per-user temp elsewhere; deleted on close, swept after a week |
+| Certificate login keys (`Auth::Certificate`, for services built on `setu-ssh`) | memory only | The private key and certificate are passed in by the caller and never read from or written to disk by Setu; `Debug` prints only the certificate's key id, principals and expiry, never the key; the server still checks its CA and principals |
 | What you type and see | memory only | Never logged; `session.json` holds hosts, users, ports and key paths only |
 | Workflows and their run output | `workflows/*.toml`, `workflow-runs.json` | 0600 files (folder 0700), written atomically; history keeps the last 100 runs and 8 KiB of output per host; **Clear run history** removes it |
 | Task board cards (titles, notes, host names) | `board.toml` | 0600 file, written atomically; size-capped and checked (ids, lengths, dates) on load and on save; a file that fails to load is never written over; cards never run anything |
