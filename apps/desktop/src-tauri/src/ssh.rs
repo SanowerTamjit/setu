@@ -75,6 +75,14 @@ pub enum ConnectFailure {
         known_hosts: String,
         line: usize,
     },
+    /// A `@revoked` line lists the key or the CA that signed it: refused on
+    /// purpose. Never offer to continue or to remove that line.
+    #[serde(rename_all = "camelCase")]
+    HostKeyRevoked {
+        key: Box<HostKeyInfo>,
+        known_hosts: String,
+        line: usize,
+    },
     /// Ask for the key's passphrase, then retry.
     NeedsPassphrase {
         path: String,
@@ -98,6 +106,15 @@ impl From<SshError> for ConnectFailure {
                 known_hosts,
                 line,
             } => ConnectFailure::HostKeyChanged {
+                key,
+                known_hosts: known_hosts.display().to_string(),
+                line,
+            },
+            SshError::HostKeyRevoked {
+                key,
+                known_hosts,
+                line,
+            } => ConnectFailure::HostKeyRevoked {
                 key,
                 known_hosts: known_hosts.display().to_string(),
                 line,
@@ -538,6 +555,7 @@ impl ConnectFailure {
         match self {
             ConnectFailure::UnknownHostKey { .. } => "unknown host key",
             ConnectFailure::HostKeyChanged { .. } => "host key changed",
+            ConnectFailure::HostKeyRevoked { .. } => "host key revoked",
             ConnectFailure::NeedsPassphrase { .. } => "key needs a passphrase",
             ConnectFailure::NeedsPassword { .. } => "needs a password",
             ConnectFailure::Error { .. } => "connection or login failed",
@@ -549,6 +567,7 @@ impl ConnectFailure {
         match self {
             ConnectFailure::UnknownHostKey { .. } => "Setu does not know this server's host key yet. Connect to it once from Hosts to check and trust the key, then try again.".into(),
             ConnectFailure::HostKeyChanged { .. } => "the server's host key has CHANGED. Setu will not connect; connect from Hosts to see the warning.".into(),
+            ConnectFailure::HostKeyRevoked { line, .. } => format!("the server's host key is revoked (known_hosts line {line}), so Setu will not connect. The key was revoked on purpose; ask whoever manages the server."),
             ConnectFailure::NeedsPassphrase { path, .. } => format!("the key {path} needs a passphrase. Save it in the vault (connect once and tick Save) or load the key into ssh-agent."),
             ConnectFailure::NeedsPassword { .. } => "this host logs in with a password and the vault has none for it (or is locked). Unlock the vault, or save the password when you connect.".into(),
             ConnectFailure::Error { message } => message.clone(),
@@ -845,6 +864,27 @@ mod tests {
         assert_eq!(e.outcome, AuditOutcome::Failed);
         assert_eq!(e.detail, "connection or login failed");
         assert!(!format!("{e:?}").contains("hunter2"));
+    }
+
+    #[test]
+    fn revoked_host_key_is_its_own_failure() {
+        let key: HostKeyInfo = serde_json::from_str(
+            r#"{"host":"h","port":22,"algorithm":"ssh-ed25519","fingerprint":"SHA256:x","openssh":"ssh-ed25519 AAAA"}"#,
+        )
+        .expect("key");
+        let failure = ConnectFailure::from(SshError::HostKeyRevoked {
+            key: Box::new(key),
+            known_hosts: PathBuf::from("/home/u/.ssh/known_hosts"),
+            line: 7,
+        });
+        let json = serde_json::to_value(&failure).expect("json");
+        assert_eq!(json["kind"], "hostKeyRevoked");
+        assert_eq!(json["line"], 7);
+        assert_eq!(json["knownHosts"], "/home/u/.ssh/known_hosts");
+        assert_eq!(failure.audit_reason(), "host key revoked");
+        let message = failure.unattended_message();
+        assert!(message.contains("revoked"), "{message}");
+        assert!(!message.contains("CHANGED"), "{message}");
     }
 
     #[test]

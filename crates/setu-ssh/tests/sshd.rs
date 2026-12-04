@@ -1136,12 +1136,12 @@ async fn host_certificate_is_trusted_through_a_cert_authority_line() {
         line
     );
 
-    // Revoking the CA stops it, as a changed key.
+    // Revoking the CA stops it, reported as a revocation (not a changed key).
     std::fs::write(sshd.path("known_hosts"), format!("{line}@revoked * {ca}")).expect("write");
-    assert!(matches!(
-        connect(&sshd.opts()).await,
-        Err(SshError::HostKeyChanged { .. })
-    ));
+    match connect(&sshd.opts()).await {
+        Err(SshError::HostKeyRevoked { line, .. }) => assert_eq!(line, 2),
+        other => panic!("expected HostKeyRevoked, got {other:?}"),
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1191,6 +1191,64 @@ async fn invalid_host_certificate_falls_back_to_a_pinned_key_only() {
     .expect("write");
     assert!(matches!(
         connect(&sshd.opts()).await,
-        Err(SshError::HostKeyChanged { .. })
+        Err(SshError::HostKeyRevoked { .. })
     ));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn revoked_plain_host_key_is_refused_pinned_or_not() {
+    let sshd = sshd_or_skip!();
+    let key = std::fs::read_to_string(sshd.path("host_key.pub")).expect("pub");
+    let revoked = format!("@revoked * {key}");
+    // Revoked and not pinned: refused, never offered for trust.
+    std::fs::write(sshd.path("known_hosts"), &revoked).expect("write");
+    let offered = match connect(&sshd.opts()).await {
+        Err(SshError::HostKeyRevoked { key, line, .. }) => {
+            assert_eq!(key.fingerprint, sshd.fingerprint());
+            assert_eq!(line, 1);
+            key
+        }
+        other => panic!("expected HostKeyRevoked, got {other:?}"),
+    };
+    // Trusting it anyway (a stale dialog, say) is refused and writes nothing.
+    assert!(matches!(
+        known_hosts::trust(&sshd.path("known_hosts"), &offered),
+        Err(SshError::HostKeyRevoked { .. })
+    ));
+    assert_eq!(
+        std::fs::read_to_string(sshd.path("known_hosts")).expect("read"),
+        revoked
+    );
+    // Revoked and pinned: the revocation wins.
+    std::fs::write(
+        sshd.path("known_hosts"),
+        format!("[127.0.0.1]:{} {key}{revoked}", sshd.port),
+    )
+    .expect("write");
+    match connect(&sshd.opts()).await {
+        Err(SshError::HostKeyRevoked { line, .. }) => assert_eq!(line, 2),
+        other => panic!("expected HostKeyRevoked, got {other:?}"),
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn host_certificate_and_certificate_login_on_one_connection() {
+    let sshd = match start_sshd_with(true) {
+        Some(s) => s,
+        None => return,
+    };
+    let ca = std::fs::read_to_string(sshd.path("host_ca.pub")).expect("pub");
+    std::fs::write(
+        sshd.path("known_hosts"),
+        format!("@cert-authority [127.0.0.1]:{} {ca}", sshd.port),
+    )
+    .expect("write");
+    let (key, cert) = certificate_for(&sshd, &sshd.user);
+    let mut opts = sshd.opts();
+    opts.auth = vec![Auth::Certificate { key, cert }];
+    let client = connect(&opts).await.expect("host and user certificates");
+    let (out, code) = client.exec("echo both-certs").await.expect("exec");
+    assert_eq!(String::from_utf8_lossy(&out), "both-certs\n");
+    assert_eq!(code, Some(0));
+    client.disconnect().await.expect("disconnect");
 }

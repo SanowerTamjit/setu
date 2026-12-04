@@ -49,7 +49,13 @@ impl HostKeyInfo {
 pub enum Verdict {
     Trusted,
     Unknown,
-    Changed { line: usize },
+    Changed {
+        line: usize,
+    },
+    /// A `@revoked` line at `line` lists the key or the CA that signed it.
+    Revoked {
+        line: usize,
+    },
 }
 
 /// The default `known_hosts` path (`~/.ssh/known_hosts`).
@@ -63,10 +69,14 @@ pub fn default_path() -> Option<PathBuf> {
 }
 
 /// Checks `key` for `host:port` against the file at `path`. A missing file
-/// means every host is unknown.
+/// means every host is unknown. A `@revoked` line for this host that lists
+/// the key gives `Revoked`, even when the key is also pinned, as in OpenSSH.
 pub fn check(path: &Path, host: &str, port: u16, key: &PublicKey) -> Result<Verdict, SshError> {
-    if !path.exists() {
+    let Some(text) = read(path)? else {
         return Ok(Verdict::Unknown);
+    };
+    if let Some(line) = revoked_line(&text, host, port, &[key.key_data()])? {
+        return Ok(Verdict::Revoked { line });
     }
     match russh::keys::check_known_hosts_path(host, port, key, path) {
         Ok(true) => Ok(Verdict::Trusted),
@@ -74,6 +84,36 @@ pub fn check(path: &Path, host: &str, port: u16, key: &PublicKey) -> Result<Verd
         Err(russh::keys::Error::KeyChanged { line }) => Ok(Verdict::Changed { line }),
         Err(e) => Err(SshError::KnownHosts(e.to_string())),
     }
+}
+
+/// The text of the file at `path`, or `None` when there is no file.
+fn read(path: &Path) -> Result<Option<String>, SshError> {
+    match std::fs::read_to_string(path) {
+        Ok(t) => Ok(Some(t)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(SshError::KnownHosts(e.to_string())),
+    }
+}
+
+/// The first `@revoked` line of `text` that applies to `host:port` and lists
+/// one of `keys`. Host names are matched in lower case, as OpenSSH does.
+fn revoked_line(
+    text: &str,
+    host: &str,
+    port: u16,
+    keys: &[&russh::keys::ssh_key::public::KeyData],
+) -> Result<Option<usize>, SshError> {
+    let revoked: Vec<MarkedLine> = marked_lines(text)
+        .into_iter()
+        .filter(|l| l.revoked)
+        .collect();
+    if revoked.is_empty() {
+        return Ok(None);
+    }
+    Ok(applicable(revoked, &host.to_ascii_lowercase(), port)?
+        .iter()
+        .find(|l| keys.contains(&l.key.key_data()))
+        .map(|l| l.line))
 }
 
 /// A `@cert-authority` or `@revoked` line, with its key already parsed.
@@ -220,9 +260,11 @@ fn refuse(msg: impl Into<String>) -> SshError {
 /// host certificate valid at `now`, and `host` is one of its principals (an
 /// empty list is refused, never "any host"). `Unknown` when no matching
 /// `@cert-authority` line lists the signing key. A `@revoked` line for the CA
-/// or for the certificate's own key gives `Changed`. A certificate from a
-/// trusted CA that is expired, for another host, a user certificate or
-/// wrongly signed is an error: it is never offered for the user to trust.
+/// or for the certificate's own key gives `Revoked`. A certificate from a
+/// trusted CA that is expired, for another host, a user certificate, wrongly
+/// signed or carrying critical options (OpenSSH defines none for host
+/// certificates and refuses them) is an error: it is never offered for the
+/// user to trust.
 pub fn check_certificate(
     path: &Path,
     host: &str,
@@ -230,22 +272,17 @@ pub fn check_certificate(
     cert: &Certificate,
     now: SystemTime,
 ) -> Result<Verdict, SshError> {
-    let text = match std::fs::read_to_string(path) {
-        Ok(t) => t,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Verdict::Unknown),
-        Err(e) => return Err(SshError::KnownHosts(e.to_string())),
+    let Some(text) = read(path)? else {
+        return Ok(Verdict::Unknown);
     };
     // Names are matched, hashed and compared to principals in lower case.
     let host = host.to_ascii_lowercase();
     let host = host.as_str();
-    let lines = applicable(marked_lines(&text), host, port)?;
     let (ca, own) = (cert.signature_key(), cert.public_key());
-    if let Some(l) = lines
-        .iter()
-        .find(|l| l.revoked && (l.key.key_data() == ca || l.key.key_data() == own))
-    {
-        return Ok(Verdict::Changed { line: l.line });
+    if let Some(line) = revoked_line(&text, host, port, &[ca, own])? {
+        return Ok(Verdict::Revoked { line });
     }
+    let lines = applicable(marked_lines(&text), host, port)?;
     let fingerprints: Vec<_> = lines
         .iter()
         .filter(|l| !l.revoked && l.key.key_data() == ca)
@@ -269,6 +306,9 @@ pub fn check_certificate(
     }
     if cert.cert_type() != russh::keys::ssh_key::certificate::CertType::Host {
         return Err(refuse("the certificate is not a host certificate"));
+    }
+    if !cert.critical_options().is_empty() {
+        return Err(refuse("the host certificate has critical options"));
     }
     if !cert
         .valid_principals()
@@ -311,6 +351,7 @@ pub fn check_host(host: &str) -> Result<(), SshError> {
 
 /// Records a key the user has explicitly accepted. Refuses to overwrite a
 /// different key already recorded for the host: that must be fixed by hand.
+/// Refuses a key a `@revoked` line lists for the host.
 pub fn trust(path: &Path, info: &HostKeyInfo) -> Result<(), SshError> {
     check_host(&info.host)?;
     let key = PublicKey::from_openssh(info.openssh.trim())
@@ -321,6 +362,12 @@ pub fn trust(path: &Path, info: &HostKeyInfo) -> Result<(), SshError> {
     match check(path, &info.host, info.port, &key)? {
         Verdict::Trusted => Ok(()),
         Verdict::Changed { line } => Err(SshError::HostKeyChanged {
+            key: Box::new(info.clone()),
+            known_hosts: path.to_path_buf(),
+            line,
+        }),
+        // A revoked key can never be saved, whatever the UI asks.
+        Verdict::Revoked { line } => Err(SshError::HostKeyRevoked {
             key: Box::new(info.clone()),
             known_hosts: path.to_path_buf(),
             line,
@@ -752,7 +799,7 @@ mod tests {
     }
 
     #[test]
-    fn revoked_ca_is_changed() {
+    fn revoked_ca_is_revoked() {
         let ca = new_key();
         let content = format!(
             "{}{}",
@@ -763,12 +810,12 @@ mod tests {
         let cert = host_cert(&ca, &["web.corp"]);
         assert_eq!(
             check_certificate(&path, "web.corp", 22, &cert, at(NOW)).ok(),
-            Some(Verdict::Changed { line: 2 })
+            Some(Verdict::Revoked { line: 2 })
         );
     }
 
     #[test]
-    fn revoked_host_key_is_changed() {
+    fn revoked_host_key_in_a_certificate_is_revoked() {
         let ca = new_key();
         let cert = host_cert(&ca, &["web.corp"]);
         let revoked = format!(
@@ -781,7 +828,7 @@ mod tests {
         let (_d, path) = kh(&content);
         assert_eq!(
             check_certificate(&path, "web.corp", 22, &cert, at(NOW)).ok(),
-            Some(Verdict::Changed { line: 1 })
+            Some(Verdict::Revoked { line: 1 })
         );
     }
 
@@ -854,7 +901,7 @@ mod tests {
         for name in ["example.com", "EXAMPLE.com"] {
             assert_eq!(
                 check_certificate(&path, name, 22, &cert, at(NOW)).ok(),
-                Some(Verdict::Changed { line: 2 }),
+                Some(Verdict::Revoked { line: 2 }),
                 "{name}"
             );
         }
@@ -874,7 +921,83 @@ mod tests {
         let cert = host_cert(&ca, &["example.com"]);
         assert_eq!(
             check_certificate(&path, "example.com", 22, &cert, at(NOW)).ok(),
-            Some(Verdict::Changed { line: 3 })
+            Some(Verdict::Revoked { line: 3 })
         );
+    }
+
+    // --- revoked plain keys (OpenSSH refuses a revoked key however it is shown) ---
+
+    #[test]
+    fn revoked_plain_key_is_refused_even_when_pinned() {
+        let (_d, path) = kh(&format!("web.corp {KEY_A}\n@revoked web.corp {KEY_A}\n"));
+        assert_eq!(
+            check(&path, "web.corp", 22, &key(KEY_A)).ok(),
+            Some(Verdict::Revoked { line: 2 })
+        );
+        // The revocation applies whatever case the host name is typed in.
+        assert_eq!(
+            check(&path, "WEB.corp", 22, &key(KEY_A)).ok(),
+            Some(Verdict::Revoked { line: 2 })
+        );
+        // Another key for the same host is not revoked by that line.
+        assert!(matches!(
+            check(&path, "web.corp", 22, &key(KEY_B)),
+            Ok(Verdict::Changed { line: 1 })
+        ));
+    }
+
+    #[test]
+    fn revoked_plain_key_that_is_not_pinned_is_never_unknown() {
+        let (_d, path) = kh(&format!("# c\n@revoked * {KEY_A}\n"));
+        assert_eq!(
+            check(&path, "web.corp", 2222, &key(KEY_A)).ok(),
+            Some(Verdict::Revoked { line: 2 })
+        );
+        // A hashed name (this one is example.com).
+        let hashed = "|1|O33ESRMWPVkMYIwJ1Uw+n877jTo=|nuuC5vEqXlEZ/8BXQR7m619W6Ak=";
+        let (_d, path) = kh(&format!("@revoked {hashed} {KEY_A}\n"));
+        assert_eq!(
+            check(&path, "example.com", 22, &key(KEY_A)).ok(),
+            Some(Verdict::Revoked { line: 1 })
+        );
+        assert_eq!(
+            check(&path, "example.org", 22, &key(KEY_A)).ok(),
+            Some(Verdict::Unknown)
+        );
+    }
+
+    #[test]
+    fn trust_refuses_a_revoked_key() {
+        let content = format!("@revoked * {KEY_A}\n");
+        let (_d, path) = kh(&content);
+        let info = HostKeyInfo::new("web.corp", 22, &key(KEY_A));
+        match trust(&path, &info) {
+            Err(SshError::HostKeyRevoked { line, .. }) => assert_eq!(line, 1),
+            other => panic!("expected HostKeyRevoked, got {other:?}"),
+        }
+        assert_eq!(std::fs::read_to_string(&path).expect("read"), content);
+    }
+
+    #[test]
+    fn host_cert_with_critical_options_is_refused() {
+        let ca = new_key();
+        let (_d, path) = kh(&line("@cert-authority", "*", &ca));
+        let host = new_key();
+        let mut b = Builder::new_with_random_nonce(
+            &mut rand::rng(),
+            host.public_key(),
+            NOW - 100,
+            NOW + 100,
+        )
+        .expect("builder");
+        b.cert_type(CertType::Host).expect("type");
+        b.key_id("test").expect("id");
+        b.valid_principal("web.corp").expect("principal");
+        b.critical_option("force-command", "true").expect("option");
+        let cert = b.sign(&ca).expect("sign");
+        match check_certificate(&path, "web.corp", 22, &cert, at(NOW)) {
+            Err(SshError::KnownHosts(msg)) => assert!(msg.contains("critical options"), "{msg}"),
+            other => panic!("expected a refusal, got {other:?}"),
+        }
     }
 }

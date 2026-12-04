@@ -6,7 +6,9 @@
 //!   unknown key is never accepted silently: [`connect`] fails with
 //!   [`SshError::UnknownHostKey`], the UI shows the fingerprint, and only an
 //!   explicit [`known_hosts::trust`] lets the next attempt through. A changed
-//!   key fails with [`SshError::HostKeyChanged`] and cannot be overridden here.
+//!   key fails with [`SshError::HostKeyChanged`] and cannot be overridden here;
+//!   a key (or host CA) on a `@revoked` line fails with
+//!   [`SshError::HostKeyRevoked`] and can never be trusted.
 //! - **Authentication the way OpenSSH users expect**: ssh-agent first, then the
 //!   default keys in `~/.ssh`, or an explicit key file or password.
 //! - **ProxyJump**: connect through one or more jump hosts.

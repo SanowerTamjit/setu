@@ -33,6 +33,19 @@ pub enum SshError {
         line: usize,
     },
 
+    /// A `@revoked` line in `known_hosts` lists the server's key or the CA
+    /// that signed its certificate. The key was revoked on purpose, so it is
+    /// never overridden and never offered for trust.
+    #[error(
+        "the host key for {} ({} {}) is REVOKED by known_hosts line {line}",
+        .key.host_label(), .key.algorithm, .key.fingerprint
+    )]
+    HostKeyRevoked {
+        key: Box<HostKeyInfo>,
+        known_hosts: PathBuf,
+        line: usize,
+    },
+
     #[error("authentication failed for {user}@{host}; tried: {}", .tried.join(", "))]
     AuthFailed {
         user: String,

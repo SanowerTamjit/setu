@@ -150,6 +150,7 @@ export interface HostKeyInfo {
 export type ConnectFailure =
   | { kind: "unknownHostKey"; key: HostKeyInfo }
   | { kind: "hostKeyChanged"; key: HostKeyInfo; knownHosts: string; line: number }
+  | { kind: "hostKeyRevoked"; key: HostKeyInfo; knownHosts: string; line: number }
   | { kind: "needsPassphrase"; path: string; vault: VaultAvailability }
   | { kind: "needsPassword"; vault: VaultAvailability }
   | { kind: "error"; message: string };

@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- **Host certificates** (`@cert-authority`): Setu now trusts a server whose host certificate is signed by a CA listed in `known_hosts`, for the hosts the line covers, after checking the signature, that it is a host certificate, that it has not expired and that it names the host. A `@revoked` line for the CA or the server's key refuses the connection as a changed key. Unlisted CAs are shown as unknown keys, as before; nothing is ever accepted automatically.
+- **Host certificates** (`@cert-authority`): Setu now trusts a server whose host certificate is signed by a CA listed in `known_hosts`, for the hosts the line covers, after checking the signature, that it is a host certificate, that it has not expired and that it names the host. A `@revoked` line for the CA or the server's key refuses the connection with a "host key is revoked" warning. For a CA that is not listed, the server's own key is shown for you to check; nothing is ever accepted automatically.
 - **Log in with an OpenSSH certificate** (for developers building on `setu-ssh`): `Auth::Certificate` signs in with a user certificate and its private key held in memory only, so a service can use a short-lived key and a certificate from a CA the server trusts instead of a long-lived key file. Setu itself does not yet offer it in the app.
 - **A shell inside a container** (experimental, off by default): turn on **Shell inside a container** in Settings → Features, and running containers in the Containers tab get **Open shell** (with `sh`, `bash` or `ash`). Setu shows the exact command (`docker exec -it -- web sh`), warns that you'll often be root inside the container, asks every time, and then opens a terminal tab inside the container. It is off by default because a shell inside a container can change or break what it serves.
 - **Images, with a careful clean-up**: the Server view has an **Images** tab next to Containers. See every Docker or Podman image on the host, its size, and which containers (running or stopped) use it. **Remove image** is offered only for an image no container uses, and **Remove dangling images** removes only untagged images left over from builds. Setu shows the exact command and asks first, never forces a removal, and never prunes tagged images, volumes or networks.
@@ -32,6 +32,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - The assistant labelled `journalctl --vacuum-time` (and `--vacuum-size`, `--rotate`), `dmesg --clear` and `visudo` as **Only reads**. They delete or change logs and the sudo rules, so they are now labelled **Makes changes**.
+
+### Security
+
+- A server key listed on a `@revoked` line in `known_hosts` is now always refused, even when it was trusted before or the server shows it as a plain key instead of a certificate, and the trust prompt can no longer save it. The warning says the key was revoked on purpose instead of suggesting you remove the line. Host certificates that carry critical options are refused, as OpenSSH does.
 
 ## [0.1.0] - 2026-12-01
 

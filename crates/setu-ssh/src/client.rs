@@ -197,7 +197,7 @@ impl client::Handler for Verifier {
                 // The same goes for a certificate a listed CA signed but that
                 // is invalid here (expired, other host names): a key the user
                 // pinned still works, as in OpenSSH. A pinned key never
-                // overrides a revocation (Changed), and with no pinned key the
+                // overrides a revocation (Revoked), and with no pinned key the
                 // original refusal stands; it is never turned into Unknown.
                 let verdict = match verdict {
                     Ok(Verdict::Unknown) => {
@@ -206,7 +206,7 @@ impl client::Handler for Verifier {
                     Err(e) => {
                         match known_hosts::check(&self.known_hosts, &self.host, self.port, &plain) {
                             Ok(Verdict::Trusted) => Ok(Verdict::Trusted),
-                            Ok(Verdict::Changed { line }) => Ok(Verdict::Changed { line }),
+                            Ok(v @ (Verdict::Changed { .. } | Verdict::Revoked { .. })) => Ok(v),
                             _ => Err(e),
                         }
                     }
@@ -220,6 +220,14 @@ impl client::Handler for Verifier {
             Ok(Verdict::Unknown) => {
                 self.refuse(SshError::UnknownHostKey {
                     key: Box::new(info),
+                });
+                Ok(false)
+            }
+            Ok(Verdict::Revoked { line }) => {
+                self.refuse(SshError::HostKeyRevoked {
+                    key: Box::new(info),
+                    known_hosts: self.known_hosts.clone(),
+                    line,
                 });
                 Ok(false)
             }

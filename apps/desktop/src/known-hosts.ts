@@ -3,6 +3,7 @@
 // for example). Shares ~/.ssh/known_hosts with OpenSSH.
 
 import { el } from "./dom";
+import { forgetTitle } from "./host-key-warning";
 import { knownHostsList, knownHostsRemove, type KnownHost } from "./ipc";
 import { registerKeysTab } from "./key-manager";
 
@@ -38,7 +39,7 @@ registerKeysTab({
 
     const row = (e: KnownHost) => {
       const remove = el("button", { type: "button", className: "danger-button" }, "Forget");
-      remove.title = "Remove this line; the next connection will ask you to check the key again";
+      remove.title = forgetTitle(e.marker);
       let armed = false;
       remove.onclick = async () => {
         if (!armed) {

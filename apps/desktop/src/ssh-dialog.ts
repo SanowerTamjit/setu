@@ -3,6 +3,7 @@
 import { addCloseButton, el, field } from "./dom";
 import { sshTrustHost, vaultStatus, type AuthRequest, type ConnectFailure, type ConnectRequest, type VaultAvailability } from "./ipc";
 import { openVaultDialog } from "./vault-dialog";
+import { hostKeyWarning } from "./host-key-warning";
 
 type Connect = (request: ConnectRequest) => Promise<void>;
 
@@ -241,13 +242,14 @@ export function openSshDialog(connect: Connect, options: DialogOptions = {}): Pr
           };
           break;
         }
-        case "hostKeyChanged": {
-          const { key } = failure;
+        case "hostKeyChanged":
+        case "hostKeyRevoked": {
+          const w = hostKeyWarning(failure);
           trustPanel.replaceChildren(
-            el("h3", { className: "danger" }, "Warning: the host key has changed"),
-            el("p", {}, `The key for ${key.host}:${key.port} is different from the one saved in ${failure.knownHosts} (line ${failure.line}). Someone could be intercepting the connection, or the server was reinstalled.`),
-            el("code", { className: "fingerprint" }, `now: ${key.algorithm}  ${key.fingerprint}`),
-            el("p", { className: "muted" }, "Setu will not connect. If the change is expected, remove that line from known_hosts and try again."),
+            el("h3", { className: "danger" }, w.title),
+            el("p", {}, w.body),
+            el("code", { className: "fingerprint" }, w.fingerprint),
+            el("p", { className: "muted" }, w.advice),
           );
           trustPanel.hidden = false;
           trustPanel.classList.add("danger-panel");
