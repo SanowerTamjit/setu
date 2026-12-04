@@ -119,6 +119,11 @@ fn start_sshd() -> Option<Sshd> {
 /// Like [`start_sshd`]; with `host_cert` the server presents a host
 /// certificate for 127.0.0.1 and localhost signed by `host_ca`.
 fn start_sshd_with(host_cert: bool) -> Option<Sshd> {
+    start_sshd_principals(host_cert.then_some("127.0.0.1,localhost"))
+}
+
+/// Like [`start_sshd_with`], with the host certificate's principals chosen.
+fn start_sshd_principals(host_cert: Option<&str>) -> Option<Sshd> {
     if cfg!(windows) {
         return skip("sshd tests do not run on Windows");
     }
@@ -140,16 +145,9 @@ fn start_sshd_with(host_cert: bool) -> Option<Sshd> {
     keygen(&d.join("ca_key"), "");
     keygen(&d.join("host_ca"), "");
     let mut host_cert_line = String::new();
-    if host_cert {
+    if let Some(principals) = host_cert {
         let status = Command::new("ssh-keygen")
-            .args([
-                "-q",
-                "-I",
-                "setu-test-host",
-                "-h",
-                "-n",
-                "127.0.0.1,localhost",
-            ])
+            .args(["-q", "-I", "setu-test-host", "-h", "-n", principals])
             .arg("-s")
             .arg(d.join("host_ca"))
             .arg(d.join("host_key.pub"))
@@ -1155,4 +1153,44 @@ async fn host_with_a_certificate_can_still_be_trusted_by_its_key() {
     sshd.trust().await;
     let client = connect(&sshd.opts()).await.expect("connect");
     client.disconnect().await.expect("disconnect");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn invalid_host_certificate_falls_back_to_a_pinned_key_only() {
+    // A listed CA signed a certificate that names other hosts.
+    let sshd = match start_sshd_principals(Some("other.example")) {
+        Some(s) => s,
+        None => return,
+    };
+    let ca = std::fs::read_to_string(sshd.path("host_ca.pub")).expect("pub");
+    let ca_line = format!("@cert-authority [127.0.0.1]:{} {ca}", sshd.port);
+    std::fs::write(sshd.path("known_hosts"), &ca_line).expect("write");
+    // No pinned key: refused with the reason, not offered for trust.
+    match connect(&sshd.opts()).await {
+        Err(SshError::KnownHosts(msg)) => assert!(msg.contains("not valid for"), "{msg}"),
+        other => panic!("expected a refusal, got {other:?}"),
+    }
+    // The user pinned the host's key: it connects, like OpenSSH.
+    let key = std::fs::read_to_string(sshd.path("host_key.pub")).expect("pub");
+    std::fs::write(
+        sshd.path("known_hosts"),
+        format!("{ca_line}\n[127.0.0.1]:{} {key}", sshd.port),
+    )
+    .expect("write");
+    connect(&sshd.opts())
+        .await
+        .expect("pinned key")
+        .disconnect()
+        .await
+        .expect("disconnect");
+    // A pinned key never overrides a revocation of the CA.
+    std::fs::write(
+        sshd.path("known_hosts"),
+        format!("{ca_line}\n[127.0.0.1]:{} {key}@revoked * {ca}", sshd.port),
+    )
+    .expect("write");
+    assert!(matches!(
+        connect(&sshd.opts()).await,
+        Err(SshError::HostKeyChanged { .. })
+    ));
 }

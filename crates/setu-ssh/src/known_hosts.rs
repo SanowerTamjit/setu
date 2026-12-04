@@ -103,6 +103,11 @@ fn marked_lines(text: &str) -> Vec<MarkedLine> {
         let Ok(key) = PublicKey::from_openssh(&format!("{algorithm} {blob}")) else {
             continue;
         };
+        // A name field starting with `#` is a comment to OpenSSH, and russh's
+        // reader does not count such lines, which would shift line numbers.
+        if patterns.starts_with('#') {
+            continue;
+        }
         out.push(MarkedLine {
             line: i + 1,
             revoked,
@@ -230,6 +235,9 @@ pub fn check_certificate(
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Verdict::Unknown),
         Err(e) => return Err(SshError::KnownHosts(e.to_string())),
     };
+    // Names are matched, hashed and compared to principals in lower case.
+    let host = host.to_ascii_lowercase();
+    let host = host.as_str();
     let lines = applicable(marked_lines(&text), host, port)?;
     let (ca, own) = (cert.signature_key(), cert.public_key());
     if let Some(l) = lines
@@ -265,7 +273,7 @@ pub fn check_certificate(
     if !cert
         .valid_principals()
         .iter()
-        .any(|p| p.eq_ignore_ascii_case(host))
+        .any(|p| p.to_ascii_lowercase() == host)
     {
         return Err(refuse(format!(
             "the host certificate is not valid for {}",
@@ -829,5 +837,44 @@ mod tests {
         assert!(!glob("a*b*c", "aXXbYY"));
         assert!(glob("a?c", "abc") && !glob("a?c", "ac"));
         assert!(!glob("", "x") && glob("", ""));
+    }
+
+    #[test]
+    fn hashed_revoked_line_applies_to_a_mixed_case_host() {
+        let ca = new_key();
+        // |1|...= is the hash of "example.com" (lower case), as OpenSSH writes it.
+        let hashed = "|1|O33ESRMWPVkMYIwJ1Uw+n877jTo=|nuuC5vEqXlEZ/8BXQR7m619W6Ak=";
+        let content = format!(
+            "{}{}",
+            line("@cert-authority", "*", &ca),
+            line("@revoked", hashed, &ca)
+        );
+        let (_d, path) = kh(&content);
+        let cert = host_cert(&ca, &["example.com"]);
+        for name in ["example.com", "EXAMPLE.com"] {
+            assert_eq!(
+                check_certificate(&path, name, 22, &cert, at(NOW)).ok(),
+                Some(Verdict::Changed { line: 2 }),
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn comment_like_name_field_does_not_shift_hashed_line_numbers() {
+        let ca = new_key();
+        let hashed = "|1|O33ESRMWPVkMYIwJ1Uw+n877jTo=|nuuC5vEqXlEZ/8BXQR7m619W6Ak=";
+        let content = format!(
+            "{}{}{}",
+            line("@revoked", "#|1|x|y", &ca),
+            line("@cert-authority", "*", &ca),
+            line("@revoked", hashed, &ca)
+        );
+        let (_d, path) = kh(&content);
+        let cert = host_cert(&ca, &["example.com"]);
+        assert_eq!(
+            check_certificate(&path, "example.com", 22, &cert, at(NOW)).ok(),
+            Some(Verdict::Changed { line: 3 })
+        );
     }
 }

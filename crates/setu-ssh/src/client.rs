@@ -194,9 +194,21 @@ impl client::Handler for Verifier {
                 // own key may still be a host the user trusted by hand (as
                 // OpenSSH does); otherwise it is an unknown key, to be shown
                 // to the user, never accepted.
+                // The same goes for a certificate a listed CA signed but that
+                // is invalid here (expired, other host names): a key the user
+                // pinned still works, as in OpenSSH. A pinned key never
+                // overrides a revocation (Changed), and with no pinned key the
+                // original refusal stands; it is never turned into Unknown.
                 let verdict = match verdict {
                     Ok(Verdict::Unknown) => {
                         known_hosts::check(&self.known_hosts, &self.host, self.port, &plain)
+                    }
+                    Err(e) => {
+                        match known_hosts::check(&self.known_hosts, &self.host, self.port, &plain) {
+                            Ok(Verdict::Trusted) => Ok(Verdict::Trusted),
+                            Ok(Verdict::Changed { line }) => Ok(Verdict::Changed { line }),
+                            _ => Err(e),
+                        }
                     }
                     other => other,
                 };
