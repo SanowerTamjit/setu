@@ -5,7 +5,9 @@ use crate::shell::{ShellSize, SshShell};
 use crate::tunnel::{self, RemoteForwards, RemoteTarget};
 use crate::SshError;
 use russh::client::{self, ChannelOpenHandle, Handle, Msg};
-use russh::keys::{PrivateKeyWithHashAlg, PublicKeyOrCertificate};
+use russh::keys::{Algorithm, EcdsaCurve, HashAlg, PrivateKeyWithHashAlg, PublicKeyOrCertificate};
+use russh::Preferred;
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -174,15 +176,34 @@ impl client::Handler for Verifier {
         &mut self,
         key: &PublicKeyOrCertificate,
     ) -> Result<bool, Self::Error> {
-        let PublicKeyOrCertificate::PublicKey { key, .. } = key else {
-            // Host certificates need a CA in known_hosts (@cert-authority); not supported yet.
-            self.refuse(SshError::KnownHosts(
-                "host certificates are not supported yet".into(),
-            ));
-            return Ok(false);
+        let (info, verdict) = match key {
+            PublicKeyOrCertificate::PublicKey { key, .. } => (
+                HostKeyInfo::new(&self.host, self.port, key),
+                known_hosts::check(&self.known_hosts, &self.host, self.port, key),
+            ),
+            PublicKeyOrCertificate::Certificate(cert) => {
+                let plain = russh::keys::PublicKey::from(cert.public_key().clone());
+                let verdict = known_hosts::check_certificate(
+                    &self.known_hosts,
+                    &self.host,
+                    self.port,
+                    cert,
+                    std::time::SystemTime::now(),
+                );
+                // No @cert-authority line vouches for it: the certificate's
+                // own key may still be a host the user trusted by hand (as
+                // OpenSSH does); otherwise it is an unknown key, to be shown
+                // to the user, never accepted.
+                let verdict = match verdict {
+                    Ok(Verdict::Unknown) => {
+                        known_hosts::check(&self.known_hosts, &self.host, self.port, &plain)
+                    }
+                    other => other,
+                };
+                (HostKeyInfo::new(&self.host, self.port, &plain), verdict)
+            }
         };
-        let info = HostKeyInfo::new(&self.host, self.port, key);
-        match known_hosts::check(&self.known_hosts, &self.host, self.port, key) {
+        match verdict {
             Ok(Verdict::Trusted) => Ok(true),
             Ok(Verdict::Unknown) => {
                 self.refuse(SshError::UnknownHostKey {
@@ -265,6 +286,30 @@ fn config() -> Arc<client::Config> {
         // Keep idle sessions alive through NAT and firewalls.
         keepalive_interval: Some(Duration::from_secs(30)),
         keepalive_max: 3,
+        preferred: Preferred {
+            // Let servers that hold a host certificate present it;
+            // `check_server_key` then needs a matching `@cert-authority` line
+            // (or the certificate's own key in known_hosts) to accept it.
+            host_key_certificates: Cow::Borrowed(&[
+                Algorithm::Ed25519,
+                Algorithm::Ecdsa {
+                    curve: EcdsaCurve::NistP256,
+                },
+                Algorithm::Ecdsa {
+                    curve: EcdsaCurve::NistP384,
+                },
+                Algorithm::Ecdsa {
+                    curve: EcdsaCurve::NistP521,
+                },
+                Algorithm::Rsa {
+                    hash: Some(HashAlg::Sha512),
+                },
+                Algorithm::Rsa {
+                    hash: Some(HashAlg::Sha256),
+                },
+            ]),
+            ..Preferred::DEFAULT
+        },
         ..Default::default()
     })
 }

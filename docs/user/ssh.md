@@ -39,10 +39,21 @@ Every SSH server has a host key. Checking it is how you know you reached the rea
 
 ![A changed host key: Setu will not connect](images/ssh-host-key-changed.png)
 
+### Host certificates (`@cert-authority`)
+
+Instead of trusting every server's key one by one, an organization can sign its servers' host keys with a certificate authority (CA). Put the CA's public key in `~/.ssh/known_hosts` as OpenSSH does:
+
+```
+@cert-authority *.example.com ssh-ed25519 AAAA... host-ca
+```
+
+Setu then trusts a server whose host certificate was signed by that key, for names matching the pattern (`*`, `?`, `!`, `[host]:port` and hashed names work as in OpenSSH). Setu checks the signature, that it is a host certificate (not a user certificate), that it has not expired, and that the host you connected to is listed in it. A certificate with no host names is refused, not treated as valid for everything. A `@revoked` line for the CA or for the server's key stops the connection like a changed key.
+
+A certificate from a CA that is not listed is shown like any unknown key: you decide whether to trust the server's key, and Setu never accepts it on its own. A certificate that a listed CA signed but that is expired or for another host is refused with the reason.
+
 Some things are refused on purpose:
 
 - Host names that could not be a real address (with spaces, commas, `*`, `?`, `!` and similar), so trusting one host can never trust a key for every host.
-- SSH host certificates (`@cert-authority` lines) are not checked yet, so such hosts are refused rather than trusted.
 - [Workflows](workflows.md) never show a trust prompt, because nobody may be watching. Connect to a host once from a terminal to trust it first.
 
 ## Jump hosts (bastions)

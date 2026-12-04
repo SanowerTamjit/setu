@@ -56,7 +56,7 @@ What Setu protects, from whom, and where each protection lives. Update this file
 
 ## Known gaps (tracked for later)
 
-- SSH host certificates (`@cert-authority`) are refused rather than checked.
+- SSH host certificates are checked against `@cert-authority` and `@revoked` lines (`known_hosts::check_certificate`: CA must be listed for the host, signature, host type, validity window and a non-empty principal list containing the host all verified; anything else is unknown or refused, never accepted). Wildcard principals in certificates are not supported (exact, case-insensitive names only).
 - Windows: `setu doctor` does not check file ACLs yet.
 - Windows and macOS release signing switches on only once the certificates are added (see `docs/developer/releasing.md`). Updates do not depend on it: they are checked with the updater key.
 - The updater key has no rotation or revocation: a new key needs a release signed with the old one that carries the new public key. The update download is buffered in memory without a size cap (the server is pinned to the manifest's origin and has 15 minutes).

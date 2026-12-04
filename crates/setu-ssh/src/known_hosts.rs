@@ -4,9 +4,11 @@
 //! trusted in the other and nobody has to re-verify their fleet.
 
 use crate::SshError;
-use russh::keys::{HashAlg, PublicKey};
+use russh::keys::{Certificate, HashAlg, PublicKey};
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 /// A server's public key, in a form that is safe to show and to send to the UI.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -72,6 +74,205 @@ pub fn check(path: &Path, host: &str, port: u16, key: &PublicKey) -> Result<Verd
         Err(russh::keys::Error::KeyChanged { line }) => Ok(Verdict::Changed { line }),
         Err(e) => Err(SshError::KnownHosts(e.to_string())),
     }
+}
+
+/// A `@cert-authority` or `@revoked` line, with its key already parsed.
+struct MarkedLine {
+    line: usize,
+    revoked: bool,
+    patterns: String,
+    key: PublicKey,
+}
+
+/// The marked lines of a `known_hosts` text. Lines that do not parse (unknown
+/// marker, missing or invalid key) are skipped, as OpenSSH skips them.
+fn marked_lines(text: &str) -> Vec<MarkedLine> {
+    let mut out = Vec::new();
+    for (i, raw) in text.lines().enumerate() {
+        let mut fields = raw.split_whitespace();
+        let revoked = match fields.next() {
+            Some("@cert-authority") => false,
+            Some("@revoked") => true,
+            _ => continue,
+        };
+        let (Some(patterns), Some(algorithm), Some(blob)) =
+            (fields.next(), fields.next(), fields.next())
+        else {
+            continue;
+        };
+        let Ok(key) = PublicKey::from_openssh(&format!("{algorithm} {blob}")) else {
+            continue;
+        };
+        out.push(MarkedLine {
+            line: i + 1,
+            revoked,
+            patterns: patterns.to_string(),
+            key,
+        });
+    }
+    out
+}
+
+/// `*` and `?` wildcards, ASCII case-insensitive, no recursion.
+fn glob(pattern: &str, text: &str) -> bool {
+    let p = pattern.to_ascii_lowercase().into_bytes();
+    let t = text.to_ascii_lowercase().into_bytes();
+    let (mut pi, mut ti) = (0, 0);
+    let mut star: Option<(usize, usize)> = None;
+    while ti < t.len() {
+        match p.get(pi) {
+            Some(b'*') => {
+                star = Some((pi, ti));
+                pi += 1;
+            }
+            Some(&c) if c == b'?' || c == t[ti] => {
+                pi += 1;
+                ti += 1;
+            }
+            _ => match star {
+                Some((sp, st)) => {
+                    pi = sp + 1;
+                    ti = st + 1;
+                    star = Some((sp, st + 1));
+                }
+                None => return false,
+            },
+        }
+    }
+    p[pi..].iter().all(|&c| c == b'*')
+}
+
+/// OpenSSH's pattern list for the entries that are not hashed: a `!` entry
+/// that matches rules the line out; otherwise one plain match is enough.
+fn patterns_match(patterns: &str, host_port: &str) -> bool {
+    let mut matched = false;
+    for entry in patterns.split(',') {
+        if entry.starts_with("|1|") {
+            continue;
+        }
+        if let Some(negated) = entry.strip_prefix('!') {
+            if glob(negated, host_port) {
+                return false;
+            }
+        } else if glob(entry, host_port) {
+            matched = true;
+        }
+    }
+    matched
+}
+
+/// The marked lines that apply to `host:port`. Hashed (`|1|`) names are
+/// matched by russh's own matcher, so they behave as in `check`; everything
+/// else supports `[host]:port`, `*`, `?` and `!`.
+fn applicable(lines: Vec<MarkedLine>, host: &str, port: u16) -> Result<Vec<MarkedLine>, SshError> {
+    let host_port = if port == 22 {
+        host.to_string()
+    } else {
+        format!("[{host}]:{port}")
+    };
+    let mut hashed_hits = HashSet::new();
+    if lines.iter().any(|l| l.patterns.contains("|1|")) {
+        // A file shaped like known_hosts, with only the hashed marked lines
+        // (marker removed) at their own line numbers.
+        let last = lines.iter().map(|l| l.line).max().unwrap_or(0);
+        let mut text = vec![String::new(); last];
+        for l in lines.iter().filter(|l| l.patterns.contains("|1|")) {
+            text[l.line - 1] = format!(
+                "{} {}",
+                l.patterns,
+                l.key
+                    .to_openssh()
+                    .map_err(|e| SshError::KnownHosts(e.to_string()))?
+            );
+        }
+        let mut tmp =
+            tempfile::NamedTempFile::new().map_err(|e| SshError::KnownHosts(e.to_string()))?;
+        {
+            use std::io::Write;
+            tmp.write_all(text.join("\n").as_bytes())
+                .and_then(|()| tmp.flush())
+                .map_err(|e| SshError::KnownHosts(e.to_string()))?;
+        }
+        let hits = russh::keys::known_hosts::known_host_keys_path(host, port, tmp.path())
+            .map_err(|e| SshError::KnownHosts(e.to_string()))?;
+        hashed_hits.extend(hits.into_iter().map(|(line, _)| line));
+    }
+    Ok(lines
+        .into_iter()
+        .filter(|l| hashed_hits.contains(&l.line) || patterns_match(&l.patterns, &host_port))
+        .collect())
+}
+
+fn refuse(msg: impl Into<String>) -> SshError {
+    SshError::KnownHosts(msg.into())
+}
+
+/// Checks a host certificate for `host:port` against the `@cert-authority`
+/// and `@revoked` lines of the file at `path`.
+///
+/// `Trusted` only when a `@cert-authority` line for this host lists the key
+/// that signed the certificate, the signature verifies, the certificate is a
+/// host certificate valid at `now`, and `host` is one of its principals (an
+/// empty list is refused, never "any host"). `Unknown` when no matching
+/// `@cert-authority` line lists the signing key. A `@revoked` line for the CA
+/// or for the certificate's own key gives `Changed`. A certificate from a
+/// trusted CA that is expired, for another host, a user certificate or
+/// wrongly signed is an error: it is never offered for the user to trust.
+pub fn check_certificate(
+    path: &Path,
+    host: &str,
+    port: u16,
+    cert: &Certificate,
+    now: SystemTime,
+) -> Result<Verdict, SshError> {
+    let text = match std::fs::read_to_string(path) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Verdict::Unknown),
+        Err(e) => return Err(SshError::KnownHosts(e.to_string())),
+    };
+    let lines = applicable(marked_lines(&text), host, port)?;
+    let (ca, own) = (cert.signature_key(), cert.public_key());
+    if let Some(l) = lines
+        .iter()
+        .find(|l| l.revoked && (l.key.key_data() == ca || l.key.key_data() == own))
+    {
+        return Ok(Verdict::Changed { line: l.line });
+    }
+    let fingerprints: Vec<_> = lines
+        .iter()
+        .filter(|l| !l.revoked && l.key.key_data() == ca)
+        .map(|l| l.key.fingerprint(HashAlg::Sha256))
+        .collect();
+    if fingerprints.is_empty() {
+        return Ok(Verdict::Unknown);
+    }
+    let secs = now
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_err(|_| refuse("the system clock is before 1970"))?
+        .as_secs();
+    if cert.validate_at(secs, fingerprints.iter()).is_err() {
+        return Err(refuse(if secs < cert.valid_after() {
+            "the host certificate is not valid yet"
+        } else if secs >= cert.valid_before() {
+            "the host certificate has expired"
+        } else {
+            "the host certificate's signature is not valid"
+        }));
+    }
+    if cert.cert_type() != russh::keys::ssh_key::certificate::CertType::Host {
+        return Err(refuse("the certificate is not a host certificate"));
+    }
+    if !cert
+        .valid_principals()
+        .iter()
+        .any(|p| p.eq_ignore_ascii_case(host))
+    {
+        return Err(refuse(format!(
+            "the host certificate is not valid for {}",
+            host.escape_debug()
+        )));
+    }
+    Ok(Verdict::Trusted)
 }
 
 /// Rejects host names that could not be a real address and would mean
@@ -391,5 +592,242 @@ mod tests {
             entries(&dir.path().join("missing")).expect("missing").len(),
             0
         );
+    }
+
+    // --- host certificates ---
+
+    use russh::keys::ssh_key::certificate::{Builder, CertType};
+    use russh::keys::{Algorithm, PrivateKey};
+    use std::time::{Duration, UNIX_EPOCH};
+
+    const NOW: u64 = 1_800_000_000;
+
+    fn at(secs: u64) -> SystemTime {
+        UNIX_EPOCH + Duration::from_secs(secs)
+    }
+
+    fn new_key() -> PrivateKey {
+        PrivateKey::random(&mut rand::rng(), Algorithm::Ed25519).expect("key")
+    }
+
+    fn make_cert(
+        ca: &PrivateKey,
+        kind: CertType,
+        principals: &[&str],
+        after: u64,
+        before: u64,
+    ) -> Certificate {
+        let host = new_key();
+        let mut b =
+            Builder::new_with_random_nonce(&mut rand::rng(), host.public_key(), after, before)
+                .expect("builder");
+        b.cert_type(kind).expect("type");
+        b.key_id("test").expect("id");
+        if principals.is_empty() {
+            b.all_principals_valid().expect("all principals");
+        }
+        for p in principals {
+            b.valid_principal(*p).expect("principal");
+        }
+        b.sign(ca).expect("sign")
+    }
+
+    fn host_cert(ca: &PrivateKey, principals: &[&str]) -> Certificate {
+        make_cert(ca, CertType::Host, principals, NOW - 100, NOW + 100)
+    }
+
+    fn line(marker: &str, hosts: &str, key: &PrivateKey) -> String {
+        format!(
+            "{marker} {hosts} {}\n",
+            key.public_key().to_openssh().expect("openssh")
+        )
+    }
+
+    fn kh(content: &str) -> (tempfile::TempDir, PathBuf) {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("known_hosts");
+        std::fs::write(&path, content).expect("write");
+        (dir, path)
+    }
+
+    #[test]
+    fn host_cert_from_listed_ca_is_trusted() {
+        let ca = new_key();
+        let (_d, path) = kh(&line("@cert-authority", "web.corp", &ca));
+        let cert = host_cert(&ca, &["web.corp"]);
+        assert_eq!(
+            check_certificate(&path, "web.corp", 22, &cert, at(NOW)).ok(),
+            Some(Verdict::Trusted)
+        );
+        // DNS names are not case sensitive.
+        assert_eq!(
+            check_certificate(&path, "WEB.corp", 22, &cert, at(NOW)).ok(),
+            Some(Verdict::Trusted)
+        );
+    }
+
+    #[test]
+    fn host_cert_from_unlisted_ca_is_unknown() {
+        let (listed, other) = (new_key(), new_key());
+        let (_d, path) = kh(&line("@cert-authority", "*", &listed));
+        let cert = host_cert(&other, &["web.corp"]);
+        assert_eq!(
+            check_certificate(&path, "web.corp", 22, &cert, at(NOW)).ok(),
+            Some(Verdict::Unknown)
+        );
+        // No file, no CA lines, and a plain key line for the CA are all unknown.
+        let missing = path.with_file_name("missing");
+        assert_eq!(
+            check_certificate(&missing, "web.corp", 22, &cert, at(NOW)).ok(),
+            Some(Verdict::Unknown)
+        );
+        let (_d, plain) = kh(&line("", "web.corp", &other));
+        assert_eq!(
+            check_certificate(&plain, "web.corp", 22, &cert, at(NOW)).ok(),
+            Some(Verdict::Unknown)
+        );
+    }
+
+    #[test]
+    fn ca_line_for_another_host_does_not_trust() {
+        let ca = new_key();
+        let (_d, path) = kh(&line("@cert-authority", "*.other", &ca));
+        let cert = host_cert(&ca, &["web.corp"]);
+        assert_eq!(
+            check_certificate(&path, "web.corp", 22, &cert, at(NOW)).ok(),
+            Some(Verdict::Unknown)
+        );
+    }
+
+    #[test]
+    fn host_cert_for_other_host_is_refused() {
+        let ca = new_key();
+        let (_d, path) = kh(&line("@cert-authority", "*", &ca));
+        let cert = host_cert(&ca, &["db.corp"]);
+        assert!(check_certificate(&path, "web.corp", 22, &cert, at(NOW)).is_err());
+        // An empty principal list means nobody, not everybody.
+        let open = host_cert(&ca, &[]);
+        assert!(check_certificate(&path, "web.corp", 22, &open, at(NOW)).is_err());
+        // A wildcard principal is a literal name, not a pattern.
+        let star = host_cert(&ca, &["*"]);
+        assert!(check_certificate(&path, "web.corp", 22, &star, at(NOW)).is_err());
+    }
+
+    #[test]
+    fn expired_host_cert_is_refused() {
+        let ca = new_key();
+        let (_d, path) = kh(&line("@cert-authority", "*", &ca));
+        let cert = host_cert(&ca, &["web.corp"]);
+        assert!(check_certificate(&path, "web.corp", 22, &cert, at(NOW + 100)).is_err());
+        assert!(check_certificate(&path, "web.corp", 22, &cert, at(NOW - 101)).is_err());
+        assert_eq!(
+            check_certificate(&path, "web.corp", 22, &cert, at(NOW - 100)).ok(),
+            Some(Verdict::Trusted)
+        );
+        // A clock before 1970 is refused, not trusted.
+        assert!(check_certificate(
+            &path,
+            "web.corp",
+            22,
+            &cert,
+            UNIX_EPOCH - Duration::from_secs(1)
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn user_cert_presented_as_host_cert_is_refused() {
+        let ca = new_key();
+        let (_d, path) = kh(&line("@cert-authority", "*", &ca));
+        let cert = make_cert(&ca, CertType::User, &["web.corp"], NOW - 100, NOW + 100);
+        assert!(check_certificate(&path, "web.corp", 22, &cert, at(NOW)).is_err());
+    }
+
+    #[test]
+    fn revoked_ca_is_changed() {
+        let ca = new_key();
+        let content = format!(
+            "{}{}",
+            line("@cert-authority", "*", &ca),
+            line("@revoked", "*", &ca)
+        );
+        let (_d, path) = kh(&content);
+        let cert = host_cert(&ca, &["web.corp"]);
+        assert_eq!(
+            check_certificate(&path, "web.corp", 22, &cert, at(NOW)).ok(),
+            Some(Verdict::Changed { line: 2 })
+        );
+    }
+
+    #[test]
+    fn revoked_host_key_is_changed() {
+        let ca = new_key();
+        let cert = host_cert(&ca, &["web.corp"]);
+        let revoked = format!(
+            "@revoked web.corp {}\n",
+            PublicKey::from(cert.public_key().clone())
+                .to_openssh()
+                .expect("openssh")
+        );
+        let content = format!("{revoked}{}", line("@cert-authority", "*", &ca));
+        let (_d, path) = kh(&content);
+        assert_eq!(
+            check_certificate(&path, "web.corp", 22, &cert, at(NOW)).ok(),
+            Some(Verdict::Changed { line: 1 })
+        );
+    }
+
+    #[test]
+    fn host_patterns_wildcards_ports_hashes_and_negation() {
+        let ca = new_key();
+        let cert_for = |name: &str| host_cert(&ca, &[name]);
+        let trusted = |content: &str, host: &str, port: u16| {
+            let (_d, path) = kh(content);
+            check_certificate(&path, host, port, &cert_for(host), at(NOW)).ok()
+                == Some(Verdict::Trusted)
+        };
+        let l = |hosts: &str| line("@cert-authority", hosts, &ca);
+        assert!(trusted(&l("*.corp"), "web.corp", 22));
+        assert!(!trusted(&l("*.corp"), "web.other", 22));
+        assert!(trusted(&l("*.corp,!db.corp"), "web.corp", 22));
+        assert!(!trusted(&l("*.corp,!db.corp"), "db.corp", 22));
+        assert!(trusted(&l("[web.corp]:2222"), "web.corp", 2222));
+        assert!(!trusted(&l("[web.corp]:2222"), "web.corp", 22));
+        assert!(!trusted(&l("web.corp"), "web.corp", 2222));
+        assert!(trusted(&l("[*.corp]:2222"), "web.corp", 2222));
+        assert!(trusted(&l("WEB.corp"), "web.corp", 22));
+        // A hashed name (this one is example.com), and hashed next to plain.
+        let hashed = "|1|O33ESRMWPVkMYIwJ1Uw+n877jTo=|nuuC5vEqXlEZ/8BXQR7m619W6Ak=";
+        assert!(trusted(&l(hashed), "example.com", 22));
+        assert!(!trusted(&l(hashed), "example.org", 22));
+        let both = format!("# c\n{}{}", l("a.corp"), l(hashed));
+        assert!(trusted(&both, "example.com", 22));
+        assert!(trusted(&both, "a.corp", 22));
+        assert!(!trusted(&both, "b.corp", 22));
+    }
+
+    #[test]
+    fn hostile_known_hosts_lines_are_skipped() {
+        let ca = new_key();
+        let content = format!(
+            "@cert-authority\n@cert-authority *\n@cert-authority * ssh-ed25519\n\
+             @cert-authority * ssh-ed25519 !!!!\n@bogus * {KEY_A}\n|1|bad|bad {KEY_A}\n{}",
+            line("@cert-authority", "web.corp", &ca)
+        );
+        let (_d, path) = kh(&content);
+        let cert = host_cert(&ca, &["web.corp"]);
+        assert_eq!(
+            check_certificate(&path, "web.corp", 22, &cert, at(NOW)).ok(),
+            Some(Verdict::Trusted)
+        );
+    }
+
+    #[test]
+    fn glob_matches_like_openssh() {
+        assert!(glob("*", ""));
+        assert!(glob("a*b*c", "aXXbYYc"));
+        assert!(!glob("a*b*c", "aXXbYY"));
+        assert!(glob("a?c", "abc") && !glob("a?c", "ac"));
+        assert!(!glob("", "x") && glob("", ""));
     }
 }

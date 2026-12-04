@@ -113,6 +113,12 @@ fn skip(reason: &str) -> Option<Sshd> {
 
 /// Starts sshd, or returns None (skip) when OpenSSH is not available.
 fn start_sshd() -> Option<Sshd> {
+    start_sshd_with(false)
+}
+
+/// Like [`start_sshd`]; with `host_cert` the server presents a host
+/// certificate for 127.0.0.1 and localhost signed by `host_ca`.
+fn start_sshd_with(host_cert: bool) -> Option<Sshd> {
     if cfg!(windows) {
         return skip("sshd tests do not run on Windows");
     }
@@ -132,6 +138,29 @@ fn start_sshd() -> Option<Sshd> {
     keygen(&d.join("encrypted_key"), "s3cret");
     keygen(&d.join("other_key"), "");
     keygen(&d.join("ca_key"), "");
+    keygen(&d.join("host_ca"), "");
+    let mut host_cert_line = String::new();
+    if host_cert {
+        let status = Command::new("ssh-keygen")
+            .args([
+                "-q",
+                "-I",
+                "setu-test-host",
+                "-h",
+                "-n",
+                "127.0.0.1,localhost",
+            ])
+            .arg("-s")
+            .arg(d.join("host_ca"))
+            .arg(d.join("host_key.pub"))
+            .status()
+            .expect("sign host key");
+        assert!(status.success(), "ssh-keygen -s failed");
+        host_cert_line = format!(
+            "HostCertificate {}\n",
+            d.join("host_key-cert.pub").display()
+        );
+    }
     let authorized = [
         std::fs::read_to_string(d.join("user_key.pub")).expect("pub"),
         std::fs::read_to_string(d.join("encrypted_key.pub")).expect("pub"),
@@ -142,7 +171,7 @@ fn start_sshd() -> Option<Sshd> {
     let port = free_port();
     let config = format!(
         "Port {port}\nListenAddress 127.0.0.1\nHostKey {host}\nAuthorizedKeysFile {auth}\n\
-         PidFile {pid}\nStrictModes no\nUsePAM no\nPasswordAuthentication no\n\
+         PidFile {pid}\n{host_cert_line}StrictModes no\nUsePAM no\nPasswordAuthentication no\n\
          KbdInteractiveAuthentication no\nPubkeyAuthentication yes\nPermitRootLogin yes\n\
          TrustedUserCAKeys {ca}\nAllowTcpForwarding yes\nSubsystem sftp internal-sftp\nLogLevel ERROR\n",
         ca = d.join("ca_key.pub").display(),
@@ -1071,4 +1100,59 @@ async fn certificate_auth_refused_for_other_principal() {
         Err(SshError::AuthFailed { tried, .. }) => assert_eq!(tried, vec!["certificate"]),
         other => panic!("expected AuthFailed, got {other:?}"),
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn host_certificate_is_trusted_through_a_cert_authority_line() {
+    let sshd = match start_sshd_with(true) {
+        Some(s) => s,
+        None => return,
+    };
+    // Without a @cert-authority line the certificate is just an unknown key.
+    match connect(&sshd.opts()).await {
+        Err(SshError::UnknownHostKey { key }) => assert_eq!(key.fingerprint, sshd.fingerprint()),
+        other => panic!("expected UnknownHostKey, got {other:?}"),
+    }
+    // A line for some other CA does not help either.
+    let other = std::fs::read_to_string(sshd.path("ca_key.pub")).expect("pub");
+    std::fs::write(
+        sshd.path("known_hosts"),
+        format!("@cert-authority [127.0.0.1]:{} {other}", sshd.port),
+    )
+    .expect("write");
+    assert!(matches!(
+        connect(&sshd.opts()).await,
+        Err(SshError::UnknownHostKey { .. })
+    ));
+
+    // With the right CA it connects, and nothing is added to known_hosts.
+    let ca = std::fs::read_to_string(sshd.path("host_ca.pub")).expect("pub");
+    let line = format!("@cert-authority [127.0.0.1]:{} {ca}", sshd.port);
+    std::fs::write(sshd.path("known_hosts"), &line).expect("write");
+    let client = connect(&sshd.opts()).await.expect("connect");
+    let (out, _) = client.exec("echo cert-ok").await.expect("exec");
+    assert_eq!(String::from_utf8_lossy(&out), "cert-ok\n");
+    client.disconnect().await.expect("disconnect");
+    assert_eq!(
+        std::fs::read_to_string(sshd.path("known_hosts")).expect("read"),
+        line
+    );
+
+    // Revoking the CA stops it, as a changed key.
+    std::fs::write(sshd.path("known_hosts"), format!("{line}@revoked * {ca}")).expect("write");
+    assert!(matches!(
+        connect(&sshd.opts()).await,
+        Err(SshError::HostKeyChanged { .. })
+    ));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn host_with_a_certificate_can_still_be_trusted_by_its_key() {
+    let sshd = match start_sshd_with(true) {
+        Some(s) => s,
+        None => return,
+    };
+    sshd.trust().await;
+    let client = connect(&sshd.opts()).await.expect("connect");
+    client.disconnect().await.expect("disconnect");
 }
