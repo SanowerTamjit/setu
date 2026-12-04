@@ -89,7 +89,7 @@ impl Runtime {
     }
 }
 
-fn sudo(use_sudo: bool) -> &'static str {
+pub(crate) fn sudo(use_sudo: bool) -> &'static str {
     // -n: fail at once instead of asking for a password Setu would never send.
     if use_sudo {
         "sudo -n "
@@ -627,6 +627,31 @@ pub fn action_command(
     ))
 }
 
+/// Shells Setu opens inside a container: `sh` is in nearly every image
+/// that has a shell at all.
+pub const SHELLS: [&str; 3] = ["sh", "bash", "ash"];
+
+/// The command that opens a shell inside a running container, run in a
+/// PTY. The shell must be one of [`SHELLS`] and the name passes
+/// [`check_container`]; `--` ends the options before the name.
+pub fn shell_command(
+    runtime: Runtime,
+    container: &str,
+    shell: &str,
+    use_sudo: bool,
+) -> Result<String, String> {
+    let c = check_container(container)?;
+    let shell = SHELLS
+        .into_iter()
+        .find(|s| *s == shell)
+        .ok_or_else(|| format!("{:?} is not a shell Setu opens", field(shell, 20)))?;
+    Ok(format!(
+        "{}{} exec -it -- {c} {shell}",
+        sudo(use_sudo),
+        runtime.binary()
+    ))
+}
+
 /// What a change did.
 pub fn action_result(
     command: String,
@@ -931,6 +956,30 @@ mod tests {
         let list = list_command(true);
         assert!(list.contains("sudo -n \"$r\" ps -a"));
         assert!(!list_command(false).contains("sudo"));
+    }
+
+    #[test]
+    fn shell_commands_are_exact_and_checked() {
+        assert_eq!(
+            shell_command(Runtime::Docker, "web", "sh", false).as_deref(),
+            Ok("docker exec -it -- web sh")
+        );
+        assert_eq!(
+            shell_command(Runtime::Podman, "/db", "bash", true).as_deref(),
+            Ok("sudo -n podman exec -it -- db bash")
+        );
+        for bad_shell in ["zsh", "sh -c id", "/bin/sh", "sh;id", ""] {
+            assert!(
+                shell_command(Runtime::Docker, "web", bad_shell, false).is_err(),
+                "{bad_shell:?}"
+            );
+        }
+        for bad in ["web;id", "-u root", "$(id)", "a b"] {
+            assert!(
+                shell_command(Runtime::Docker, bad, "sh", false).is_err(),
+                "{bad:?}"
+            );
+        }
     }
 
     #[test]

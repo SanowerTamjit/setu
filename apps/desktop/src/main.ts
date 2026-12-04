@@ -7,7 +7,7 @@ import { FilesTab } from "./files-tab";
 import type { Tab } from "./tab";
 import { openSshDialog, setDefaultUser, type DialogOptions } from "./ssh-dialog";
 import { HostsPanel } from "./hosts-panel";
-import { vaultStatus, type Host, type VaultStatus } from "./ipc";
+import { vaultStatus, type ContainerRuntime, type ContainerShell, type Host, type VaultStatus } from "./ipc";
 import { onVaultChange, openVaultDialog } from "./vault-dialog";
 import { listen } from "@tauri-apps/api/event";
 import { command, registerCommand, registerProvider, runCommand, type Command } from "./commands";
@@ -305,6 +305,28 @@ async function newSshTab(options: DialogOptions = {}, label?: string, then?: (ta
   active?.focus();
 }
 
+/** Opens a shell inside a container in a new tab; the tab goes away if it fails. */
+async function containerShellTab(host: string, runtime: ContainerRuntime, container: string, shell: ContainerShell, sudo: boolean) {
+  const tab = createPaneTab();
+  const previous = active;
+  tabs.push(tab);
+  activate(tab);
+  try {
+    await tab.focused.startContainerShell(host, runtime, container, shell, sudo);
+    tab.title = tab.focused.title;
+    renderTabs();
+    renderStatus();
+    tab.focused.focus();
+  } catch (err) {
+    tabs.splice(tabs.indexOf(tab), 1);
+    await tab.dispose();
+    active = null;
+    if (previous) activate(previous);
+    renderTabs();
+    throw err;
+  }
+}
+
 /** Connects to a saved host, asking only for what the host file can't hold. */
 function connectHost(host: Host, then?: (tab: TerminalTab) => void) {
   const authKind = ({ auto: "default", agent: "agent", key: "keyFile", password: "password" } as const)[host.auth ?? "auto"];
@@ -412,7 +434,7 @@ const monitorEl = document.getElementById("monitor")!;
 const monitor = new MonitorView(monitorEl, { hosts: () => hostsPanel.hosts, showHosts: () => showView("hosts"), autostart: isMainWindow && enabled("monitoring") });
 
 const serverEl = document.getElementById("server")!;
-const server = new ServerView(serverEl, { hosts: () => hostsPanel.hosts, showHosts: () => showView("hosts") });
+const server = new ServerView(serverEl, { hosts: () => hostsPanel.hosts, showHosts: () => showView("hosts"), openContainerShell: containerShellTab });
 
 const problemsEl = document.getElementById("problems")!;
 const problems = new ProblemsView(problemsEl, {

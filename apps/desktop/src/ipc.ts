@@ -1018,6 +1018,28 @@ export interface ContainerStats {
 /** CPU and memory of every running container, read once. Read-only. */
 export const serverContainerStats = (host: string, runtime: ContainerRuntime, sudo: boolean) =>
   invoke<ContainerStats>("server_container_stats", { host, runtime, sudo });
+export type ContainerShell = "sh" | "bash" | "ash";
+/** The exact command a container shell would run; nothing runs. */
+export const serverContainerShellCommand = (runtime: ContainerRuntime, container: string, shell: ContainerShell, sudo: boolean) =>
+  invoke<string>("server_container_shell_command", { runtime, container, shell, sudo });
+/** Opens a shell inside a running container as a terminal session. */
+export function serverContainerShell(
+  host: string,
+  runtime: ContainerRuntime,
+  container: string,
+  shell: ContainerShell,
+  sudo: boolean,
+  cols: number,
+  rows: number,
+  onOutput: (data: Uint8Array) => void,
+  onExit: (code: number) => void,
+): Promise<number> {
+  const output = new Channel<ArrayBuffer | number[]>();
+  output.onmessage = (msg) => onOutput(msg instanceof ArrayBuffer ? new Uint8Array(msg) : Uint8Array.from(msg));
+  const exit = new Channel<number>();
+  exit.onmessage = onExit;
+  return invoke<number>("server_container_shell", { host, runtime, container, shell, sudo, cols, rows, onOutput: output, onExit: exit });
+}
 export const serverContainerLogs = (host: string, runtime: ContainerRuntime, container: string, lines: number, sudo: boolean) =>
   invoke<ServiceLogs>("server_container_logs", { host, runtime, container, lines, sudo });
 /** The exact command a container change would run; nothing runs. */
@@ -1025,6 +1047,35 @@ export const serverContainerCommand = (action: ContainerAction, runtime: Contain
   invoke<string>("server_container_command", { action, runtime, container, sudo });
 export const serverContainerAction = (host: string, action: ContainerAction, runtime: ContainerRuntime, container: string, sudo: boolean) =>
   invoke<ActionResult>("server_container_action", { host, action, runtime, container, sudo });
+
+export type ImageAction = "remove" | "prune-dangling";
+
+export interface Image {
+  /** The full id, 64 hex digits. */
+  id: string;
+  repository: string | null;
+  tag: string | null;
+  /** The runtime's words, like "187MB". */
+  size: string;
+  created: string;
+  /** Names of the containers (running or not) that use it. */
+  usedBy: string[];
+  /** Untagged and used by no container. */
+  dangling: boolean;
+}
+
+export interface ImageList {
+  images: Image[];
+  truncated: boolean;
+}
+
+/** The images on a host and which containers use each. Read-only. */
+export const serverImages = (host: string, runtime: ContainerRuntime, sudo: boolean) => invoke<ImageList>("server_images", { host, runtime, sudo });
+/** The exact command an image clean-up would run; nothing runs. */
+export const serverImageCommand = (action: ImageAction, runtime: ContainerRuntime, image: string | null, sudo: boolean) =>
+  invoke<string>("server_image_command", { action, runtime, image, sudo });
+export const serverImageAction = (host: string, action: ImageAction, runtime: ContainerRuntime, image: string | null, sudo: boolean) =>
+  invoke<ActionResult>("server_image_action", { host, action, runtime, image, sudo });
 
 export interface Process {
   pid: number;
