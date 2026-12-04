@@ -82,6 +82,8 @@ let note: { kind: "info" | "error"; text: string } | null = null;
 registerSettingsSection({
   id: "prompts",
   title: "Prompts",
+  // Prompt themes change this computer's terminals; not in the web build.
+  desktopOnly: true,
   render(body, rerender) {
     if (!promptThemesOn()) {
       const on = el("button", { type: "button" }, "Turn on prompt themes");

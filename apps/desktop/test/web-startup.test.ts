@@ -27,8 +27,9 @@ describe("web startup", () => {
   it("importing_modules_does_not_touch_the_transport_on_web", async () => {
     vi.stubEnv("VITE_SETU_PLATFORM", "web");
     vi.resetModules();
+    // A module that throws while it is imported fails this test.
     for (const m of ["../src/updates", "../src/packs", "../src/settings", "../src/session", "../src/features"]) {
-      await import(m).catch(() => {});
+      await import(m);
     }
     expect(listen).not.toHaveBeenCalled();
     expect(invoke).not.toHaveBeenCalled();
@@ -36,12 +37,26 @@ describe("web startup", () => {
     expect(() => setTransport({ call: vi.fn(), stream: vi.fn(), listen: vi.fn() })).not.toThrow();
   });
 
+  // Enough of a button for bindStatusButton in Node (no DOM here).
+  const fakeButton = () => ({ hidden: false, textContent: "", title: "", onclick: null }) as unknown as HTMLButtonElement;
+
   it("binding_the_update_button_does_not_listen_on_web", async () => {
     vi.stubEnv("VITE_SETU_PLATFORM", "web");
     vi.resetModules();
-    const { startDailyChecks } = await import("../src/updates");
-    expect(typeof startDailyChecks).toBe("function");
+    const { bindStatusButton } = await import("../src/updates");
+    const button = fakeButton();
+    bindStatusButton(button);
     expect(listen).not.toHaveBeenCalled();
+    expect(invoke).not.toHaveBeenCalled();
+    expect(button.hidden).toBe(true);
+  });
+
+  it("binding_the_update_button_listens_for_progress_on_desktop", async () => {
+    // The check above would pass for nothing if binding never listened.
+    vi.resetModules();
+    const { bindStatusButton } = await import("../src/updates");
+    bindStatusButton(fakeButton());
+    expect(listen).toHaveBeenCalledWith("update-progress", expect.any(Function));
   });
 
   it("local_panes_are_not_restored_on_web", async () => {
