@@ -973,7 +973,7 @@ mod tests {
         let info = HostKeyInfo::new("web.corp", 22, &key(KEY_A));
         match trust(&path, &info) {
             Err(SshError::HostKeyRevoked { line, .. }) => assert_eq!(line, 1),
-            other => panic!("expected HostKeyRevoked, got {other:?}"),
+            _ => panic!("expected HostKeyRevoked"),
         }
         assert_eq!(std::fs::read_to_string(&path).expect("read"), content);
     }
@@ -996,8 +996,11 @@ mod tests {
         b.critical_option("force-command", "true").expect("option");
         let cert = b.sign(&ca).expect("sign");
         match check_certificate(&path, "web.corp", 22, &cert, at(NOW)) {
-            Err(SshError::KnownHosts(msg)) => assert!(msg.contains("critical options"), "{msg}"),
-            other => panic!("expected a refusal, got {other:?}"),
+            Err(SshError::KnownHosts(msg)) => assert!(
+                msg.contains("critical options"),
+                "expected the critical options reason"
+            ),
+            _ => panic!("expected a refusal"),
         }
     }
 }

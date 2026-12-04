@@ -1096,7 +1096,7 @@ async fn certificate_auth_refused_for_other_principal() {
     opts.auth = vec![Auth::Certificate { key, cert }];
     match connect(&opts).await {
         Err(SshError::AuthFailed { tried, .. }) => assert_eq!(tried, vec!["certificate"]),
-        other => panic!("expected AuthFailed, got {other:?}"),
+        _ => panic!("expected AuthFailed"),
     }
 }
 
@@ -1109,7 +1109,7 @@ async fn host_certificate_is_trusted_through_a_cert_authority_line() {
     // Without a @cert-authority line the certificate is just an unknown key.
     match connect(&sshd.opts()).await {
         Err(SshError::UnknownHostKey { key }) => assert_eq!(key.fingerprint, sshd.fingerprint()),
-        other => panic!("expected UnknownHostKey, got {other:?}"),
+        _ => panic!("expected UnknownHostKey"),
     }
     // A line for some other CA does not help either.
     let other = std::fs::read_to_string(sshd.path("ca_key.pub")).expect("pub");
@@ -1140,7 +1140,7 @@ async fn host_certificate_is_trusted_through_a_cert_authority_line() {
     std::fs::write(sshd.path("known_hosts"), format!("{line}@revoked * {ca}")).expect("write");
     match connect(&sshd.opts()).await {
         Err(SshError::HostKeyRevoked { line, .. }) => assert_eq!(line, 2),
-        other => panic!("expected HostKeyRevoked, got {other:?}"),
+        _ => panic!("expected HostKeyRevoked"),
     }
 }
 
@@ -1167,8 +1167,11 @@ async fn invalid_host_certificate_falls_back_to_a_pinned_key_only() {
     std::fs::write(sshd.path("known_hosts"), &ca_line).expect("write");
     // No pinned key: refused with the reason, not offered for trust.
     match connect(&sshd.opts()).await {
-        Err(SshError::KnownHosts(msg)) => assert!(msg.contains("not valid for"), "{msg}"),
-        other => panic!("expected a refusal, got {other:?}"),
+        Err(SshError::KnownHosts(msg)) => assert!(
+            msg.contains("not valid for"),
+            "expected the not-valid-for reason"
+        ),
+        _ => panic!("expected a refusal"),
     }
     // The user pinned the host's key: it connects, like OpenSSH.
     let key = std::fs::read_to_string(sshd.path("host_key.pub")).expect("pub");
@@ -1208,7 +1211,7 @@ async fn revoked_plain_host_key_is_refused_pinned_or_not() {
             assert_eq!(line, 1);
             key
         }
-        other => panic!("expected HostKeyRevoked, got {other:?}"),
+        _ => panic!("expected HostKeyRevoked"),
     };
     // Trusting it anyway (a stale dialog, say) is refused and writes nothing.
     assert!(matches!(
@@ -1227,7 +1230,7 @@ async fn revoked_plain_host_key_is_refused_pinned_or_not() {
     .expect("write");
     match connect(&sshd.opts()).await {
         Err(SshError::HostKeyRevoked { line, .. }) => assert_eq!(line, 2),
-        other => panic!("expected HostKeyRevoked, got {other:?}"),
+        _ => panic!("expected HostKeyRevoked"),
     }
 }
 
