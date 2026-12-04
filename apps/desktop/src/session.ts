@@ -121,6 +121,30 @@ export async function loadSession(): Promise<Session | null> {
   }
 }
 
+function withoutLocal(n: SavedNode): SavedNode | null {
+  if ("pane" in n) return n.pane.kind === "local" ? null : n;
+  const a = withoutLocal(n.a);
+  const b = withoutLocal(n.b);
+  if (a && b) return { ...n, a, b };
+  return a ?? b;
+}
+
+/**
+ * The web build has no local shells: drops local panes (and tabs left empty)
+ * from a saved session, or returns null when nothing is left to restore.
+ */
+export function withoutLocalPanes(session: Session): Session | null {
+  const tabs: SavedTab[] = [];
+  let active = 0;
+  session.tabs.forEach((t, i) => {
+    const layout = withoutLocal(t.layout);
+    if (!layout) return;
+    if (i === session.active) active = tabs.length;
+    tabs.push({ layout, focused: 0 });
+  });
+  return tabs.length === 0 ? null : { ...session, tabs, active };
+}
+
 let timer: number | undefined;
 let pending: (() => Session) | null = null;
 

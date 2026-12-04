@@ -48,7 +48,7 @@ import { loadSettings, onSettingsChange, settings, updateSettings, type LayoutNa
 import { applyTheme, THEMES } from "./themes";
 import { LAYOUTS } from "./layouts";
 import { Studio, type SessionInfo } from "./studio";
-import { dialogValues, describe, flushSave, loadSession, scheduleSave, SESSION_VERSION, type SavedPane, type SavedTab, type Session } from "./session";
+import { dialogValues, describe, flushSave, loadSession, scheduleSave, SESSION_VERSION, withoutLocalPanes, type SavedPane, type SavedTab, type Session } from "./session";
 
 const tabsEl = document.getElementById("tabs")!;
 const terminalsEl = document.getElementById("terminals")!;
@@ -836,7 +836,7 @@ statusVault.onclick = async () => {
   await openVaultDialog();
   active?.focus();
 };
-if (!isWeb()) void transport().listen<VaultStatus>("vault-status", renderVault);
+
 
 const SIDEBAR_KEY = "setu.sidebar";
 function setSidebar(open: boolean) {
@@ -1047,7 +1047,7 @@ for (const c of [
     title: "Open work memory and suggestions",
     category: "View",
     keywords: "history automate repeated routine suggestions snippets ai",
-    when: () => enabled("workflows") && enabled("workMemory"),
+    when: () => !isWeb() && enabled("workflows") && enabled("workMemory"),
     run: () => {
       showView("workflows");
       workflows.setMode("memory");
@@ -1059,7 +1059,7 @@ for (const c of [
     title: "Pause or resume remembering commands",
     category: "Work memory",
     keywords: "record history privacy",
-    when: () => enabled("workMemory"),
+    when: () => !isWeb() && enabled("workMemory"),
     run: async () => {
       const v = await memoryView();
       await memorySettings({ ...v.settings, recording: !v.settings.recording });
@@ -1147,6 +1147,7 @@ registerCommand({
   title: "Prompt themes and colour schemes",
   category: "Settings",
   keywords: "powerlevel10k p10k starship oh my posh oh my zsh itermcolors windows terminal alacritty base16 import scheme",
+  when: () => !isWeb(),
   run: () => openSettings("prompts").then(() => active?.focus()),
 });
 registerProvider(() =>
@@ -1355,6 +1356,8 @@ function restoreSession(session: Session) {
     const groups = new Map<number, object>();
     const tab: PaneTab = createPaneTab(saved, (pane, s) => {
       if (s.kind === "local") {
+        // Never on the web: there is no local shell to start.
+        if (isWeb()) return;
         void pane.start(s.shellId).catch((err) => {
           pane.term.write(`\x1b[31mCould not start the shell: ${String(err)}\x1b[0m\r\n`);
         });
@@ -1412,7 +1415,10 @@ async function boot() {
   }
   setSidebar(sidebar !== "closed");
   void hostsPanel.reload();
-  if (!isWeb()) void vaultStatus().then(renderVault);
+  if (!isWeb()) {
+    void vaultStatus().then(renderVault);
+    void transport().listen<VaultStatus>("vault-status", renderVault);
+  }
   statusVersion.textContent = `Setu ${info.edition ? info.edition + " " : ""}${info.version} · ${info.os}`;
   void registerExtensionPanel();
   applyKeymap();
@@ -1433,7 +1439,8 @@ async function boot() {
     renderTabs();
     return;
   }
-  const session = isMainWindow ? await loadSession() : null;
+  const loaded = isMainWindow ? await loadSession() : null;
+  const session = loaded && isWeb() ? withoutLocalPanes(loaded) : loaded;
   if (session) {
     restoreSession(session);
   } else if (!isWeb()) {

@@ -1,6 +1,8 @@
+// @ts-expect-error plain ESM helper without types
+import { makeTree, removeTree } from "./helpers/tmp-tree.mjs";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plain ESM script without types
-import { checkHtml, checkJs, checkText, INERT_URLS } from "../scripts/check-web-bundle.mjs";
+import { checkDir, checkHtml, checkJs, checkText, INERT_URLS } from "../scripts/check-web-bundle.mjs";
 
 const GOOD_HTML = `<!doctype html><html><head><meta charset="UTF-8"><script type="module" crossorigin src="/assets/index-abc.js"></script><link rel="stylesheet" href="/assets/index-abc.css"></head><body><div id="app"></div></body></html>`;
 
@@ -24,7 +26,7 @@ describe("web bundle checker", () => {
   it("rejects_http_and_https_origins_in_any_file", () => {
     expect(checkText("a.js", `fetch("https://example.com/x")`).length).toBe(1);
     expect(checkText("a.css", `@font-face{src:url(http://x.test/f.woff2)}`).length).toBe(1);
-    expect(checkText("a.js", `const s = "no urls here"; const w = "ws://localhost"`)).toEqual([]);
+    expect(checkText("a.js", `const s = "no urls here"; const w = "localhost"`)).toEqual([]);
   });
 
   it("allows_only_the_listed_inert_url_strings", () => {
@@ -41,5 +43,50 @@ describe("web bundle checker", () => {
   it("rejects_code_that_builds_script_from_strings", () => {
     expect(checkJs("a.js", `new Function("return 1")`).length).toBe(1);
     expect(checkJs("a.js", `const x = 1 + 2;`)).toEqual([]);
+  });
+});
+
+describe("web bundle checker, more schemes", () => {
+  it("rejects_websocket_protocol_relative_and_javascript_urls", () => {
+    expect(checkText("a.js", `new WebSocket("wss://x.test/ws")`).length).toBe(1);
+    expect(checkText("a.js", `new WebSocket("ws://x.test/ws")`).length).toBe(1);
+    expect(checkText("a.js", `import("//cdn.test/x.js")`).length).toBe(1);
+    expect(checkText("a.css", `a{background:url(//cdn.test/i.png)}`).length).toBe(1);
+    expect(checkText("a.html", `<img src=//cdn.test/i.png>`).length).toBe(1);
+    expect(checkText("a.js", `a.href = "javascript:alert(1)"`).length).toBe(1);
+    expect(checkText("a.js", `// a comment\nconst r = a / b // c\nconst p = "a//b"`)).toEqual([]);
+  });
+});
+
+describe("checkDir", () => {
+  const make = (files: Record<string, string>): string => makeTree(files);
+
+  it("accepts_a_clean_bundle", () => {
+    const dir = make({ "index.html": GOOD_HTML, "assets/a.js": `console.log(1)`, "assets/deep/b.css": `a{color:red}` });
+    try {
+      expect(checkDir(dir)).toEqual([]);
+    } finally {
+      removeTree(dir);
+    }
+  });
+
+  it("finds_problems_in_nested_files", () => {
+    const dir = make({
+      "index.html": `<script>x()</script>`,
+      "assets/a.js": `fetch("https://evil.test/x")`,
+      "assets/deep/b.css": `a{background:url(data:image/png;base64,AA)}`,
+      "assets/deep/page.html": `<p onclick="x()">`,
+      "assets/font.woff2": `https://ignored.test`,
+    });
+    try {
+      const out: string[] = checkDir(dir);
+      expect(out.some((p) => p.startsWith("index.html"))).toBe(true);
+      expect(out.some((p) => p.includes("assets/a.js") && p.includes("evil.test"))).toBe(true);
+      expect(out.some((p) => p.includes("assets/deep/b.css"))).toBe(true);
+      expect(out.some((p) => p.includes("assets/deep/page.html"))).toBe(true);
+      expect(out.some((p) => p.includes("font.woff2"))).toBe(false);
+    } finally {
+      removeTree(dir);
+    }
   });
 });

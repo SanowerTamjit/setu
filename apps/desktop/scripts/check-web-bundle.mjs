@@ -44,6 +44,10 @@ export function checkText(name, text) {
   for (const m of text.matchAll(/https?:\/\/[^\s"'`)<>\\]+/gi)) {
     if (!INERT_URLS.has(m[0])) problems.push(`${name}: external URL ${m[0]}`);
   }
+  for (const m of text.matchAll(/\b(?:wss?):\/\/[^\s"'`)<>\\]+/gi)) problems.push(`${name}: WebSocket URL ${m[0]}`);
+  // Protocol-relative URLs: "//host/path" in a string or url(), not a comment or a regex.
+  for (const m of text.matchAll(/(?:["'`(]|=)\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+[^\s"'`)<>\\]*/gi)) problems.push(`${name}: protocol-relative URL ${m[0].slice(1)}`);
+  if (/javascript:/i.test(text)) problems.push(`${name}: javascript: string`);
   if (/url\(\s*["']?data:/i.test(text) || (/\.html?$/.test(name) && /=\s*["']data:/i.test(text))) problems.push(`${name}: data: URL`);
   return problems;
 }

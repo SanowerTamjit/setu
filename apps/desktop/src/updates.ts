@@ -7,7 +7,7 @@
 
 import { transport } from "./transport";
 import { confirmDialog, el, errorText } from "./dom";
-import { enabled } from "./features";
+import { enabled, isWeb } from "./features";
 import { updateCheck, updateInstall, updateRestart, updateStatus, type UpdateInfo, type UpdateInstalled, type UpdateProgress, type UpdateStatus } from "./ipc";
 import { openSettings, registerSettingsSection } from "./settings-dialog";
 import { settings, updateSettings } from "./settings";
@@ -94,16 +94,23 @@ function skip() {
   changed();
 }
 
-void transport().listen<UpdateProgress>("update-progress", (progress) => {
-  if (phase.kind !== "downloading") return;
-  phase = { kind: "downloading", progress };
-  changed();
-});
+let progressBound = false;
+/** Listens for download progress; once, from `bindStatusButton`, so importing this module never touches the transport. */
+function bindProgress() {
+  if (progressBound || isWeb()) return;
+  progressBound = true;
+  void transport().listen<UpdateProgress>("update-progress", (progress) => {
+    if (phase.kind !== "downloading") return;
+    phase = { kind: "downloading", progress };
+    changed();
+  });
+}
 
 // ---- Status bar ----------------------------------------------------------
 
 /** Shows "Update available" in the status bar while there is one to announce. */
 export function bindStatusButton(button: HTMLButtonElement) {
+  bindProgress();
   const render = () => {
     const show = enabled("updates") && (phase.kind === "installed" ? !phase.result.savedTo : shouldAnnounce(found, settings().updateSkipped));
     button.hidden = !show;
