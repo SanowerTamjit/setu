@@ -7,7 +7,7 @@ Setu is built in five phases. Each phase closes with a **gate** that must pass b
 | P0 | Foundation | Repo, CI, community files, shell decision recorded |
 | P1 | MVP (done) | A new user connects to a real host, opens tabs and uploads a file in under 2 minutes, on macOS, Linux and Windows |
 | **P2** | **Public 1.0 (current: all nine steps built, 1.0 waits on signed builds)** | Stable releases, package format v1, tunnels, server management, basic monitoring, AI assistant (opt-in) |
-| **P3** | **Enterprise beta (planned, step 1 built)** | Containers/Kubernetes, cloud, role workspaces, agents (levels 0–2) |
+| **P3** | **Enterprise beta (planned, steps 1-2 built)** | Containers/Kubernetes, cloud, role workspaces, agents (levels 0–2) |
 | P4 | Enterprise GA | Governance features (Enterprise edition, separate repo) |
 
 Setu is currently maintained part-time, so the dates are intentionally left out. Progress is tracked in pull requests and the milestone for each phase.
@@ -17,7 +17,7 @@ Setu is currently maintained part-time, so the dates are intentionally left out.
 - **Phase 1 (MVP) is done**, with more than its core scope (see [below](#also-delivered-in-p1)).
 - **Phase 2 (Public 1.0): all nine steps are built and on `master`.** [Setu 0.1.0](https://github.com/SanowerTamjit/setu/releases/tag/v0.1.0), the first versioned release, came out on 1 December 2026 with steps 1 to 8; step 9 (stable channel and auto-update) landed the day after.
 - **What 1.0 still needs** is listed in [The road to 1.0](#the-road-to-10): signed builds and the update signing key.
-- **Phase 3 is planned** ([below](#phase-3-containers-kubernetes-and-reach)). Step 1, containers over SSH, is built ([#74](https://github.com/SanowerTamjit/setu/pull/74)); step 2 is next.
+- **Phase 3 is planned** ([below](#phase-3-containers-kubernetes-and-reach)). Steps 1 and 2 are built: containers over SSH ([#74](https://github.com/SanowerTamjit/setu/pull/74)), then Compose groups, live stats, images and a shell inside a container ([#75](https://github.com/SanowerTamjit/setu/pull/75)-[#79](https://github.com/SanowerTamjit/setu/pull/79)). Step 3, Kubernetes read-only, is next.
 
 ## Phase 3: containers, Kubernetes and reach
 
@@ -33,7 +33,7 @@ The same principles hold as in Phase 2:
 | # | Deliverable | Module | Status |
 | --- | --- | --- | --- |
 | 1 | **Containers over SSH**: a Containers tab in the Server view for Docker or Podman on a saved host: list, status, logs, start, stop and restart | 10 | **Built** ([#74](https://github.com/SanowerTamjit/setu/pull/74)). Beta flag `containers`; never reads a container's environment or command line |
-| 2 | Containers, more: Compose projects grouped together, live CPU and memory per container, a shell inside a container in a terminal tab, images with a careful clean-up | 10 | Built: Compose grouping, live CPU and memory, images with a careful clean-up, and a shell inside a container (experimental, off by default) ([design and threat model](docs/superpowers/specs/2026-12-03-containers-more-design.md)) |
+| 2 | Containers, more: Compose projects grouped together, live CPU and memory per container, a shell inside a container in a terminal tab, images with a careful clean-up | 10 | **Built** ([#75](https://github.com/SanowerTamjit/setu/pull/75), [#78](https://github.com/SanowerTamjit/setu/pull/78), [#79](https://github.com/SanowerTamjit/setu/pull/79)): Compose grouping, live CPU and memory, images with a careful clean-up, and a shell inside a container (experimental flag `containerShell`, off by default) ([design and threat model](docs/superpowers/specs/2026-12-03-containers-more-design.md)) |
 | 3 | **Kubernetes, read-only**: `kubectl` on a saved host (or a bastion) over SSH: namespaces, workloads, pods, logs and events, with no cluster credentials copied to this computer | 10 | Planned |
 | 4 | Kubernetes changes: restart a rollout, scale, delete a pod, and a port-forward as a tunnel, each shown and asked first | 10, 5 | Planned |
 | 5 | Workflows, grown up: schedules on this computer, variables, and fleet-wide runs with a dry run first | 9 | Planned |
