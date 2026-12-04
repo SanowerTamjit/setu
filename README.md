@@ -63,7 +63,7 @@ Everything below is in the Community edition and stays free. Newer features sit 
 - **Tunnels** *(beta)*: saved local (`-L`), remote (`-R`) and SOCKS (`-D`) forwards, started with one click, with live connection counts and reconnect after a drop.
 - **Network tools** *(beta)*: port check, TLS certificate check, DNS lookup, ping and Wake-on-LAN, run from your computer or through a saved host.
 - **Monitoring** *(beta)*: live CPU, memory, network and disk for up to 24 Linux hosts, per-process, per-core and per-disk details, alerts with desktop notifications, and nothing installed on the server.
-- **Server management** *(beta)*: systemd services with their logs, Docker or Podman containers with their logs, processes, what fills the disks, and which SSH keys may log in (`authorized_keys`). Every change shows the exact command and asks first.
+- **Server management** *(beta)*: systemd services with their logs, Docker or Podman containers with their logs, grouped by Compose project with live CPU and memory, images with a careful clean-up, an optional shell inside a container (experimental, off by default), processes, what fills the disks, and which SSH keys may log in (`authorized_keys`). Every change shows the exact command and asks first.
 - **Problems** *(beta)*: one list of failed services, full disks, pending restarts, clock drift, monitoring alerts and failed workflows across your hosts, with snoozing.
 - **Workflows and the task board** *(beta)*: a visual builder for jobs that run commands on many servers, with approvals, failure branches, a live run view and run history, plus a To do / Doing / Done board.
 - **Work memory** *(beta, off until you turn it on)*: Setu notices work you repeat and suggests workflows and snippets. Secrets are masked and nothing leaves your device.
@@ -139,7 +139,7 @@ Setu is built in phases, each closing with a gate ([ROADMAP.md](ROADMAP.md) has 
 |---|---|---|
 | P1 | MVP: terminal, SSH, SFTP, vault, host list | Done |
 | **P2** | **Public 1.0** | **All 9 steps built; 1.0 waits on signed builds** |
-| P3 | Containers and Kubernetes, fleet workflows, databases, sync, cloud inventory | Step 1 (containers) built; step 2 next |
+| P3 | Containers and Kubernetes, fleet workflows, databases, sync, cloud inventory | Steps 1-2 (containers) built; step 3 (Kubernetes) next |
 | P4 | Enterprise governance (separate edition) | Planned |
 
 **Next, to reach 1.0:**
@@ -150,7 +150,7 @@ Setu is built in phases, each closing with a gate ([ROADMAP.md](ROADMAP.md) has 
 
 The 1.0 gate: a stable, signed release on macOS, Linux and Windows, with tunnels, monitoring and server management usable without reading the docs.
 
-**Phase 3** is [planned step by step](ROADMAP.md#phase-3-containers-kubernetes-and-reach): containers over SSH (Docker and Podman, built), then Kubernetes through `kubectl` on a host you already reach, workflows with schedules, variables and fleet-wide dry runs, database access through a tunnel, self-hosted sync, cloud inventory and more connection types. Later, from the [module plan](docs/README.md#modules-and-phases): a fuller ops editor and Git panel, network-device and security-operations workspaces, and more role packs.
+**Phase 3** is [planned step by step](ROADMAP.md#phase-3-containers-kubernetes-and-reach): containers over SSH (Docker and Podman, with Compose groups, live stats, images and a container shell, built), then Kubernetes through `kubectl` on a host you already reach, workflows with schedules, variables and fleet-wide dry runs, database access through a tunnel, self-hosted sync, cloud inventory and more connection types. Later, from the [module plan](docs/README.md#modules-and-phases): a fuller ops editor and Git panel, network-device and security-operations workspaces, and more role packs.
 
 Ideas and requests for later features are welcome as issues; they are labelled with their phase.
 
