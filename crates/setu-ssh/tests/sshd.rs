@@ -1018,8 +1018,9 @@ async fn tcp_streams_through_the_server() {
         .is_err());
 }
 
-/// Signs `user_key.pub` with the test CA for `principal` (valid 5 minutes) and
-/// returns the key and certificate loaded into memory, as a gateway would.
+/// Makes a fresh key that is NOT in `authorized_keys`, signs it with the test
+/// CA for `principal` (valid 5 minutes) and returns the key and certificate
+/// loaded into memory, as a gateway would.
 fn certificate_for(
     sshd: &Sshd,
     principal: &str,
@@ -1027,16 +1028,19 @@ fn certificate_for(
     std::sync::Arc<russh::keys::PrivateKey>,
     russh::keys::Certificate,
 ) {
+    let name = format!("cert_key_{principal}");
+    keygen(&sshd.path(&name), "");
     let status = Command::new("ssh-keygen")
         .args(["-q", "-s"])
         .arg(sshd.path("ca_key"))
         .args(["-I", "setu-test-cert", "-n", principal, "-V", "+5m"])
-        .arg(sshd.path("user_key.pub"))
+        .arg(sshd.path(&format!("{name}.pub")))
         .status()
         .expect("run ssh-keygen -s");
     assert!(status.success(), "ssh-keygen -s failed");
-    let key = russh::keys::load_secret_key(sshd.path("user_key"), None).expect("key");
-    let cert = russh::keys::load_openssh_certificate(sshd.path("user_key-cert.pub")).expect("cert");
+    let key = russh::keys::load_secret_key(sshd.path(&name), None).expect("key");
+    let cert = russh::keys::load_openssh_certificate(sshd.path(&format!("{name}-cert.pub")))
+        .expect("cert");
     (std::sync::Arc::new(key), cert)
 }
 
@@ -1058,8 +1062,8 @@ async fn certificate_auth_logs_in_when_server_trusts_ca() {
 async fn certificate_auth_refused_for_other_principal() {
     let sshd = sshd_or_skip!();
     sshd.trust().await;
-    // The key itself is not in authorized_keys of this test's user via the
-    // certificate path; only the principal decides, and it is not the user.
+    // The key is not in authorized_keys, so only the certificate could log in,
+    // and its principal ("ops") is not the login user.
     let (key, cert) = certificate_for(&sshd, "ops");
     let mut opts = sshd.opts();
     opts.auth = vec![Auth::Certificate { key, cert }];
@@ -1067,17 +1071,4 @@ async fn certificate_auth_refused_for_other_principal() {
         Err(SshError::AuthFailed { tried, .. }) => assert_eq!(tried, vec!["certificate"]),
         other => panic!("expected AuthFailed, got {other:?}"),
     }
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn certificate_debug_redacts_key() {
-    let sshd = sshd_or_skip!();
-    let (key, cert) = certificate_for(&sshd, "ops");
-    let shown = format!("{:?}", Auth::Certificate { key, cert });
-    assert!(shown.contains("key_id"), "{shown}");
-    assert!(
-        shown.contains("setu-test-cert") && shown.contains("ops"),
-        "{shown}"
-    );
-    assert!(!shown.contains("PRIVATE"), "{shown}");
 }

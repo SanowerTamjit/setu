@@ -12,8 +12,9 @@ use std::time::Duration;
 use zeroize::Zeroizing;
 
 /// One way to prove who you are to the server.
-// `Certificate` holds a whole certificate by value (a public interface other
-// crates build); an `Auth` is made a few at a time, so the size is harmless.
+// `Certificate { key, cert }` is specified with the certificate by value, as
+// other crates build it. Only a few `Auth` values exist at a time, so the size
+// difference costs nothing worth a `Box`.
 #[allow(clippy::large_enum_variant)]
 #[derive(Clone)]
 pub enum Auth {
@@ -29,7 +30,8 @@ pub enum Auth {
     /// An OpenSSH user certificate and its private key, both held in memory
     /// (never read from or written to disk). The server must trust the CA
     /// that signed the certificate, and the certificate must name the login
-    /// user as a principal.
+    /// user as a principal. The `PrivateKey` is not wrapped in `Zeroizing`
+    /// because ssh-key's `PrivateKey` already zeroizes its secret on drop.
     Certificate {
         key: Arc<russh::keys::PrivateKey>,
         cert: russh::keys::Certificate,
@@ -745,4 +747,71 @@ fn open_failure(e: russh::Error, host: &str, port: u16) -> SshError {
         }
         e => format!("the server could not connect to {host}:{port} ({e})"),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use russh::keys::ssh_key::{certificate, Algorithm, LineEnding};
+    use russh::keys::PrivateKey;
+
+    /// Standard base64 with padding (the test needs no more than this).
+    fn base64(bytes: &[u8]) -> String {
+        const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut out = String::new();
+        for chunk in bytes.chunks(3) {
+            let n =
+                chunk.iter().fold(0u32, |n, b| (n << 8) | u32::from(*b)) << (8 * (3 - chunk.len()));
+            for i in 0..4 {
+                if i <= chunk.len() {
+                    out.push(char::from(T[((n >> (18 - 6 * i)) & 63) as usize]));
+                } else {
+                    out.push('=');
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn certificate_debug_redacts_key() {
+        let mut rng = rand::rng();
+        let ca = PrivateKey::random(&mut rng, Algorithm::Ed25519).expect("ca");
+        let key = PrivateKey::random(&mut rng, Algorithm::Ed25519).expect("key");
+        let mut builder =
+            certificate::Builder::new_with_random_nonce(&mut rng, key.public_key(), 0, 1_000_000)
+                .expect("builder");
+        builder.key_id("setu-test-cert").expect("key id");
+        builder.valid_principal("ops").expect("principal");
+        let cert = builder.sign(&ca).expect("sign");
+
+        let shown = format!(
+            "{:?}",
+            Auth::Certificate {
+                key: Arc::new(key.clone()),
+                cert,
+            }
+        );
+        assert!(shown.contains("key_id"), "{shown}");
+        assert!(
+            shown.contains("setu-test-cert") && shown.contains("ops"),
+            "{shown}"
+        );
+        assert!(!shown.contains("PRIVATE"), "{shown}");
+
+        // None of the private key's bytes, in hex or base64.
+        let seed = key
+            .key_data()
+            .ed25519()
+            .expect("ed25519")
+            .private
+            .to_bytes();
+        let hex: String = seed.iter().map(|b| format!("{b:02x}")).collect();
+        assert!(!shown.to_lowercase().contains(&hex), "{shown}");
+        let pem = key.to_openssh(LineEnding::LF).expect("encode");
+        let body: String = pem.lines().filter(|l| !l.starts_with("-----")).collect();
+        assert!(!shown.contains(&body[..40]), "{shown}");
+        let b64 = base64(&seed);
+        assert!(!shown.contains(&b64), "{shown}");
+    }
 }
