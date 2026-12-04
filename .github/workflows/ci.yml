@@ -59,6 +59,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @setu/desktop build
       - run: pnpm --filter @setu/desktop test
+      # The web build, checked by scripts/check-web-bundle.mjs against the
+      # gateway's Content-Security-Policy (fails on inline scripts, data: or
+      # outside URLs).
+      - run: pnpm --filter @setu/desktop build:web
       # Known vulnerabilities in npm packages shipped in the app.
       - run: pnpm audit --prod --audit-level moderate
 
