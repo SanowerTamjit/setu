@@ -87,6 +87,9 @@ describe("feature flags", () => {
       expect(f.description.length).toBeGreaterThan(20);
       // Experimental features start off; beta and stable ones start on.
       expect(f.default).toBe(f.stage !== "experimental");
+      // settings.json only keeps choices whose key looks like this, so an id
+      // that does not could never be turned on or off.
+      expect(f.id).toMatch(/^[A-Za-z][A-Za-z0-9]{0,40}$/);
     }
   });
 

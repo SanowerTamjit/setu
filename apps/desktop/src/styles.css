@@ -7808,6 +7808,16 @@ button.with-icon {
   white-space: nowrap;
 }
 
+.srv-view .srv-prune {
+  margin-top: 8px;
+  width: 100%;
+}
+
+.srv-why {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
 .srv-row-end {
   display: flex;
   flex-direction: column;

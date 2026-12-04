@@ -18,7 +18,10 @@
 //! `sudo` is only ever run with `-n`: Setu never types a password into it.
 
 use crate::hosts::Hosts;
-use crate::ssh::{check_access, connect_client, user_or_local, ConnectRequest, Login};
+use crate::ssh::{
+    check_access, connect_client, open_terminal, user_or_local, ConnectRequest, Login, ShellError,
+};
+use crate::terminals::Terminals;
 use crate::vault::VaultState;
 use setu_core::extend::{
     AuditAction, AuditEvent, AuditOutcome, CommandCheck, CommandOrigin, Extensions, PolicyDecision,
@@ -28,6 +31,7 @@ use setu_server::containers::{
     self, ContainerAction, ContainerDetails, ContainerList, ContainerStats, Runtime,
 };
 use setu_server::disk::{self, Filesystem, FolderSizes};
+use setu_server::images::{self, ImageAction, ImageList};
 use setu_server::keys::{self, KeyList, NewKey};
 use setu_server::processes::{self, ProcessList, Signal};
 use setu_server::services::{
@@ -296,10 +300,10 @@ async fn change(
     tool: &str,
     sudo: bool,
 ) -> Result<ActionResult, String> {
-    let result = if tool == "containers" {
-        containers::action_result
-    } else {
-        services::action_result
+    let result = match tool {
+        "containers" => containers::action_result,
+        "images" => images::action_result,
+        _ => services::action_result,
     };
     let audit = |outcome: AuditOutcome| {
         extensions.audit(AuditEvent {
@@ -499,6 +503,171 @@ pub async fn server_container_action(
         &extensions,
         command,
         "containers",
+        sudo,
+    )
+    .await
+}
+
+/// The exact command a container shell would run; nothing runs.
+#[tauri::command]
+pub fn server_container_shell_command(
+    runtime: String,
+    container: String,
+    shell: String,
+    sudo: bool,
+) -> Result<String, String> {
+    containers::shell_command(Runtime::parse(&runtime)?, &container, &shell, sudo)
+}
+
+/// Opens a shell inside a running container in a new terminal tab: one
+/// fixed command (`docker exec -it -- NAME sh`) in a PTY on a connection of
+/// its own (kept server connections close when idle; a terminal must not).
+/// Asks the access policy and the command policy first and records
+/// `server.change` with the command, never what is typed or shown.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn server_container_shell(
+    window: tauri::Window,
+    terminals: State<'_, Terminals>,
+    hosts: State<'_, Hosts>,
+    vault: State<'_, VaultState>,
+    extensions: State<'_, Extensions>,
+    host: String,
+    runtime: String,
+    container: String,
+    shell: String,
+    sudo: bool,
+    cols: u16,
+    rows: u16,
+    on_output: tauri::ipc::Channel<tauri::ipc::InvokeResponseBody>,
+    on_exit: tauri::ipc::Channel<u32>,
+) -> Result<u32, String> {
+    let host = saved_host(&hosts, &host)?;
+    let command = containers::shell_command(Runtime::parse(&runtime)?, &container, &shell, sudo)?;
+    let check = CommandCheck {
+        host: &host.name,
+        command: &command,
+        origin: CommandOrigin::Server { tool: "containers" },
+    };
+    if let PolicyDecision::Deny { reason } = extensions.check_command(&check) {
+        return Err(format!(
+            "Your organization's policy does not allow this: {reason}"
+        ));
+    }
+    let audit = |outcome: AuditOutcome| {
+        extensions.audit(AuditEvent {
+            action: AuditAction::ServerChange,
+            outcome,
+            target: target(&host),
+            detail: command.clone(),
+        });
+    };
+    let login = Login::for_host(&host);
+    let opened = async {
+        check_access(&extensions, login.clone())
+            .await
+            .map_err(|e| e.unattended_message())?;
+        let (client, _) = connect_client(ConnectRequest::for_host(&host), &vault)
+            .await
+            .map_err(|e| e.unattended_message())?;
+        open_terminal(
+            &terminals,
+            window.label(),
+            Arc::new(client),
+            &extensions,
+            Arc::new(login),
+            cols,
+            rows,
+            on_output,
+            on_exit,
+            Some(command.clone()),
+        )
+        .await
+        .map_err(|e| match e {
+            ShellError::Ssh(e) => e.to_string(),
+            ShellError::State(message) => message,
+        })
+    }
+    .await;
+    audit(if opened.is_ok() {
+        AuditOutcome::Succeeded
+    } else {
+        AuditOutcome::Failed
+    });
+    opened
+}
+
+/// The images on a saved host and which containers use each. Read-only.
+#[tauri::command]
+pub async fn server_images(
+    sessions: State<'_, ServerSessions>,
+    hosts: State<'_, Hosts>,
+    vault: State<'_, VaultState>,
+    extensions: State<'_, Extensions>,
+    host: String,
+    runtime: String,
+    sudo: bool,
+) -> Result<ImageList, String> {
+    let host = saved_host(&hosts, &host)?;
+    let command = images::list_command(Runtime::parse(&runtime)?, sudo);
+    let (out, _) = sessions
+        .run(
+            &host,
+            &vault,
+            &extensions,
+            &command,
+            images::MAX_LIST_OUTPUT,
+            READ_TIMEOUT,
+        )
+        .await?;
+    images::parse_list(&out, sudo)
+}
+
+/// The exact command an image clean-up would run; nothing runs.
+#[tauri::command]
+pub fn server_image_command(
+    action: String,
+    runtime: String,
+    image: Option<String>,
+    sudo: bool,
+) -> Result<String, String> {
+    images::action_command(
+        ImageAction::parse(&action)?,
+        Runtime::parse(&runtime)?,
+        image.as_deref(),
+        sudo,
+    )
+}
+
+/// Runs an image clean-up the person agreed to, with the command built
+/// again here exactly as `server_image_command` showed it. Never forced.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn server_image_action(
+    sessions: State<'_, ServerSessions>,
+    hosts: State<'_, Hosts>,
+    vault: State<'_, VaultState>,
+    extensions: State<'_, Extensions>,
+    host: String,
+    action: String,
+    runtime: String,
+    image: Option<String>,
+    sudo: bool,
+) -> Result<ActionResult, String> {
+    let host = saved_host(&hosts, &host)?;
+    let command = images::action_command(
+        ImageAction::parse(&action)?,
+        Runtime::parse(&runtime)?,
+        image.as_deref(),
+        sudo,
+    )?;
+    change(
+        &sessions,
+        &host,
+        &vault,
+        &extensions,
+        command,
+        "images",
         sudo,
     )
     .await
