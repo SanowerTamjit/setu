@@ -1,7 +1,7 @@
 // Preferences, saved as settings.json in Setu's config folder. Everything has
 // a default, so a missing or older file just means defaults.
 
-import { invoke } from "@tauri-apps/api/core";
+import { transport } from "./transport";
 import { cleanDone, type GuideStepId } from "./guide-model";
 
 export type ThemeName = "dark" | "light" | "high-contrast" | "ocean" | "paper" | "ember" | "sandstone";
@@ -189,7 +189,7 @@ export function sanitize(raw: unknown): Settings {
 
 export async function loadSettings(): Promise<Settings> {
   try {
-    const text = await invoke<string | null>("settings_load");
+    const text = await transport().call<string | null>("settings_load");
     current = sanitize(text ? JSON.parse(text) : null);
   } catch {
     current = structuredClone(DEFAULTS);
@@ -204,7 +204,7 @@ export function settings(): Readonly<Settings> {
 /** Changes some settings, saves them, and tells listeners. */
 export function updateSettings(patch: Partial<Settings>) {
   current = sanitize({ ...current, ...patch });
-  void invoke("settings_save", { json: JSON.stringify(current, null, 2) }).catch(() => {
+  void transport().call("settings_save", { json: JSON.stringify(current, null, 2) }).catch(() => {
     // Preferences still apply for this run.
   });
   for (const l of listeners) l(current, patch);

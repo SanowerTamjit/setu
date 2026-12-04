@@ -1,6 +1,6 @@
 // Typed wrappers around the Rust commands in src-tauri/src/terminals.rs.
 
-import { Channel, invoke } from "@tauri-apps/api/core";
+import { transport } from "./transport";
 
 export type ShellKind =
   | "bash"
@@ -47,12 +47,12 @@ export interface PanelView {
 }
 
 /** The settings page a build with extensions adds; `null` in the open-source build. */
-export const extensionPanel = () => invoke<PanelView | null>("extension_panel");
-export const extensionAction = (id: string) => invoke<{ message: string }>("extension_action", { id });
+export const extensionPanel = () => transport().call<PanelView | null>("extension_panel");
+export const extensionAction = (id: string) => transport().call<{ message: string }>("extension_action", { id });
 
-export const appInfo = () => invoke<AppInfo>("app_info");
+export const appInfo = () => transport().call<AppInfo>("app_info");
 
-export const listShells = () => invoke<ShellProfile[]>("list_shells");
+export const listShells = () => transport().call<ShellProfile[]>("list_shells");
 
 export interface OpenedTerminal {
   id: number;
@@ -64,26 +64,26 @@ export interface OpenedTerminal {
  * `onOutput`; `onExit` fires once with the exit code when the shell ends.
  */
 function channels(onOutput: (data: Uint8Array) => void, onExit: (code: number) => void) {
-  const output = new Channel<ArrayBuffer | number[]>();
+  const output = transport().stream<ArrayBuffer | number[]>();
   output.onmessage = (msg) =>
     onOutput(msg instanceof ArrayBuffer ? new Uint8Array(msg) : Uint8Array.from(msg));
-  const exit = new Channel<number>();
+  const exit = transport().stream<number>();
   exit.onmessage = onExit;
   return { onOutput: output, onExit: exit };
 }
 
 /** Keeps these sessions' output while their tab moves to another window. */
-export const terminalHold = (ids: number[]) => invoke<void>("terminal_hold", { ids });
+export const terminalHold = (ids: number[]) => transport().call<void>("terminal_hold", { ids });
 
 /** Shows a running session in this window, starting with what it printed meanwhile. */
 export function terminalAttach(id: number, onOutput: (data: Uint8Array) => void, onExit: (code: number) => void) {
-  return invoke<void>("terminal_attach", { id, ...channels(onOutput, onExit) });
+  return transport().call<void>("terminal_attach", { id, ...channels(onOutput, onExit) });
 }
 
 /** Opens a new window for a tab; `payload` is handed to it once. */
-export const windowDetach = (payload: string, title: string) => invoke<void>("window_detach", { payload, title });
+export const windowDetach = (payload: string, title: string) => transport().call<void>("window_detach", { payload, title });
 
-export const windowTake = (token: string) => invoke<string | null>("window_take", { token });
+export const windowTake = (token: string) => transport().call<string | null>("window_take", { token });
 
 /** What a shell profile changes about its base shell. */
 export interface Launch {
@@ -100,12 +100,12 @@ export function openTerminal(
   onOutput: (data: Uint8Array) => void,
   onExit: (code: number) => void,
 ): Promise<OpenedTerminal> {
-  const output = new Channel<ArrayBuffer | number[]>();
+  const output = transport().stream<ArrayBuffer | number[]>();
   output.onmessage = (msg) =>
     onOutput(msg instanceof ArrayBuffer ? new Uint8Array(msg) : Uint8Array.from(msg));
-  const exit = new Channel<number>();
+  const exit = transport().stream<number>();
   exit.onmessage = onExit;
-  return invoke<OpenedTerminal>("open_terminal", {
+  return transport().call<OpenedTerminal>("open_terminal", {
     shellId,
     launch,
     cols,
@@ -116,12 +116,12 @@ export function openTerminal(
 }
 
 export const writeTerminal = (id: number, data: string) =>
-  invoke<void>("write_terminal", { id, data });
+  transport().call<void>("write_terminal", { id, data });
 
 export const resizeTerminal = (id: number, cols: number, rows: number) =>
-  invoke<void>("resize_terminal", { id, cols, rows });
+  transport().call<void>("resize_terminal", { id, cols, rows });
 
-export const closeTerminal = (id: number) => invoke<void>("close_terminal", { id });
+export const closeTerminal = (id: number) => transport().call<void>("close_terminal", { id });
 
 // ---- SSH ----
 
@@ -168,12 +168,12 @@ export function sshConnect(
   onOutput: (data: Uint8Array) => void,
   onExit: (code: number) => void,
 ): Promise<OpenedSsh> {
-  const output = new Channel<ArrayBuffer | number[]>();
+  const output = transport().stream<ArrayBuffer | number[]>();
   output.onmessage = (msg) =>
     onOutput(msg instanceof ArrayBuffer ? new Uint8Array(msg) : Uint8Array.from(msg));
-  const exit = new Channel<number>();
+  const exit = transport().stream<number>();
   exit.onmessage = onExit;
-  return invoke<OpenedSsh>("ssh_connect", { request, cols, rows, onOutput: output, onExit: exit });
+  return transport().call<OpenedSsh>("ssh_connect", { request, cols, rows, onOutput: output, onExit: exit });
 }
 
 /** Opens another shell on SSH terminal `terminalId`'s connection (for a split pane). */
@@ -184,15 +184,15 @@ export function sshOpenShell(
   onOutput: (data: Uint8Array) => void,
   onExit: (code: number) => void,
 ): Promise<number> {
-  const output = new Channel<ArrayBuffer | number[]>();
+  const output = transport().stream<ArrayBuffer | number[]>();
   output.onmessage = (msg) =>
     onOutput(msg instanceof ArrayBuffer ? new Uint8Array(msg) : Uint8Array.from(msg));
-  const exit = new Channel<number>();
+  const exit = transport().stream<number>();
   exit.onmessage = onExit;
-  return invoke<number>("ssh_open_shell", { terminalId, cols, rows, onOutput: output, onExit: exit });
+  return transport().call<number>("ssh_open_shell", { terminalId, cols, rows, onOutput: output, onExit: exit });
 }
 
-export const sshTrustHost = (key: HostKeyInfo) => invoke<void>("ssh_trust_host", { key });
+export const sshTrustHost = (key: HostKeyInfo) => transport().call<void>("ssh_trust_host", { key });
 
 // ---- Saved hosts (src-tauri/src/hosts.rs) ----
 
@@ -218,12 +218,12 @@ export interface HostsView {
   path: string;
 }
 
-export const hostsList = () => invoke<HostsView>("hosts_list");
+export const hostsList = () => transport().call<HostsView>("hosts_list");
 
 export const hostSave = (host: Host, previous: string | null) =>
-  invoke<HostsView>("host_save", { host, previous });
+  transport().call<HostsView>("host_save", { host, previous });
 
-export const hostDelete = (name: string) => invoke<HostsView>("host_delete", { name });
+export const hostDelete = (name: string) => transport().call<HostsView>("host_delete", { name });
 
 export interface ImportCandidate {
   host: Host;
@@ -238,7 +238,7 @@ export interface SshConfigScan {
   warnings: string[];
 }
 
-export const sshConfigScan = () => invoke<SshConfigScan>("ssh_config_scan");
+export const sshConfigScan = () => transport().call<SshConfigScan>("ssh_config_scan");
 
 export interface FileScan {
   format: string;
@@ -247,7 +247,7 @@ export interface FileScan {
 }
 
 export const hostsParseFile = (fileName: string, bytes: Uint8Array) =>
-  invoke<FileScan>("hosts_parse_file", { fileName, bytes: Array.from(bytes) });
+  transport().call<FileScan>("hosts_parse_file", { fileName, bytes: Array.from(bytes) });
 
 export interface Imported {
   summary: { added: number; updated: number };
@@ -255,7 +255,7 @@ export interface Imported {
 }
 
 export const sshConfigImport = (hosts: Host[], folder: string | null) =>
-  invoke<Imported>("ssh_config_import", { hosts, folder });
+  transport().call<Imported>("ssh_config_import", { hosts, folder });
 
 // ---- Vault (src-tauri/src/vault.rs). Stored secrets never come back to the UI. ----
 
@@ -285,17 +285,17 @@ export interface VaultStatus {
   };
 }
 
-export const vaultStatus = () => invoke<VaultStatus>("vault_status");
+export const vaultStatus = () => transport().call<VaultStatus>("vault_status");
 export const vaultCreate = (password: string, remember?: boolean) =>
-  invoke<VaultStatus>("vault_create", { password, remember });
+  transport().call<VaultStatus>("vault_create", { password, remember });
 export const vaultUnlock = (password: string, remember?: boolean) =>
-  invoke<VaultStatus>("vault_unlock", { password, remember });
-export const vaultRemember = (enabled: boolean) => invoke<VaultStatus>("vault_remember", { enabled });
-export const vaultLock = () => invoke<VaultStatus>("vault_lock");
+  transport().call<VaultStatus>("vault_unlock", { password, remember });
+export const vaultRemember = (enabled: boolean) => transport().call<VaultStatus>("vault_remember", { enabled });
+export const vaultLock = () => transport().call<VaultStatus>("vault_lock");
 export const vaultRemove = (kind: SecretKind, target: string) =>
-  invoke<VaultStatus>("vault_remove", { kind, target });
+  transport().call<VaultStatus>("vault_remove", { kind, target });
 export const vaultChangePassword = (current: string, next: string) =>
-  invoke<VaultStatus>("vault_change_password", { current, new: next });
+  transport().call<VaultStatus>("vault_change_password", { current, new: next });
 
 // ---- Files / SFTP (src-tauri/src/files.rs) ----
 
@@ -326,16 +326,16 @@ export interface TransferProgress {
 }
 
 export const filesOpen = (terminalId: number) =>
-  invoke<{ id: number; home: string }>("files_open", { terminalId });
-export const filesClose = (id: number) => invoke<void>("files_close", { id });
-export const filesList = (id: number, path: string) => invoke<Listing>("files_list", { id, path });
+  transport().call<{ id: number; home: string }>("files_open", { terminalId });
+export const filesClose = (id: number) => transport().call<void>("files_close", { id });
+export const filesList = (id: number, path: string) => transport().call<Listing>("files_list", { id, path });
 export const filesMkdir = (id: number, dir: string, name: string) =>
-  invoke<void>("files_mkdir", { id, dir, name });
+  transport().call<void>("files_mkdir", { id, dir, name });
 export const filesRename = (id: number, dir: string, from: string, to: string) =>
-  invoke<void>("files_rename", { id, dir, from, to });
+  transport().call<void>("files_rename", { id, dir, from, to });
 export const filesRemove = (id: number, dir: string, name: string) =>
-  invoke<void>("files_remove", { id, dir, name });
-export const localList = (path: string) => invoke<Listing>("local_list", { path });
+  transport().call<void>("files_remove", { id, dir, name });
+export const localList = (path: string) => transport().call<Listing>("local_list", { path });
 
 export function transfer(
   id: number,
@@ -346,9 +346,9 @@ export function transfer(
   resume: boolean,
   onProgress: (p: TransferProgress) => void,
 ): Promise<TransferProgress> {
-  const channel = new Channel<TransferProgress>();
+  const channel = transport().stream<TransferProgress>();
   channel.onmessage = onProgress;
-  return invoke<TransferProgress>("transfer", {
+  return transport().call<TransferProgress>("transfer", {
     id,
     transferId,
     direction,
@@ -359,8 +359,8 @@ export function transfer(
   });
 }
 
-export const transferCancel = (transferId: number) => invoke<void>("transfer_cancel", { transferId });
-export const transferPause = (transferId: number) => invoke<void>("transfer_pause", { transferId });
+export const transferCancel = (transferId: number) => transport().call<void>("transfer_cancel", { transferId });
+export const transferPause = (transferId: number) => transport().call<void>("transfer_pause", { transferId });
 
 export interface RemoteStat {
   kind: EntryKind;
@@ -373,13 +373,13 @@ export interface RemoteStat {
   group: string | null;
 }
 
-export const filesStat = (id: number, path: string) => invoke<RemoteStat>("files_stat", { id, path });
+export const filesStat = (id: number, path: string) => transport().call<RemoteStat>("files_stat", { id, path });
 export const filesSetAttributes = (
   id: number,
   dir: string,
   names: string[],
   change: { mode: number | null; user: string | null; group: string | null; recursive: boolean },
-) => invoke<number>("files_set_attributes", { id, dir, names, ...change });
+) => transport().call<number>("files_set_attributes", { id, dir, names, ...change });
 
 // ---- Remote edit ----
 
@@ -389,9 +389,9 @@ export type RemoteEditEvent =
   | { state: "error"; editId: number; message: string };
 
 export const remoteEditOpen = (id: number, remote: string, editor: string) =>
-  invoke<{ editId: number; local: string }>("remote_edit_open", { id, remote, editor });
-export const remoteEditPush = (editId: number) => invoke<RemoteEditEvent>("remote_edit_push", { editId });
-export const remoteEditStop = (editId: number) => invoke<void>("remote_edit_stop", { editId });
+  transport().call<{ editId: number; local: string }>("remote_edit_open", { id, remote, editor });
+export const remoteEditPush = (editId: number) => transport().call<RemoteEditEvent>("remote_edit_push", { editId });
+export const remoteEditStop = (editId: number) => transport().call<void>("remote_edit_stop", { editId });
 
 // ---- SSH keys ----
 
@@ -423,7 +423,7 @@ export interface SecurityKeyChoices {
   pin: string | null;
 }
 
-export const sshKeysList = () => invoke<KeyList>("ssh_keys_list");
+export const sshKeysList = () => transport().call<KeyList>("ssh_keys_list");
 
 export const sshKeyGenerate = (
   name: string,
@@ -432,7 +432,7 @@ export const sshKeyGenerate = (
   passphrase: string | null,
   securityKey: SecurityKeyChoices | null = null,
 ) =>
-  invoke<{ path: string; fingerprint: string; publicLine: string }>("ssh_key_generate", {
+  transport().call<{ path: string; fingerprint: string; publicLine: string }>("ssh_key_generate", {
     name,
     kind,
     comment,
@@ -441,10 +441,10 @@ export const sshKeyGenerate = (
   });
 
 /** Copies the keys stored on the plugged-in security key into ~/.ssh. */
-export const sshKeyLoadResident = (pin: string | null) => invoke<string[]>("ssh_key_load_resident", { pin });
+export const sshKeyLoadResident = (pin: string | null) => transport().call<string[]>("ssh_key_load_resident", { pin });
 
 export const sshKeyAddToAgent = (path: string, passphrase: string | null) =>
-  invoke<void>("ssh_key_add_to_agent", { path, passphrase });
+  transport().call<void>("ssh_key_add_to_agent", { path, passphrase });
 
 export interface KnownHost {
   line: number;
@@ -457,9 +457,9 @@ export interface KnownHost {
   raw: string;
 }
 
-export const knownHostsList = () => invoke<{ path: string; entries: KnownHost[] }>("known_hosts_list");
+export const knownHostsList = () => transport().call<{ path: string; entries: KnownHost[] }>("known_hosts_list");
 
-export const knownHostsRemove = (line: number, raw: string) => invoke<void>("known_hosts_remove", { line, raw });
+export const knownHostsRemove = (line: number, raw: string) => transport().call<void>("known_hosts_remove", { line, raw });
 
 // ---- Packs ----
 
@@ -499,14 +499,14 @@ export interface PackInspected {
   replaces: { version: string; publisher: string | null; older: boolean } | null;
 }
 
-export const packsList = () => invoke<PackView[]>("packs_list");
-export const packInspect = (text: string) => invoke<PackInspected>("pack_inspect", { text });
-export const packInstall = (text: string) => invoke<PackManifest>("pack_install", { text });
+export const packsList = () => transport().call<PackView[]>("packs_list");
+export const packInspect = (text: string) => transport().call<PackInspected>("pack_inspect", { text });
+export const packInstall = (text: string) => transport().call<PackManifest>("pack_install", { text });
 /** setu://install links that arrived from the OS and are waiting for the window. */
-export const packLinksTake = () => invoke<string[]>("pack_links_take");
+export const packLinksTake = () => transport().call<string[]>("pack_links_take");
 /** Downloads and checks the signed pack a setu://install link points at. */
-export const packFetch = (link: string) => invoke<{ text: string; source: string; inspected: PackInspected }>("pack_fetch", { link });
-export const packRemove = (id: string) => invoke<void>("pack_remove", { id });
+export const packFetch = (link: string) => transport().call<{ text: string; source: string; inspected: PackInspected }>("pack_fetch", { link });
+export const packRemove = (id: string) => transport().call<void>("pack_remove", { id });
 
 // ---- Workflows (src-tauri/src/workflows.rs, crates/setu-workflow) ----
 
@@ -586,21 +586,21 @@ export type RunEvent =
   | ({ event: "host"; step: string } & HostRecord)
   | { event: "finished"; status: RunStatus };
 
-export const workflowsList = () => invoke<WorkflowsView>("workflows_list");
+export const workflowsList = () => transport().call<WorkflowsView>("workflows_list");
 export const workflowSave = (workflow: Workflow, previous: string | null) =>
-  invoke<WorkflowsView>("workflow_save", { workflow, previous });
-export const workflowDelete = (id: string) => invoke<WorkflowsView>("workflow_delete", { id });
-export const workflowHistory = () => invoke<RunRecord[]>("workflow_history");
-export const workflowHistoryClear = () => invoke<void>("workflow_history_clear");
+  transport().call<WorkflowsView>("workflow_save", { workflow, previous });
+export const workflowDelete = (id: string) => transport().call<WorkflowsView>("workflow_delete", { id });
+export const workflowHistory = () => transport().call<RunRecord[]>("workflow_history");
+export const workflowHistoryClear = () => transport().call<void>("workflow_history_clear");
 export const workflowAnswer = (runId: string, step: string, approve: boolean) =>
-  invoke<void>("workflow_answer", { runId, step, approve });
-export const workflowCancel = (runId: string) => invoke<void>("workflow_cancel", { runId });
+  transport().call<void>("workflow_answer", { runId, step, approve });
+export const workflowCancel = (runId: string) => transport().call<void>("workflow_cancel", { runId });
 
 /** Starts a saved workflow; progress arrives on `onEvent`. */
 export function workflowRun(id: string, onEvent: (e: RunEvent) => void) {
-  const channel = new Channel<RunEvent>();
+  const channel = transport().stream<RunEvent>();
   channel.onmessage = onEvent;
-  return invoke<{ runId: string; targets: Record<string, string[]> }>("workflow_run", { id, onEvent: channel });
+  return transport().call<{ runId: string; targets: Record<string, string[]> }>("workflow_run", { id, onEvent: channel });
 }
 
 // ---- Task board (board.toml) ----
@@ -624,8 +624,8 @@ export interface Board {
   card: BoardCard[];
 }
 
-export const boardLoad = () => invoke<{ board: Board; path: string }>("board_load");
-export const boardSave = (board: Board) => invoke<void>("board_save", { board });
+export const boardLoad = () => transport().call<{ board: Board; path: string }>("board_load");
+export const boardSave = (board: Board) => transport().call<void>("board_save", { board });
 
 // ---- Work memory ----
 
@@ -676,18 +676,18 @@ export interface MemoryView {
 
 export type Recorded = "kept" | "keptMasked" | "off" | "skipped";
 
-export const memoryView = () => invoke<MemoryView>("memory_view");
+export const memoryView = () => transport().call<MemoryView>("memory_view");
 export const memoryRecord = (command: string, host: string | null, session: string) =>
-  invoke<Recorded>("memory_record", { command, host, session });
-export const memorySettings = (settings: MemorySettings) => invoke<void>("memory_settings", { settings });
-export const memoryDelete = (id: number) => invoke<void>("memory_delete", { id });
-export const memoryClear = (everything: boolean) => invoke<void>("memory_clear", { everything });
-export const memoryDismiss = (id: string) => invoke<void>("memory_dismiss", { id });
+  transport().call<Recorded>("memory_record", { command, host, session });
+export const memorySettings = (settings: MemorySettings) => transport().call<void>("memory_settings", { settings });
+export const memoryDelete = (id: number) => transport().call<void>("memory_delete", { id });
+export const memoryClear = (everything: boolean) => transport().call<void>("memory_clear", { everything });
+export const memoryDismiss = (id: string) => transport().call<void>("memory_dismiss", { id });
 export const memorySnippetSave = (title: string, command: string) =>
-  invoke<MemorySnippet>("memory_snippet_save", { title, command });
-export const memorySnippetDelete = (id: string) => invoke<void>("memory_snippet_delete", { id });
-export const memoryWorkflowDraft = (id: string) => invoke<Workflow>("memory_workflow_draft", { id });
-export const memorySummary = () => invoke<string>("memory_summary");
+  transport().call<MemorySnippet>("memory_snippet_save", { title, command });
+export const memorySnippetDelete = (id: string) => transport().call<void>("memory_snippet_delete", { id });
+export const memoryWorkflowDraft = (id: string) => transport().call<Workflow>("memory_workflow_draft", { id });
+export const memorySummary = () => transport().call<string>("memory_summary");
 
 /** A colour scheme read from another terminal's file (see color_schemes.rs). */
 export interface ParsedScheme {
@@ -700,7 +700,7 @@ export interface ParsedScheme {
 }
 
 export const colorSchemeParse = (fileName: string, bytes: Uint8Array) =>
-  invoke<{ format: string; schemes: ParsedScheme[] }>("color_scheme_parse", { fileName, bytes: Array.from(bytes) });
+  transport().call<{ format: string; schemes: ParsedScheme[] }>("color_scheme_parse", { fileName, bytes: Array.from(bytes) });
 
 /** What prompt_detect found for one prompt tool on this computer. */
 export interface DetectedPrompt {
@@ -710,7 +710,7 @@ export interface DetectedPrompt {
   detail: string | null;
 }
 
-export const promptDetect = () => invoke<DetectedPrompt[]>("prompt_detect");
+export const promptDetect = () => transport().call<DetectedPrompt[]>("prompt_detect");
 
 // ---- Tunnels (src-tauri/src/tunnels.rs, crates/setu-ssh/src/tunnel.rs) ----
 
@@ -755,11 +755,11 @@ export interface TunnelsView {
   problem?: string;
 }
 
-export const tunnelsList = () => invoke<TunnelsView>("tunnels_list");
-export const tunnelSave = (tunnel: Tunnel) => invoke<string>("tunnel_save", { tunnel });
-export const tunnelDelete = (id: string) => invoke<void>("tunnel_delete", { id });
-export const tunnelStart = (id: string) => invoke<void>("tunnel_start", { id });
-export const tunnelStop = (id: string) => invoke<void>("tunnel_stop", { id });
+export const tunnelsList = () => transport().call<TunnelsView>("tunnels_list");
+export const tunnelSave = (tunnel: Tunnel) => transport().call<string>("tunnel_save", { tunnel });
+export const tunnelDelete = (id: string) => transport().call<void>("tunnel_delete", { id });
+export const tunnelStart = (id: string) => transport().call<void>("tunnel_start", { id });
+export const tunnelStop = (id: string) => transport().call<void>("tunnel_stop", { id });
 
 // ---- Network tools (src-tauri/src/nettools.rs, crates/setu-net) ----
 
@@ -798,12 +798,12 @@ export interface PingReport {
 
 /** `through` is a saved host's name; empty or missing means this computer. */
 export const netCheckPort = (host: string, port: number, attempts: number, through?: string) =>
-  invoke<PortReport>("net_check_port", { host, port, attempts, through: through || null });
+  transport().call<PortReport>("net_check_port", { host, port, attempts, through: through || null });
 export const netLookup = (name: string, through?: string) =>
-  invoke<LookupReport>("net_lookup", { name, through: through || null });
-export const netPing = (host: string, through: string) => invoke<PingReport>("net_ping", { host, through });
+  transport().call<LookupReport>("net_lookup", { name, through: through || null });
+export const netPing = (host: string, through: string) => transport().call<PingReport>("net_ping", { host, through });
 export const netWake = (mac: string, broadcast?: string) =>
-  invoke<void>("net_wake", { mac, broadcast: broadcast || null });
+  transport().call<void>("net_wake", { mac, broadcast: broadcast || null });
 
 // ---- Monitoring (src-tauri/src/monitor.rs, crates/setu-monitor) ----
 
@@ -865,11 +865,11 @@ export interface MonitorOptions extends MonitorLimits {
 
 /** Starts watching a saved host; returns an id for monitorStop. */
 export function monitorStart(host: string, interval: number, o: MonitorOptions, onEvent: (e: MonitorEvent) => void) {
-  const channel = new Channel<MonitorEvent>();
+  const channel = transport().stream<MonitorEvent>();
   channel.onmessage = onEvent;
-  return invoke<string>("monitor_start", { host, interval, cpu: o.cpu, mem: o.mem, disk: o.disk, hold: o.hold, notify: o.notify, onEvent: channel });
+  return transport().call<string>("monitor_start", { host, interval, cpu: o.cpu, mem: o.mem, disk: o.disk, hold: o.hold, notify: o.notify, onEvent: channel });
 }
-export const monitorStop = (id: string) => invoke<void>("monitor_stop", { id });
+export const monitorStop = (id: string) => transport().call<void>("monitor_stop", { id });
 
 export interface CertInfo {
   subject: string;
@@ -895,7 +895,7 @@ export interface TlsReport {
 }
 
 export const netTls = (host: string, port: number, name?: string, through?: string) =>
-  invoke<TlsReport>("net_tls", { host, port, name: name || null, through: through || null });
+  transport().call<TlsReport>("net_tls", { host, port, name: name || null, through: through || null });
 
 // ---- Server management (src-tauri/src/server.rs, crates/setu-server) ----
 
@@ -943,17 +943,17 @@ export interface ActionResult {
   hint: string | null;
 }
 
-export const serverServices = (host: string) => invoke<ServiceList>("server_services", { host });
+export const serverServices = (host: string) => transport().call<ServiceList>("server_services", { host });
 export const serverServiceDetails = (host: string, unit: string, sudo: boolean) =>
-  invoke<ServiceDetails>("server_service_details", { host, unit, sudo });
+  transport().call<ServiceDetails>("server_service_details", { host, unit, sudo });
 export const serverServiceLogs = (host: string, unit: string, lines: number, level: LogLevel, sudo: boolean) =>
-  invoke<ServiceLogs>("server_service_logs", { host, unit, lines, level, sudo });
+  transport().call<ServiceLogs>("server_service_logs", { host, unit, lines, level, sudo });
 /** The exact command a change would run; nothing runs. */
 export const serverServiceCommand = (action: ServiceAction, unit: string, sudo: boolean) =>
-  invoke<string>("server_service_command", { action, unit, sudo });
+  transport().call<string>("server_service_command", { action, unit, sudo });
 export const serverServiceAction = (host: string, action: ServiceAction, unit: string, sudo: boolean) =>
-  invoke<ActionResult>("server_service_action", { host, action, unit, sudo });
-export const serverDisconnect = (host: string) => invoke<void>("server_disconnect", { host });
+  transport().call<ActionResult>("server_service_action", { host, action, unit, sudo });
+export const serverDisconnect = (host: string) => transport().call<void>("server_disconnect", { host });
 
 export type ContainerRuntime = "docker" | "podman";
 export type ContainerAction = "start" | "stop" | "restart";
@@ -998,9 +998,9 @@ export interface ContainerDetails {
   mounts: string[];
 }
 
-export const serverContainers = (host: string, sudo: boolean) => invoke<ContainerList>("server_containers", { host, sudo });
+export const serverContainers = (host: string, sudo: boolean) => transport().call<ContainerList>("server_containers", { host, sudo });
 export const serverContainerDetails = (host: string, runtime: ContainerRuntime, container: string, sudo: boolean) =>
-  invoke<ContainerDetails>("server_container_details", { host, runtime, container, sudo });
+  transport().call<ContainerDetails>("server_container_details", { host, runtime, container, sudo });
 /** CPU and memory of one running container. `id` may be the short id. */
 export interface ContainerStat {
   id: string;
@@ -1017,11 +1017,11 @@ export interface ContainerStats {
 
 /** CPU and memory of every running container, read once. Read-only. */
 export const serverContainerStats = (host: string, runtime: ContainerRuntime, sudo: boolean) =>
-  invoke<ContainerStats>("server_container_stats", { host, runtime, sudo });
+  transport().call<ContainerStats>("server_container_stats", { host, runtime, sudo });
 export type ContainerShell = "sh" | "bash" | "ash";
 /** The exact command a container shell would run; nothing runs. */
 export const serverContainerShellCommand = (runtime: ContainerRuntime, container: string, shell: ContainerShell, sudo: boolean) =>
-  invoke<string>("server_container_shell_command", { runtime, container, shell, sudo });
+  transport().call<string>("server_container_shell_command", { runtime, container, shell, sudo });
 /** Opens a shell inside a running container as a terminal session. */
 export function serverContainerShell(
   host: string,
@@ -1034,19 +1034,19 @@ export function serverContainerShell(
   onOutput: (data: Uint8Array) => void,
   onExit: (code: number) => void,
 ): Promise<number> {
-  const output = new Channel<ArrayBuffer | number[]>();
+  const output = transport().stream<ArrayBuffer | number[]>();
   output.onmessage = (msg) => onOutput(msg instanceof ArrayBuffer ? new Uint8Array(msg) : Uint8Array.from(msg));
-  const exit = new Channel<number>();
+  const exit = transport().stream<number>();
   exit.onmessage = onExit;
-  return invoke<number>("server_container_shell", { host, runtime, container, shell, sudo, cols, rows, onOutput: output, onExit: exit });
+  return transport().call<number>("server_container_shell", { host, runtime, container, shell, sudo, cols, rows, onOutput: output, onExit: exit });
 }
 export const serverContainerLogs = (host: string, runtime: ContainerRuntime, container: string, lines: number, sudo: boolean) =>
-  invoke<ServiceLogs>("server_container_logs", { host, runtime, container, lines, sudo });
+  transport().call<ServiceLogs>("server_container_logs", { host, runtime, container, lines, sudo });
 /** The exact command a container change would run; nothing runs. */
 export const serverContainerCommand = (action: ContainerAction, runtime: ContainerRuntime, container: string, sudo: boolean) =>
-  invoke<string>("server_container_command", { action, runtime, container, sudo });
+  transport().call<string>("server_container_command", { action, runtime, container, sudo });
 export const serverContainerAction = (host: string, action: ContainerAction, runtime: ContainerRuntime, container: string, sudo: boolean) =>
-  invoke<ActionResult>("server_container_action", { host, action, runtime, container, sudo });
+  transport().call<ActionResult>("server_container_action", { host, action, runtime, container, sudo });
 
 export type ImageAction = "remove" | "prune-dangling";
 
@@ -1070,12 +1070,12 @@ export interface ImageList {
 }
 
 /** The images on a host and which containers use each. Read-only. */
-export const serverImages = (host: string, runtime: ContainerRuntime, sudo: boolean) => invoke<ImageList>("server_images", { host, runtime, sudo });
+export const serverImages = (host: string, runtime: ContainerRuntime, sudo: boolean) => transport().call<ImageList>("server_images", { host, runtime, sudo });
 /** The exact command an image clean-up would run; nothing runs. */
 export const serverImageCommand = (action: ImageAction, runtime: ContainerRuntime, image: string | null, sudo: boolean) =>
-  invoke<string>("server_image_command", { action, runtime, image, sudo });
+  transport().call<string>("server_image_command", { action, runtime, image, sudo });
 export const serverImageAction = (host: string, action: ImageAction, runtime: ContainerRuntime, image: string | null, sudo: boolean) =>
-  invoke<ActionResult>("server_image_action", { host, action, runtime, image, sudo });
+  transport().call<ActionResult>("server_image_action", { host, action, runtime, image, sudo });
 
 export interface Process {
   pid: number;
@@ -1114,15 +1114,15 @@ export interface FolderSizes {
   command: string;
 }
 
-export const serverProcesses = (host: string) => invoke<ProcessList>("server_processes", { host });
+export const serverProcesses = (host: string) => transport().call<ProcessList>("server_processes", { host });
 /** The exact command that would signal a process; nothing runs. */
 export const serverProcessCommand = (signal: ProcessSignal, pid: number, sudo: boolean) =>
-  invoke<string>("server_process_command", { signal, pid, sudo });
+  transport().call<string>("server_process_command", { signal, pid, sudo });
 export const serverProcessSignal = (host: string, signal: ProcessSignal, pid: number, sudo: boolean) =>
-  invoke<ActionResult>("server_process_signal", { host, signal, pid, sudo });
-export const serverDisks = (host: string) => invoke<Filesystem[]>("server_disks", { host });
+  transport().call<ActionResult>("server_process_signal", { host, signal, pid, sudo });
+export const serverDisks = (host: string) => transport().call<Filesystem[]>("server_disks", { host });
 export const serverFolderSizes = (host: string, path: string, sudo: boolean) =>
-  invoke<FolderSizes>("server_folder_sizes", { host, path, sudo });
+  transport().call<FolderSizes>("server_folder_sizes", { host, path, sudo });
 
 export interface AuthorizedKey {
   /** Line number in the file, from 1. */
@@ -1152,11 +1152,11 @@ export interface NewKey {
   line: string;
 }
 
-export const serverKeys = (host: string) => invoke<AuthorizedKeyList>("server_keys", { host });
+export const serverKeys = (host: string) => transport().call<AuthorizedKeyList>("server_keys", { host });
 /** Checks a pasted public key; nothing is sent to the server. */
-export const serverKeyCheck = (key: string) => invoke<NewKey>("server_key_check", { key });
-export const serverKeyAdd = (host: string, key: string) => invoke<AuthorizedKeyList>("server_key_add", { host, key });
-export const serverKeyRemove = (host: string, line: number, key: string) => invoke<AuthorizedKeyList>("server_key_remove", { host, line, key });
+export const serverKeyCheck = (key: string) => transport().call<NewKey>("server_key_check", { key });
+export const serverKeyAdd = (host: string, key: string) => transport().call<AuthorizedKeyList>("server_key_add", { host, key });
+export const serverKeyRemove = (host: string, line: number, key: string) => transport().call<AuthorizedKeyList>("server_key_remove", { host, line, key });
 
 // ---- Problems (src-tauri/src/problems.rs) ----
 
@@ -1210,18 +1210,18 @@ export type CheckEvent =
   | { kind: "host"; host: string; done: number; problems: number; ok: boolean }
   | { kind: "finished" };
 
-export const problemsList = () => invoke<ProblemsList>("problems_list");
+export const problemsList = () => transport().call<ProblemsList>("problems_list");
 
 /** Checks the named saved hosts (all of them when empty); resolves when done. */
 export function problemsCheck(names: string[], onEvent: (e: CheckEvent) => void) {
-  const channel = new Channel<CheckEvent>();
+  const channel = transport().stream<CheckEvent>();
   channel.onmessage = onEvent;
-  return invoke<void>("problems_check", { names, onEvent: channel });
+  return transport().call<void>("problems_check", { names, onEvent: channel });
 }
 
 /** Hides a problem for `minutes`; resolves to when it shows again (ms). */
-export const problemsSnooze = (id: string, minutes: number) => invoke<number>("problems_snooze", { id, minutes });
-export const problemsUnsnooze = (id: string) => invoke<void>("problems_unsnooze", { id });
+export const problemsSnooze = (id: string, minutes: number) => transport().call<number>("problems_snooze", { id, minutes });
+export const problemsUnsnooze = (id: string) => transport().call<void>("problems_unsnooze", { id });
 
 // ---- Assistant (src-tauri/src/assistant.rs) ----
 
@@ -1287,21 +1287,21 @@ export type AskEvent =
   | { kind: "text"; text: string }
   | { kind: "done"; commands: SuggestedCommand[] };
 
-export const assistantStatus = () => invoke<AssistantStatus>("assistant_status");
-export const assistantSave = (settings: AssistantSettings) => invoke<AssistantStatus>("assistant_save", { settings });
+export const assistantStatus = () => transport().call<AssistantStatus>("assistant_status");
+export const assistantSave = (settings: AssistantSettings) => transport().call<AssistantStatus>("assistant_save", { settings });
 /** Saves the API key in the vault (null removes it). */
-export const assistantSetKey = (key: string | null) => invoke<AssistantStatus>("assistant_set_key", { key });
+export const assistantSetKey = (key: string | null) => transport().call<AssistantStatus>("assistant_set_key", { key });
 /** Exactly what would be sent for these turns. */
-export const assistantPreview = (turns: AssistantTurn[]) => invoke<AssistantPreview>("assistant_preview", { turns });
-export const assistantCancel = (id: number) => invoke<void>("assistant_cancel", { id });
+export const assistantPreview = (turns: AssistantTurn[]) => transport().call<AssistantPreview>("assistant_preview", { turns });
+export const assistantCancel = (id: number) => transport().call<void>("assistant_cancel", { id });
 /** Sends a tiny question; resolves to the model's reply. */
-export const assistantTest = () => invoke<string>("assistant_test");
+export const assistantTest = () => transport().call<string>("assistant_test");
 
 /** Asks the model; the answer streams to `onEvent`. Resolves when it is complete. */
 export function assistantAsk(id: number, turns: AssistantTurn[], onEvent: (e: AskEvent) => void) {
-  const channel = new Channel<AskEvent>();
+  const channel = transport().stream<AskEvent>();
   channel.onmessage = onEvent;
-  return invoke<void>("assistant_ask", { id, turns, onEvent: channel });
+  return transport().call<void>("assistant_ask", { id, turns, onEvent: channel });
 }
 
 // ---- Updates (updates.rs) ----------------------------------------------
@@ -1331,9 +1331,9 @@ export interface UpdateProgress {
   received: number;
   total: number | null;
 }
-export const updateStatus = () => invoke<UpdateStatus>("update_status");
+export const updateStatus = () => transport().call<UpdateStatus>("update_status");
 /** Reads the stable channel's manifest; null means up to date. */
-export const updateCheck = () => invoke<UpdateInfo | null>("update_check");
+export const updateCheck = () => transport().call<UpdateInfo | null>("update_check");
 /** Downloads, verifies and installs what the last check found. */
-export const updateInstall = () => invoke<UpdateInstalled>("update_install");
-export const updateRestart = () => invoke<void>("update_restart");
+export const updateInstall = () => transport().call<UpdateInstalled>("update_install");
+export const updateRestart = () => transport().call<void>("update_restart");

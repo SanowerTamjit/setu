@@ -3,7 +3,7 @@
 //
 // Never saved: passwords, passphrases, terminal output, or anything typed.
 
-import { invoke } from "@tauri-apps/api/core";
+import { transport } from "./transport";
 import type { ConnectRequest } from "./ipc";
 import type { DialogValues } from "./ssh-dialog";
 
@@ -108,7 +108,7 @@ function isNode(v: unknown, depth = 0): v is SavedNode {
 /** The saved session, or null when there is none or it is not one Setu understands. */
 export async function loadSession(): Promise<Session | null> {
   try {
-    const text = await invoke<string | null>("session_load");
+    const text = await transport().call<string | null>("session_load");
     if (!text) return null;
     const s = JSON.parse(text) as Partial<Session>;
     if (s.version !== SESSION_VERSION || !Array.isArray(s.tabs)) return null;
@@ -137,7 +137,7 @@ export function flushSave() {
   pending = null;
   if (!snapshot) return;
   const session = snapshot();
-  void invoke("session_save", { json: JSON.stringify(session) }).catch(() => {
+  void transport().call("session_save", { json: JSON.stringify(session) }).catch(() => {
     // Remembering tabs is a convenience; a failed save must not disturb work.
   });
 }

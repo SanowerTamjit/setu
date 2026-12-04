@@ -86,7 +86,9 @@ Plain TypeScript and DOM, no framework; Vite builds it and the Rust crate embeds
 | Monitoring | `monitor-view.ts` (view and panels), `monitor-model.ts` (history, sparklines, words; tested in Node) |
 | Network tools | `net-view.ts` (view), `net-tools.ts` (input checks and result words, tested in Node) |
 | Settings | `settings.ts` (the model, `sanitize`), `settings-dialog.ts` and one `settings-*.ts` per page, `features.ts`, `themes.ts`, `prompt-themes.ts`, `packs.ts` |
-| Shared | `ipc.ts` (typed wrappers for every Rust command), `dom.ts`, `icons.ts`, `styles.css` |
+| Shared | `transport.ts` (the one seam to Rust), `ipc.ts` (typed wrappers for every Rust command), `dom.ts`, `icons.ts`, `styles.css` |
+
+**The transport seam.** Every call from the UI to Rust goes through `transport()` in `transport.ts`: `call(command, args)` for commands and `stream()` for pushed messages (terminal output, progress), which replaces `new Channel()`. The default transport is Tauri's IPC (`invoke` and a real `Channel`), so the desktop app behaves as before. A different front end, such as a web gateway over WebSocket, installs its own with `setTransport` once, before the first call; a second call, or one after the default was used, throws. Only `transport.ts` may import `@tauri-apps/api/core` (a test in `test/transport.test.ts` enforces it). Other `@tauri-apps/api` modules (events, dialogs) are not behind the seam yet.
 
 Everything the person can do is a **command** (`registerCommand` in `commands.ts`) with an id, a title and a category. The palette lists commands; `keymap.ts` maps keys to command ids per profile (Default, Vim, Emacs); buttons and menus call the same ids. A new feature adds commands rather than its own key handling.
 
