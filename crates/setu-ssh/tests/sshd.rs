@@ -189,8 +189,23 @@ fn start_sshd_principals(host_cert: Option<&str>) -> Option<Sshd> {
         .expect("start sshd");
 
     // sshd may refuse to run unprivileged on some systems (for example macOS).
+    // Wait for an SSH banner instead of just an open TCP port: the socket can
+    // accept briefly before the daemon is ready to complete handshakes.
     let deadline = Instant::now() + Duration::from_secs(10);
-    while std::net::TcpStream::connect(("127.0.0.1", port)).is_err() {
+    loop {
+        let banner_ready = std::net::TcpStream::connect(("127.0.0.1", port))
+            .ok()
+            .and_then(|mut tcp| {
+                let _ = tcp.set_read_timeout(Some(Duration::from_millis(200)));
+                let mut banner = [0u8; 4];
+                std::io::Read::read_exact(&mut tcp, &mut banner)
+                    .ok()
+                    .map(|_| banner == *b"SSH-")
+            })
+            .unwrap_or(false);
+        if banner_ready {
+            break;
+        }
         if Instant::now() >= deadline || matches!(child.try_wait(), Ok(Some(_))) {
             let _ = child.kill();
             let _ = child.wait();
