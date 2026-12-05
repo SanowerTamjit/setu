@@ -34,6 +34,14 @@ Setu ships newer features behind flags, so a feature that misbehaves on someone'
 
 Your choices are saved in `settings.json` under `"features"`; a flag you never changed follows its default, so a new release can change the default for you. **Use the defaults** in Settings → Features clears your choices.
 
+## Platform: desktop or web
+
+Besides flags, the UI is built for one platform. `vite build --mode web` (`pnpm --filter @setu/desktop build:web`) writes the web build to `apps/desktop/dist-web/` for a gateway that serves it under a strict Content-Security-Policy (`default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'`). In that build `isWeb()` in `features.ts` is true (`import.meta.env.VITE_SETU_PLATFORM === "web"`; anything else, including unset, is desktop), and the gateway calls `setTransport` with its own transport before loading the UI.
+
+Not in the web build, because they need this computer: local shells (the new-tab button, `New tab`, shell profiles), the vault and keychain, SSH key files, updates, packs and role choice, work memory, prompt themes and the assistant. Saved local panes are dropped when a session is restored. They are left out of the navigation data (`navGroups(on, "web")` in `nav-model.ts`), the command palette and shortcuts (`when: () => !isWeb()`), Settings sections (`desktopOnly: true`), startup (no local first tab, no pack links, no update checks), and `enabled()` returns false for `assistant`, `updates` and `packLinks` whatever was chosen. Add a new desktop-only screen the same way, with a test in `test/nav-model.test.ts`.
+
+`build:web` ends with `scripts/check-web-bundle.mjs`, which fails on an inline `<script>`, `<style>` or event handler, a `style=` attribute, a `data:` URL, `eval`, or any `http(s)://` string not in its short list of inert ones (the SVG namespace and text in desktop-only code). The page and its assets use absolute paths (`/assets/…`), so serve `dist-web/` at the root.
+
 ## Adding a flag (for contributors)
 
 1. Add an entry to `FLAGS` in `apps/desktop/src/features.ts` with an `id` (camelCase), a title and description people understand, a `stage`, a `default` and the release it arrived in (`since`).

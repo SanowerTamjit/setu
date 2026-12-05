@@ -45,7 +45,10 @@ const action = (id: NavAction, label: string, icon: IconName, command: string): 
  * secrets). Screens that are turned off are left out, and so is a group
  * that ends up empty.
  */
-export function navGroups(on: NavFeatures): NavGroup[] {
+export function navGroups(on: NavFeatures, platform: "desktop" | "web" = "desktop"): NavGroup[] {
+  // The web build has no local keychain, vault, key files or model on this computer.
+  const web = platform === "web";
+  on = web ? { ...on, assistant: false } : on;
   const groups: NavGroup[] = [
     {
       title: "",
@@ -71,9 +74,9 @@ export function navGroups(on: NavFeatures): NavGroup[] {
     {
       title: "Library",
       items: [
-        action("keys", "SSH keys", "key", "keys.open"),
+        ...(web ? [] : [action("keys", "SSH keys", "key", "keys.open")]),
         action("snippets", "Snippets", "snippet", "snippets.open"),
-        action("vault", "Vault", "vault", "vault.open"),
+        ...(web ? [] : [action("vault", "Vault", "vault", "vault.open")]),
       ],
     },
   ];

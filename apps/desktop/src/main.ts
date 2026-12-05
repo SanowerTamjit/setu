@@ -1,4 +1,5 @@
 import "@xterm/xterm/css/xterm.css";
+import { transport } from "./transport";
 import "./styles.css";
 import { appInfo, listShells, terminalHold, windowDetach, windowTake, type ShellProfile } from "./ipc";
 import type { MovedPane, TerminalTab } from "./terminal-tab";
@@ -9,7 +10,6 @@ import { openSshDialog, setDefaultUser, type DialogOptions } from "./ssh-dialog"
 import { HostsPanel } from "./hosts-panel";
 import { vaultStatus, type ContainerRuntime, type ContainerShell, type Host, type VaultStatus } from "./ipc";
 import { onVaultChange, openVaultDialog } from "./vault-dialog";
-import { listen } from "@tauri-apps/api/event";
 import { command, registerCommand, registerProvider, runCommand, type Command } from "./commands";
 import { bindingsFor, KeyDispatcher, KEYMAPS, prefixBytes } from "./keymap";
 import { openPalette } from "./palette";
@@ -39,7 +39,7 @@ import { PANEL_MAX, PANEL_MIN, lastLines, panelWidth } from "./assistant-model";
 import { forgetAssistantSettings, onAssistantSettings } from "./settings-assistant";
 import { memoryRecording, onMemoryChange, refreshMemoryState, registerMemorySnippets } from "./work-memory";
 import { memorySettings, memoryView } from "./ipc";
-import { enabled } from "./features";
+import { enabled, isWeb, platform } from "./features";
 import { icon } from "./icons";
 import { SideNav } from "./nav";
 import { collapsedFrom, navGroups, type NavView } from "./nav-model";
@@ -48,7 +48,7 @@ import { loadSettings, onSettingsChange, settings, updateSettings, type LayoutNa
 import { applyTheme, THEMES } from "./themes";
 import { LAYOUTS } from "./layouts";
 import { Studio, type SessionInfo } from "./studio";
-import { dialogValues, describe, flushSave, loadSession, scheduleSave, SESSION_VERSION, type SavedPane, type SavedTab, type Session } from "./session";
+import { dialogValues, describe, flushSave, loadSession, scheduleSave, SESSION_VERSION, withoutLocalPanes, type SavedPane, type SavedTab, type Session } from "./session";
 
 const tabsEl = document.getElementById("tabs")!;
 const terminalsEl = document.getElementById("terminals")!;
@@ -703,7 +703,7 @@ function buildRail() {
       serverManagement: enabled("serverManagement"),
       problems: enabled("problems"),
       assistant: enabled("assistant"),
-    }),
+    }, platform()),
   );
 }
 
@@ -836,7 +836,7 @@ statusVault.onclick = async () => {
   await openVaultDialog();
   active?.focus();
 };
-void listen<VaultStatus>("vault-status", (e) => renderVault(e.payload));
+
 
 const SIDEBAR_KEY = "setu.sidebar";
 function setSidebar(open: boolean) {
@@ -888,6 +888,8 @@ function cycle(delta: number) {
 
 /** Everything a new tab can start: your profiles first, then detected shells. */
 function launchable(): { id: string; name: string; detail: string }[] {
+  // The web build has no local shells.
+  if (isWeb()) return [];
   const names = new Map(shells.map((s) => [s.id, s.name]));
   return [
     ...settings().shellProfiles.map((p) => ({
@@ -976,7 +978,7 @@ const isRemote = () => {
 
 for (const c of [
   { id: "palette.open", title: "Show all commands", run: () => showPalette() },
-  { id: "tab.new", title: "New tab", category: "Tab", run: () => newTab() },
+  { id: "tab.new", title: "New tab", category: "Tab", when: () => !isWeb(), run: () => newTab() },
   { id: "ssh.new", title: "New SSH connection…", category: "Connect", run: () => newSshTab() },
   { id: "pane.splitRight", title: "Split right", category: "Pane", when: isTerminal, run: () => splitActive("right") },
   { id: "pane.splitDown", title: "Split down", category: "Pane", when: isTerminal, run: () => splitActive("down") },
@@ -1045,7 +1047,7 @@ for (const c of [
     title: "Open work memory and suggestions",
     category: "View",
     keywords: "history automate repeated routine suggestions snippets ai",
-    when: () => enabled("workflows") && enabled("workMemory"),
+    when: () => !isWeb() && enabled("workflows") && enabled("workMemory"),
     run: () => {
       showView("workflows");
       workflows.setMode("memory");
@@ -1057,7 +1059,7 @@ for (const c of [
     title: "Pause or resume remembering commands",
     category: "Work memory",
     keywords: "record history privacy",
-    when: () => enabled("workMemory"),
+    when: () => !isWeb() && enabled("workMemory"),
     run: async () => {
       const v = await memoryView();
       await memorySettings({ ...v.settings, recording: !v.settings.recording });
@@ -1082,7 +1084,7 @@ for (const c of [
   { id: "files.open", title: "Open Files (SFTP) on this server", category: "Files", when: isRemote, run: () => openFiles() },
   { id: "settings.open", title: "Open settings", category: "Settings", keywords: "preferences options", run: () => openSettings().then(() => active?.focus()) },
   { id: "settings.updates", title: "Check for updates", category: "Settings", keywords: "update upgrade new version release", when: () => enabled("updates"), run: () => openSettings("updates").then(() => active?.focus()) },
-  { id: "settings.shells", title: "Shell profiles", category: "Settings", keywords: "wsl environment variables folder default shell", run: () => openSettings("shells").then(() => active?.focus()) },
+  { id: "settings.shells", title: "Shell profiles", category: "Settings", keywords: "wsl environment variables folder default shell", when: () => !isWeb(), run: () => openSettings("shells").then(() => active?.focus()) },
   {
     id: "terminal.copy",
     title: "Copy selection",
@@ -1106,7 +1108,7 @@ for (const c of [
   { id: "secrets.toggle", title: "Hide secrets in output: turn on or off", category: "Terminal", keywords: "mask redact password token privacy", run: () => updateSettings({ maskSecrets: !settings().maskSecrets }) },
   { id: "hosts.jumpMap", title: "Jump-host map", category: "Hosts", keywords: "bastion proxyjump topology diagram", run: () => openJumpMap(hostsPanel.hosts, (h) => connectHost(h)).then(() => active?.focus()) },
   { id: "hosts.import", title: "Import hosts", category: "Hosts", keywords: "putty mobaxterm termius csv ansible inventory ssh config", run: () => hostsPanel.openImport() },
-  { id: "packs.open", title: "Packs and snippets", category: "Settings", keywords: "role pack install snippet", run: () => openSettings("packs").then(() => active?.focus()) },
+  { id: "packs.open", title: "Packs and snippets", category: "Settings", keywords: "role pack install snippet", when: () => !isWeb(), run: () => openSettings("packs").then(() => active?.focus()) },
   {
     id: "guide.show",
     title: "Show the get started guide",
@@ -1118,11 +1120,11 @@ for (const c of [
       showView("hosts");
     },
   },
-  { id: "role.choose", title: "Choose your role", category: "Settings", keywords: "sysadmin devops secops netops pack", run: () => openRolePicker().then(() => active?.focus()) },
-  { id: "keys.open", title: "Manage SSH keys", category: "SSH", keywords: "keygen ed25519 rsa agent fingerprint public key", run: () => openKeyManager().then(() => active?.focus()) },
+  { id: "role.choose", title: "Choose your role", category: "Settings", keywords: "sysadmin devops secops netops pack", when: () => !isWeb(), run: () => openRolePicker().then(() => active?.focus()) },
+  { id: "keys.open", title: "Manage SSH keys", category: "SSH", keywords: "keygen ed25519 rsa agent fingerprint public key", when: () => !isWeb(), run: () => openKeyManager().then(() => active?.focus()) },
   { id: "knownHosts.open", title: "Known hosts", category: "SSH", keywords: "known_hosts host key fingerprint forget remove", run: () => openKeyManager("known-hosts").then(() => active?.focus()) },
   { id: "snippets.open", title: "Insert a snippet", category: "Snippets", keywords: "snippet command template", run: () => showPalette("Snippet ") },
-  { id: "vault.open", title: "Open the vault", category: "Vault", run: () => openVaultDialog().then(() => active?.focus()) },
+  { id: "vault.open", title: "Open the vault", category: "Vault", when: () => !isWeb(), run: () => openVaultDialog().then(() => active?.focus()) },
 ] satisfies Command[]) {
   registerCommand(c);
 }
@@ -1145,6 +1147,7 @@ registerCommand({
   title: "Prompt themes and colour schemes",
   category: "Settings",
   keywords: "powerlevel10k p10k starship oh my posh oh my zsh itermcolors windows terminal alacritty base16 import scheme",
+  when: () => !isWeb(),
   run: () => openSettings("prompts").then(() => active?.focus()),
 });
 registerProvider(() =>
@@ -1353,6 +1356,8 @@ function restoreSession(session: Session) {
     const groups = new Map<number, object>();
     const tab: PaneTab = createPaneTab(saved, (pane, s) => {
       if (s.kind === "local") {
+        // Never on the web: there is no local shell to start.
+        if (isWeb()) return;
         void pane.start(s.shellId).catch((err) => {
           pane.term.write(`\x1b[31mCould not start the shell: ${String(err)}\x1b[0m\r\n`);
         });
@@ -1388,7 +1393,7 @@ onSettingsChange((s, changed) => {
 });
 
 async function boot() {
-  const [info, found] = await Promise.all([appInfo(), listShells(), loadSettings(), loadPacks()]);
+  const [info, found] = await Promise.all([appInfo(), listShells(), loadSettings(), isWeb() ? Promise.resolve() : loadPacks()]);
   // Before the first terminal draws, so the GPU renderer caches real icons.
   await preloadSymbols();
   applyTheme(settings().theme);
@@ -1410,31 +1415,42 @@ async function boot() {
   }
   setSidebar(sidebar !== "closed");
   void hostsPanel.reload();
-  void vaultStatus().then(renderVault);
+  if (!isWeb()) {
+    void vaultStatus().then(renderVault);
+    void transport().listen<VaultStatus>("vault-status", renderVault);
+  }
   statusVersion.textContent = `Setu ${info.edition ? info.edition + " " : ""}${info.version} · ${info.os}`;
   void registerExtensionPanel();
   applyKeymap();
   // After settings: whether install links are on is a feature flag.
-  startPackLinks();
-  bindStatusButton(statusUpdate);
-  // One window checks: the main one, and only if daily checks are turned on.
-  if (isMainWindow) startDailyChecks();
+  // Packs, the updater and the keychain are desktop-only: none of them starts on the web.
+  if (!isWeb()) {
+    startPackLinks();
+    bindStatusButton(statusUpdate);
+    // One window checks: the main one, and only if daily checks are turned on.
+    if (isMainWindow) startDailyChecks();
+  } else {
+    newTabButton.hidden = true;
+    statusVault.hidden = true;
+    statusUpdate.hidden = true;
+  }
   if (detachedToken !== null && (await receiveTab(detachedToken))) {
     restoring = false;
     renderTabs();
     return;
   }
-  const session = isMainWindow ? await loadSession() : null;
+  const loaded = isMainWindow ? await loadSession() : null;
+  const session = loaded && isWeb() ? withoutLocalPanes(loaded) : loaded;
   if (session) {
     restoreSession(session);
-  } else {
+  } else if (!isWeb()) {
     // Plug and play: a working terminal on first launch, no wizard.
     await newTab();
   }
   restoring = false;
   renderTabs();
   // Asked once, over a working terminal, and easy to skip.
-  if (settings().role === null) {
+  if (!isWeb() && settings().role === null) {
     await openRolePicker();
     active?.focus();
   }

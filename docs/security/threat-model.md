@@ -9,8 +9,9 @@ What Setu protects, from whom, and where each protection lives. Update this file
 | SSH passwords and key passphrases | `vault.json` | Argon2id (64 MiB, 3 passes) + XChaCha20-Poly1305; header authenticated as AAD; file 0600, written atomically; secrets zeroized in memory; auto-lock |
 | Vault unlock key ("unlock automatically") | OS keychain (opt-in) | Only the derived key, never the password; deleted when it stops matching |
 | Private keys | `~/.ssh` | Made 0600, never overwritten; passphrases never on a command line |
-| Trust in servers | `~/.ssh/known_hosts` | Strict checking; changed keys refused with a warning; only keys a server actually offered can be trusted; host names that would be patterns are refused |
+| Trust in servers | `~/.ssh/known_hosts` | Strict checking; changed keys refused with a warning; keys (or host CAs) on a `@revoked` line refused with their own warning, whether shown as a plain key or in a certificate, and never saved by trust; only keys a server actually offered can be trusted; host names that would be patterns are refused; host certificates checked against `@cert-authority` lines (`known_hosts::check_certificate`: the CA must be listed for the host, then signature, host type, validity window, no critical options and a non-empty principal list containing the host; anything else is unknown or refused, never accepted) |
 | Files being edited | per-user private folder | 0700 random folder under `XDG_RUNTIME_DIR` or `~/.cache` (Linux), per-user temp elsewhere; deleted on close, swept after a week |
+| Certificate login keys (`Auth::Certificate`, for services built on `setu-ssh`) | memory only | The private key and certificate are passed in by the caller and never read from or written to disk by Setu; ssh-key's `PrivateKey` zeroizes its secret on drop (so it is not wrapped in `Zeroizing`); `Debug` prints only the certificate's key id, principals and expiry, never the key; the server still checks its CA and principals |
 | What you type and see | memory only | Never logged; `session.json` holds hosts, users, ports and key paths only |
 | Workflows and their run output | `workflows/*.toml`, `workflow-runs.json` | 0600 files (folder 0700), written atomically; history keeps the last 100 runs and 8 KiB of output per host; **Clear run history** removes it |
 | Task board cards (titles, notes, host names) | `board.toml` | 0600 file, written atomically; size-capped and checked (ids, lengths, dates) on load and on save; a file that fails to load is never written over; cards never run anything |
@@ -55,7 +56,8 @@ What Setu protects, from whom, and where each protection lives. Update this file
 
 ## Known gaps (tracked for later)
 
-- SSH host certificates (`@cert-authority`) are refused rather than checked.
+- Wildcard principals in host certificates are not supported (exact, case-insensitive names only), so a certificate for `*.example.com` is refused.
+- A web transport (a gateway serving the UI) must allow-list the commands it forwards and never forward arbitrary command names: some calls (Files "This computer", remote-edit open, the shell list at start) would otherwise act on the gateway machine. See `docs/developer/architecture.md`.
 - Windows: `setu doctor` does not check file ACLs yet.
 - Windows and macOS release signing switches on only once the certificates are added (see `docs/developer/releasing.md`). Updates do not depend on it: they are checked with the updater key.
 - The updater key has no rotation or revocation: a new key needs a release signed with the old one that carries the new public key. The update download is buffered in memory without a size cap (the server is pinned to the manifest's origin and has 15 minutes).

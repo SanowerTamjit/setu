@@ -41,6 +41,21 @@ describe("navGroups", () => {
   });
 });
 
+describe("platform", () => {
+  const ids = (p?: "desktop" | "web") => navGroups(ALL_ON, p).flatMap((g) => g.items.map((i) => i.id));
+
+  it("desktop_platform_unchanged", () => {
+    expect(ids("desktop")).toEqual(ids());
+    expect(ids("desktop")).toEqual(["terminals", "hosts", "monitor", "server", "problems", "workflows", "tunnels", "network", "assistant", "keys", "snippets", "vault"]);
+  });
+
+  it("web_platform_hides_desktop_only_screens", () => {
+    const web = ids("web");
+    for (const hidden of ["assistant", "keys", "vault"]) expect(web).not.toContain(hidden);
+    expect(web).toEqual(["terminals", "hosts", "monitor", "server", "problems", "workflows", "tunnels", "network", "snippets"]);
+  });
+});
+
 describe("nextFocus", () => {
   it("moves with the arrows and wraps around", () => {
     expect(nextFocus(0, 5, "ArrowDown")).toBe(1);

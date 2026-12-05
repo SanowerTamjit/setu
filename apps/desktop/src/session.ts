@@ -3,7 +3,7 @@
 //
 // Never saved: passwords, passphrases, terminal output, or anything typed.
 
-import { invoke } from "@tauri-apps/api/core";
+import { transport } from "./transport";
 import type { ConnectRequest } from "./ipc";
 import type { DialogValues } from "./ssh-dialog";
 
@@ -108,7 +108,7 @@ function isNode(v: unknown, depth = 0): v is SavedNode {
 /** The saved session, or null when there is none or it is not one Setu understands. */
 export async function loadSession(): Promise<Session | null> {
   try {
-    const text = await invoke<string | null>("session_load");
+    const text = await transport().call<string | null>("session_load");
     if (!text) return null;
     const s = JSON.parse(text) as Partial<Session>;
     if (s.version !== SESSION_VERSION || !Array.isArray(s.tabs)) return null;
@@ -119,6 +119,30 @@ export async function loadSession(): Promise<Session | null> {
   } catch {
     return null;
   }
+}
+
+function withoutLocal(n: SavedNode): SavedNode | null {
+  if ("pane" in n) return n.pane.kind === "local" ? null : n;
+  const a = withoutLocal(n.a);
+  const b = withoutLocal(n.b);
+  if (a && b) return { ...n, a, b };
+  return a ?? b;
+}
+
+/**
+ * The web build has no local shells: drops local panes (and tabs left empty)
+ * from a saved session, or returns null when nothing is left to restore.
+ */
+export function withoutLocalPanes(session: Session): Session | null {
+  const tabs: SavedTab[] = [];
+  let active = 0;
+  session.tabs.forEach((t, i) => {
+    const layout = withoutLocal(t.layout);
+    if (!layout) return;
+    if (i === session.active) active = tabs.length;
+    tabs.push({ layout, focused: 0 });
+  });
+  return tabs.length === 0 ? null : { ...session, tabs, active };
 }
 
 let timer: number | undefined;
@@ -137,7 +161,7 @@ export function flushSave() {
   pending = null;
   if (!snapshot) return;
   const session = snapshot();
-  void invoke("session_save", { json: JSON.stringify(session) }).catch(() => {
+  void transport().call("session_save", { json: JSON.stringify(session) }).catch(() => {
     // Remembering tabs is a convenience; a failed save must not disturb work.
   });
 }

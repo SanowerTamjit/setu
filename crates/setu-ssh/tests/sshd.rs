@@ -113,6 +113,17 @@ fn skip(reason: &str) -> Option<Sshd> {
 
 /// Starts sshd, or returns None (skip) when OpenSSH is not available.
 fn start_sshd() -> Option<Sshd> {
+    start_sshd_with(false)
+}
+
+/// Like [`start_sshd`]; with `host_cert` the server presents a host
+/// certificate for 127.0.0.1 and localhost signed by `host_ca`.
+fn start_sshd_with(host_cert: bool) -> Option<Sshd> {
+    start_sshd_principals(host_cert.then_some("127.0.0.1,localhost"))
+}
+
+/// Like [`start_sshd_with`], with the host certificate's principals chosen.
+fn start_sshd_principals(host_cert: Option<&str>) -> Option<Sshd> {
     if cfg!(windows) {
         return skip("sshd tests do not run on Windows");
     }
@@ -131,6 +142,23 @@ fn start_sshd() -> Option<Sshd> {
     keygen(&d.join("user_key"), "");
     keygen(&d.join("encrypted_key"), "s3cret");
     keygen(&d.join("other_key"), "");
+    keygen(&d.join("ca_key"), "");
+    keygen(&d.join("host_ca"), "");
+    let mut host_cert_line = String::new();
+    if let Some(principals) = host_cert {
+        let status = Command::new("ssh-keygen")
+            .args(["-q", "-I", "setu-test-host", "-h", "-n", principals])
+            .arg("-s")
+            .arg(d.join("host_ca"))
+            .arg(d.join("host_key.pub"))
+            .status()
+            .expect("sign host key");
+        assert!(status.success(), "ssh-keygen -s failed");
+        host_cert_line = format!(
+            "HostCertificate {}\n",
+            d.join("host_key-cert.pub").display()
+        );
+    }
     let authorized = [
         std::fs::read_to_string(d.join("user_key.pub")).expect("pub"),
         std::fs::read_to_string(d.join("encrypted_key.pub")).expect("pub"),
@@ -141,9 +169,10 @@ fn start_sshd() -> Option<Sshd> {
     let port = free_port();
     let config = format!(
         "Port {port}\nListenAddress 127.0.0.1\nHostKey {host}\nAuthorizedKeysFile {auth}\n\
-         PidFile {pid}\nStrictModes no\nUsePAM no\nPasswordAuthentication no\n\
+         PidFile {pid}\n{host_cert_line}StrictModes no\nUsePAM no\nPasswordAuthentication no\n\
          KbdInteractiveAuthentication no\nPubkeyAuthentication yes\nPermitRootLogin yes\n\
-         AllowTcpForwarding yes\nSubsystem sftp internal-sftp\nLogLevel ERROR\n",
+         TrustedUserCAKeys {ca}\nAllowTcpForwarding yes\nSubsystem sftp internal-sftp\nLogLevel ERROR\n",
+        ca = d.join("ca_key.pub").display(),
         host = d.join("host_key").display(),
         auth = d.join("authorized_keys").display(),
         pid = d.join("sshd.pid").display(),
@@ -1014,4 +1043,215 @@ async fn tcp_streams_through_the_server() {
         .open_tcp("a b", 443, Duration::from_secs(5))
         .await
         .is_err());
+}
+
+/// Makes a fresh key that is NOT in `authorized_keys`, signs it with the test
+/// CA for `principal` (valid 5 minutes) and returns the key and certificate
+/// loaded into memory, as a gateway would.
+fn certificate_for(
+    sshd: &Sshd,
+    principal: &str,
+) -> (
+    std::sync::Arc<russh::keys::PrivateKey>,
+    russh::keys::Certificate,
+) {
+    let name = format!("cert_key_{principal}");
+    keygen(&sshd.path(&name), "");
+    let status = Command::new("ssh-keygen")
+        .args(["-q", "-s"])
+        .arg(sshd.path("ca_key"))
+        .args(["-I", "setu-test-cert", "-n", principal, "-V", "+5m"])
+        .arg(sshd.path(&format!("{name}.pub")))
+        .status()
+        .expect("run ssh-keygen -s");
+    assert!(status.success(), "ssh-keygen -s failed");
+    let key = russh::keys::load_secret_key(sshd.path(&name), None).expect("key");
+    let cert = russh::keys::load_openssh_certificate(sshd.path(&format!("{name}-cert.pub")))
+        .expect("cert");
+    (std::sync::Arc::new(key), cert)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn certificate_auth_logs_in_when_server_trusts_ca() {
+    let sshd = sshd_or_skip!();
+    sshd.trust().await;
+    let (key, cert) = certificate_for(&sshd, &sshd.user);
+    let mut opts = sshd.opts();
+    opts.auth = vec![Auth::Certificate { key, cert }];
+    let client = connect(&opts).await.expect("connect with certificate");
+    let (out, code) = client.exec("echo cert-ok").await.expect("exec");
+    assert_eq!(String::from_utf8_lossy(&out), "cert-ok\n");
+    assert_eq!(code, Some(0));
+    client.disconnect().await.expect("disconnect");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn certificate_auth_refused_for_other_principal() {
+    let sshd = sshd_or_skip!();
+    sshd.trust().await;
+    // The key is not in authorized_keys, so only the certificate could log in,
+    // and its principal ("ops") is not the login user.
+    let (key, cert) = certificate_for(&sshd, "ops");
+    let mut opts = sshd.opts();
+    opts.auth = vec![Auth::Certificate { key, cert }];
+    match connect(&opts).await {
+        Err(SshError::AuthFailed { tried, .. }) => assert_eq!(tried, vec!["certificate"]),
+        _ => panic!("expected AuthFailed"),
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn host_certificate_is_trusted_through_a_cert_authority_line() {
+    let sshd = match start_sshd_with(true) {
+        Some(s) => s,
+        None => return,
+    };
+    // Without a @cert-authority line the certificate is just an unknown key.
+    match connect(&sshd.opts()).await {
+        Err(SshError::UnknownHostKey { key }) => assert_eq!(key.fingerprint, sshd.fingerprint()),
+        _ => panic!("expected UnknownHostKey"),
+    }
+    // A line for some other CA does not help either.
+    let other = std::fs::read_to_string(sshd.path("ca_key.pub")).expect("pub");
+    std::fs::write(
+        sshd.path("known_hosts"),
+        format!("@cert-authority [127.0.0.1]:{} {other}", sshd.port),
+    )
+    .expect("write");
+    assert!(matches!(
+        connect(&sshd.opts()).await,
+        Err(SshError::UnknownHostKey { .. })
+    ));
+
+    // With the right CA it connects, and nothing is added to known_hosts.
+    let ca = std::fs::read_to_string(sshd.path("host_ca.pub")).expect("pub");
+    let line = format!("@cert-authority [127.0.0.1]:{} {ca}", sshd.port);
+    std::fs::write(sshd.path("known_hosts"), &line).expect("write");
+    let client = connect(&sshd.opts()).await.expect("connect");
+    let (out, _) = client.exec("echo cert-ok").await.expect("exec");
+    assert_eq!(String::from_utf8_lossy(&out), "cert-ok\n");
+    client.disconnect().await.expect("disconnect");
+    assert_eq!(
+        std::fs::read_to_string(sshd.path("known_hosts")).expect("read"),
+        line
+    );
+
+    // Revoking the CA stops it, reported as a revocation (not a changed key).
+    std::fs::write(sshd.path("known_hosts"), format!("{line}@revoked * {ca}")).expect("write");
+    match connect(&sshd.opts()).await {
+        Err(SshError::HostKeyRevoked { line, .. }) => assert_eq!(line, 2),
+        _ => panic!("expected HostKeyRevoked"),
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn host_with_a_certificate_can_still_be_trusted_by_its_key() {
+    let sshd = match start_sshd_with(true) {
+        Some(s) => s,
+        None => return,
+    };
+    sshd.trust().await;
+    let client = connect(&sshd.opts()).await.expect("connect");
+    client.disconnect().await.expect("disconnect");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn invalid_host_certificate_falls_back_to_a_pinned_key_only() {
+    // A listed CA signed a certificate that names other hosts.
+    let sshd = match start_sshd_principals(Some("other.example")) {
+        Some(s) => s,
+        None => return,
+    };
+    let ca = std::fs::read_to_string(sshd.path("host_ca.pub")).expect("pub");
+    let ca_line = format!("@cert-authority [127.0.0.1]:{} {ca}", sshd.port);
+    std::fs::write(sshd.path("known_hosts"), &ca_line).expect("write");
+    // No pinned key: refused with the reason, not offered for trust.
+    match connect(&sshd.opts()).await {
+        Err(SshError::KnownHosts(msg)) => assert!(
+            msg.contains("not valid for"),
+            "expected the not-valid-for reason"
+        ),
+        _ => panic!("expected a refusal"),
+    }
+    // The user pinned the host's key: it connects, like OpenSSH.
+    let key = std::fs::read_to_string(sshd.path("host_key.pub")).expect("pub");
+    std::fs::write(
+        sshd.path("known_hosts"),
+        format!("{ca_line}\n[127.0.0.1]:{} {key}", sshd.port),
+    )
+    .expect("write");
+    connect(&sshd.opts())
+        .await
+        .expect("pinned key")
+        .disconnect()
+        .await
+        .expect("disconnect");
+    // A pinned key never overrides a revocation of the CA.
+    std::fs::write(
+        sshd.path("known_hosts"),
+        format!("{ca_line}\n[127.0.0.1]:{} {key}@revoked * {ca}", sshd.port),
+    )
+    .expect("write");
+    assert!(matches!(
+        connect(&sshd.opts()).await,
+        Err(SshError::HostKeyRevoked { .. })
+    ));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn revoked_plain_host_key_is_refused_pinned_or_not() {
+    let sshd = sshd_or_skip!();
+    let key = std::fs::read_to_string(sshd.path("host_key.pub")).expect("pub");
+    let revoked = format!("@revoked * {key}");
+    // Revoked and not pinned: refused, never offered for trust.
+    std::fs::write(sshd.path("known_hosts"), &revoked).expect("write");
+    let offered = match connect(&sshd.opts()).await {
+        Err(SshError::HostKeyRevoked { key, line, .. }) => {
+            assert_eq!(key.fingerprint, sshd.fingerprint());
+            assert_eq!(line, 1);
+            key
+        }
+        _ => panic!("expected HostKeyRevoked"),
+    };
+    // Trusting it anyway (a stale dialog, say) is refused and writes nothing.
+    assert!(matches!(
+        known_hosts::trust(&sshd.path("known_hosts"), &offered),
+        Err(SshError::HostKeyRevoked { .. })
+    ));
+    assert_eq!(
+        std::fs::read_to_string(sshd.path("known_hosts")).expect("read"),
+        revoked
+    );
+    // Revoked and pinned: the revocation wins.
+    std::fs::write(
+        sshd.path("known_hosts"),
+        format!("[127.0.0.1]:{} {key}{revoked}", sshd.port),
+    )
+    .expect("write");
+    match connect(&sshd.opts()).await {
+        Err(SshError::HostKeyRevoked { line, .. }) => assert_eq!(line, 2),
+        _ => panic!("expected HostKeyRevoked"),
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn host_certificate_and_certificate_login_on_one_connection() {
+    let sshd = match start_sshd_with(true) {
+        Some(s) => s,
+        None => return,
+    };
+    let ca = std::fs::read_to_string(sshd.path("host_ca.pub")).expect("pub");
+    std::fs::write(
+        sshd.path("known_hosts"),
+        format!("@cert-authority [127.0.0.1]:{} {ca}", sshd.port),
+    )
+    .expect("write");
+    let (key, cert) = certificate_for(&sshd, &sshd.user);
+    let mut opts = sshd.opts();
+    opts.auth = vec![Auth::Certificate { key, cert }];
+    let client = connect(&opts).await.expect("host and user certificates");
+    let (out, code) = client.exec("echo both-certs").await.expect("exec");
+    assert_eq!(String::from_utf8_lossy(&out), "both-certs\n");
+    assert_eq!(code, Some(0));
+    client.disconnect().await.expect("disconnect");
 }

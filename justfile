@@ -30,10 +30,11 @@ fmt:
 fmt-check:
     cargo fmt --all -- --check
 
-# Typecheck and unit-test the TypeScript UI
+# Typecheck and unit-test the TypeScript UI, and build the web bundle (checked against the gateway's CSP)
 ui-check:
     pnpm --filter @setu/desktop typecheck
     pnpm --filter @setu/desktop test
+    pnpm --filter @setu/desktop build:web
 
 clippy: build-ui
     cargo clippy --workspace --all-targets --locked -- -D warnings

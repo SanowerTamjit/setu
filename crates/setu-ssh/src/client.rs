@@ -5,13 +5,19 @@ use crate::shell::{ShellSize, SshShell};
 use crate::tunnel::{self, RemoteForwards, RemoteTarget};
 use crate::SshError;
 use russh::client::{self, ChannelOpenHandle, Handle, Msg};
-use russh::keys::{PrivateKeyWithHashAlg, PublicKeyOrCertificate};
+use russh::keys::{Algorithm, EcdsaCurve, HashAlg, PrivateKeyWithHashAlg, PublicKeyOrCertificate};
+use russh::Preferred;
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use zeroize::Zeroizing;
 
 /// One way to prove who you are to the server.
+// `Certificate { key, cert }` is specified with the certificate by value, as
+// other crates build it. Only a few `Auth` values exist at a time, so the size
+// difference costs nothing worth a `Box`.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone)]
 pub enum Auth {
     /// Keys held by the running ssh-agent (`SSH_AUTH_SOCK` on Unix, the
@@ -23,6 +29,15 @@ pub enum Auth {
         passphrase: Option<Zeroizing<String>>,
     },
     Password(Zeroizing<String>),
+    /// An OpenSSH user certificate and its private key, both held in memory
+    /// (never read from or written to disk). The server must trust the CA
+    /// that signed the certificate, and the certificate must name the login
+    /// user as a principal. The `PrivateKey` is not wrapped in `Zeroizing`
+    /// because ssh-key's `PrivateKey` already zeroizes its secret on drop.
+    Certificate {
+        key: Arc<russh::keys::PrivateKey>,
+        cert: russh::keys::Certificate,
+    },
 }
 
 impl std::fmt::Debug for Auth {
@@ -36,6 +51,13 @@ impl std::fmt::Debug for Auth {
                 .field("passphrase", &passphrase.as_ref().map(|_| "<redacted>"))
                 .finish(),
             Auth::Password(_) => write!(f, "Password(<redacted>)"),
+            // The private key is never printed; the certificate is public.
+            Auth::Certificate { cert, .. } => f
+                .debug_struct("Certificate")
+                .field("key_id", &cert.key_id())
+                .field("principals", &cert.valid_principals())
+                .field("valid_before", &cert.valid_before())
+                .finish(),
         }
     }
 }
@@ -46,6 +68,7 @@ impl Auth {
             Auth::Agent => "ssh-agent".into(),
             Auth::KeyFile { path, .. } => format!("key {}", path.display()),
             Auth::Password(_) => "password".into(),
+            Auth::Certificate { .. } => "certificate".into(),
         }
     }
 
@@ -153,19 +176,58 @@ impl client::Handler for Verifier {
         &mut self,
         key: &PublicKeyOrCertificate,
     ) -> Result<bool, Self::Error> {
-        let PublicKeyOrCertificate::PublicKey { key, .. } = key else {
-            // Host certificates need a CA in known_hosts (@cert-authority); not supported yet.
-            self.refuse(SshError::KnownHosts(
-                "host certificates are not supported yet".into(),
-            ));
-            return Ok(false);
+        let (info, verdict) = match key {
+            PublicKeyOrCertificate::PublicKey { key, .. } => (
+                HostKeyInfo::new(&self.host, self.port, key),
+                known_hosts::check(&self.known_hosts, &self.host, self.port, key),
+            ),
+            PublicKeyOrCertificate::Certificate(cert) => {
+                let plain = russh::keys::PublicKey::from(cert.public_key().clone());
+                let verdict = known_hosts::check_certificate(
+                    &self.known_hosts,
+                    &self.host,
+                    self.port,
+                    cert,
+                    std::time::SystemTime::now(),
+                );
+                // No @cert-authority line vouches for it: the certificate's
+                // own key may still be a host the user trusted by hand (as
+                // OpenSSH does); otherwise it is an unknown key, to be shown
+                // to the user, never accepted.
+                // The same goes for a certificate a listed CA signed but that
+                // is invalid here (expired, other host names): a key the user
+                // pinned still works, as in OpenSSH. A pinned key never
+                // overrides a revocation (Revoked), and with no pinned key the
+                // original refusal stands; it is never turned into Unknown.
+                let verdict = match verdict {
+                    Ok(Verdict::Unknown) => {
+                        known_hosts::check(&self.known_hosts, &self.host, self.port, &plain)
+                    }
+                    Err(e) => {
+                        match known_hosts::check(&self.known_hosts, &self.host, self.port, &plain) {
+                            Ok(Verdict::Trusted) => Ok(Verdict::Trusted),
+                            Ok(v @ (Verdict::Changed { .. } | Verdict::Revoked { .. })) => Ok(v),
+                            _ => Err(e),
+                        }
+                    }
+                    other => other,
+                };
+                (HostKeyInfo::new(&self.host, self.port, &plain), verdict)
+            }
         };
-        let info = HostKeyInfo::new(&self.host, self.port, key);
-        match known_hosts::check(&self.known_hosts, &self.host, self.port, key) {
+        match verdict {
             Ok(Verdict::Trusted) => Ok(true),
             Ok(Verdict::Unknown) => {
                 self.refuse(SshError::UnknownHostKey {
                     key: Box::new(info),
+                });
+                Ok(false)
+            }
+            Ok(Verdict::Revoked { line }) => {
+                self.refuse(SshError::HostKeyRevoked {
+                    key: Box::new(info),
+                    known_hosts: self.known_hosts.clone(),
+                    line,
                 });
                 Ok(false)
             }
@@ -244,6 +306,30 @@ fn config() -> Arc<client::Config> {
         // Keep idle sessions alive through NAT and firewalls.
         keepalive_interval: Some(Duration::from_secs(30)),
         keepalive_max: 3,
+        preferred: Preferred {
+            // Let servers that hold a host certificate present it;
+            // `check_server_key` then needs a matching `@cert-authority` line
+            // (or the certificate's own key in known_hosts) to accept it.
+            host_key_certificates: Cow::Borrowed(&[
+                Algorithm::Ed25519,
+                Algorithm::Ecdsa {
+                    curve: EcdsaCurve::NistP256,
+                },
+                Algorithm::Ecdsa {
+                    curve: EcdsaCurve::NistP384,
+                },
+                Algorithm::Ecdsa {
+                    curve: EcdsaCurve::NistP521,
+                },
+                Algorithm::Rsa {
+                    hash: Some(HashAlg::Sha512),
+                },
+                Algorithm::Rsa {
+                    hash: Some(HashAlg::Sha256),
+                },
+            ]),
+            ..Preferred::DEFAULT
+        },
         ..Default::default()
     })
 }
@@ -416,6 +502,10 @@ async fn authenticate(
             }
             Auth::Password(pw) => handle
                 .authenticate_password(&opts.user, pw.as_str())
+                .await?
+                .success(),
+            Auth::Certificate { key, cert } => handle
+                .authenticate_openssh_cert(&opts.user, key.clone(), cert.clone())
                 .await?
                 .success(),
         };
@@ -722,4 +812,71 @@ fn open_failure(e: russh::Error, host: &str, port: u16) -> SshError {
         }
         e => format!("the server could not connect to {host}:{port} ({e})"),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use russh::keys::ssh_key::{certificate, Algorithm, LineEnding};
+    use russh::keys::PrivateKey;
+
+    /// Standard base64 with padding (the test needs no more than this).
+    fn base64(bytes: &[u8]) -> String {
+        const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut out = String::new();
+        for chunk in bytes.chunks(3) {
+            let n =
+                chunk.iter().fold(0u32, |n, b| (n << 8) | u32::from(*b)) << (8 * (3 - chunk.len()));
+            for i in 0..4 {
+                if i <= chunk.len() {
+                    out.push(char::from(T[((n >> (18 - 6 * i)) & 63) as usize]));
+                } else {
+                    out.push('=');
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn certificate_debug_redacts_key() {
+        let mut rng = rand::rng();
+        let ca = PrivateKey::random(&mut rng, Algorithm::Ed25519).expect("ca");
+        let key = PrivateKey::random(&mut rng, Algorithm::Ed25519).expect("key");
+        let mut builder =
+            certificate::Builder::new_with_random_nonce(&mut rng, key.public_key(), 0, 1_000_000)
+                .expect("builder");
+        builder.key_id("setu-test-cert").expect("key id");
+        builder.valid_principal("ops").expect("principal");
+        let cert = builder.sign(&ca).expect("sign");
+
+        let shown = format!(
+            "{:?}",
+            Auth::Certificate {
+                key: Arc::new(key.clone()),
+                cert,
+            }
+        );
+        assert!(shown.contains("key_id"), "{shown}");
+        assert!(
+            shown.contains("setu-test-cert") && shown.contains("ops"),
+            "{shown}"
+        );
+        assert!(!shown.contains("PRIVATE"), "{shown}");
+
+        // None of the private key's bytes, in hex or base64.
+        let seed = key
+            .key_data()
+            .ed25519()
+            .expect("ed25519")
+            .private
+            .to_bytes();
+        let hex: String = seed.iter().map(|b| format!("{b:02x}")).collect();
+        assert!(!shown.to_lowercase().contains(&hex), "{shown}");
+        let pem = key.to_openssh(LineEnding::LF).expect("encode");
+        let body: String = pem.lines().filter(|l| !l.starts_with("-----")).collect();
+        assert!(!shown.contains(&body[..40]), "{shown}");
+        let b64 = base64(&seed);
+        assert!(!shown.contains(&b64), "{shown}");
+    }
 }

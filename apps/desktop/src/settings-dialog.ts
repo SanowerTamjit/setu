@@ -1,6 +1,7 @@
 // The settings dialog: a list of sections on the left, the chosen one on the
 // right. Features add their own sections with `registerSettingsSection`.
 
+import { isWeb } from "./features";
 import { el, field, modal } from "./dom";
 import { bindingsFor, KEYMAPS } from "./keymap";
 import { allCommands } from "./commands";
@@ -11,12 +12,15 @@ import { LAYOUTS } from "./layouts";
 export interface SettingsSection {
   id: string;
   title: string;
+  /** Left out of the web build (needs this computer: its shells, keychain, updater, model). */
+  desktopOnly?: boolean;
   render: (body: HTMLElement, rerender: () => void) => void;
 }
 
 const sections: SettingsSection[] = [];
 
 export function registerSettingsSection(section: SettingsSection) {
+  if (section.desktopOnly && isWeb()) return;
   sections.push(section);
 }
 

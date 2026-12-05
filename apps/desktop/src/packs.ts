@@ -1,9 +1,9 @@
 // Packs in the app: which are on, their snippets in the palette, the role
 // picker shown on first launch, and Settings → Packs.
 
+import { transport } from "./transport";
 import { registerProvider } from "./commands";
 import { el, errorText, modal } from "./dom";
-import { listen } from "@tauri-apps/api/event";
 import { enabled } from "./features";
 import { packFetch, packInspect, packInstall, packLinksTake, packRemove, packsList, type PackInspected, type PackView } from "./ipc";
 import { installNotes, shortKey, sourcePlace } from "./pack-model";
@@ -225,6 +225,7 @@ function installPreview(
 
 registerSettingsSection({
   id: "packs",
+  desktopOnly: true,
   title: "Packs",
   render(body, rerender) {
     const message = el("div", { className: "dialog-message", hidden: true });
@@ -353,6 +354,6 @@ async function takeLinks() {
 
 /** Shows links that started Setu, and ones that arrive while it is open. */
 export function startPackLinks() {
-  void listen("pack-link", () => void takeLinks());
+  void transport().listen("pack-link", () => void takeLinks());
   void takeLinks();
 }

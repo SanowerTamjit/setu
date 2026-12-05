@@ -43,6 +43,7 @@ export function onAssistantSettings(listener: () => void) {
 
 registerSettingsSection({
   id: "assistant",
+  desktopOnly: true,
   title: "Assistant",
   render(body, rerender) {
     if (!enabled("assistant")) {
