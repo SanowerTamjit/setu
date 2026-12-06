@@ -18,6 +18,7 @@ Setu is currently maintained part-time, so the dates are intentionally left out.
 - **Phase 2 (Public 1.0): all nine steps are built and on `master`.** [Setu 0.1.0](https://github.com/SanowerTamjit/setu/releases/tag/v0.1.0), the first versioned release, came out on 1 December 2026 with steps 1 to 8; step 9 (stable channel and auto-update) landed the day after.
 - **What 1.0 still needs** is listed in [The road to 1.0](#the-road-to-10): signed builds and the update signing key.
 - **Phase 3 is planned** ([below](#phase-3-containers-kubernetes-and-reach)). Steps 1 and 2 are built: containers over SSH ([#74](https://github.com/SanowerTamjit/setu/pull/74)), then Compose groups, live stats, images and a shell inside a container ([#75](https://github.com/SanowerTamjit/setu/pull/75)-[#79](https://github.com/SanowerTamjit/setu/pull/79)). Step 3, Kubernetes read-only, is next.
+- **SSH certificates and revoked keys** ([#81](https://github.com/SanowerTamjit/setu/pull/81)): login with an OpenSSH user certificate, host certificates from a `@cert-authority` line in `known_hosts`, and `@revoked` keys refused. The same PR adds a small UI transport layer and a web build check, the public groundwork for Setu Enterprise's self-hosted web gateway; the desktop app works as before.
 
 ## Phase 3: containers, Kubernetes and reach
 

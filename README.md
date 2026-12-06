@@ -48,7 +48,7 @@ Everything below is in the Community edition and stays free. Newer features sit 
 
 ### SSH, files and keys
 
-- SSH with keys, ssh-agent, passwords, ProxyJump chains and **strict host-key checking** (a fingerprint prompt for new hosts, a hard stop on changed keys).
+- SSH with keys, ssh-agent, passwords, OpenSSH certificates, ProxyJump chains and **strict host-key checking** (a fingerprint prompt for new hosts, a hard stop on changed keys, host certificates from a `@cert-authority` you trust, and a refusal for any key marked `@revoked`).
 - A dual-pane SFTP file browser: drag and drop, a transfer queue with pause, resume and retry, edit a remote file in your own editor, and a permissions editor.
 - A key manager (Ed25519, ECDSA, RSA), YubiKey and other FIDO2 security keys, ssh-agent and a `known_hosts` manager.
 - An encrypted local vault (Argon2id + XChaCha20-Poly1305) for passwords and passphrases, with auto-lock and an optional OS-keychain unlock.
