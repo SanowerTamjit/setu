@@ -23,7 +23,7 @@ export function supportProblem(support: UpdateSupport): string | null {
     case "ready":
       return null;
     case "noKey":
-      return "This build has no update key (it is a development or local build), so it cannot check for updates. Download new versions from the Releases page.";
+      return "This build of Setu was made without an update key, so it cannot check for updates. Download new versions from the Releases page.";
     case "notPackaged":
       return "This copy of Setu was not installed from a release package (for example, it was started with cargo run), so it cannot update itself. Download new versions from the Releases page.";
   }

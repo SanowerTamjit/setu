@@ -43,7 +43,7 @@ If a check fails, Settings → Updates says why (no network, the signature did n
 
 Settings → Updates says so when this copy cannot update itself:
 
-- **Development and local builds** have no update key and cannot check.
+- **Development and local builds**, and **Setu 0.2.0 and earlier** (made before the update key was set up), have no update key and cannot check. Install the next release by hand once; from then on it can update itself.
 - **A copy not installed from a release package** (for example started with `cargo run`, or a binary copied out of a package) does not know how to replace itself, so it does not try.
 - **Nightly builds** check the stable channel: they are offered the next release once it is newer than the version they were built from.
 - The **`setu` command-line tool** does not update itself; download it again from the Releases page.
