@@ -106,7 +106,7 @@ Nightlies are snapshots; a versioned release (`v0.1.0`, …) is a promise. Versi
 
 1. Move everything under **Unreleased** in `CHANGELOG.md` to a new `## [X.Y.Z] - YYYY-MM-DD` heading, and update the link references at the bottom. Sections, in this order: **Security**, **Added**, **Changed**, **Fixed**, **Removed**. Each line says what changed for users, in plain words. A short paragraph under the heading can say what to know before upgrading.
 2. Set the same version in `Cargo.toml` (`[workspace.package]` and the `setu-*` entries under `[workspace.dependencies]`) and `apps/desktop/package.json`, then run `cargo metadata --format-version 1 > /dev/null` to update `Cargo.lock`. The desktop app takes its version from Cargo (`tauri.conf.json` has none).
-3. Run `just release-check` (CI runs it too). It fails unless the version has a dated changelog section.
+3. Run `just release-check` (CI runs it too). It fails unless the version has a dated changelog section, or if `@tauri-apps/api` and the `tauri` crate are on different minor versions (`tauri build` refuses to build then, so a dependency update that moves only one of them would break the release).
 4. Check that `audit.yml` (advisories) is green, and that flags due to retire are removed (`docs/developer/feature-flags.md`).
 
 ### Publishing it (the maintainer)

@@ -22,6 +22,7 @@ quick: fmt-check ui-check
 release-check:
     bash scripts/release/version_test.sh
     python3 scripts/release/updater_manifest_test.py
+    bash scripts/release/tauri_versions_test.sh
 
 # Format Rust code
 fmt:
