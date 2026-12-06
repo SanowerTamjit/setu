@@ -43,6 +43,9 @@ jobs:
       # The update manifest: every package's signature is checked against
       # the key built into the app before latest.json is written.
       - run: python3 scripts/release/updater_manifest_test.py
+      # `tauri build` refuses mismatched @tauri-apps/api and tauri crate
+      # versions; catch that here, not in the nightly or a release.
+      - run: scripts/release/tauri_versions_test.sh
 
   ui:
     name: Desktop UI (typecheck, unit tests, build)

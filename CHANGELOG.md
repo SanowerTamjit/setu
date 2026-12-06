@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-06
+
+Containers, images and a shell inside a container; host certificates and stricter handling of revoked host keys; a Get started guide; the assistant beside the terminal; a clearer side navigation; and the documentation on the website.
+
+Before upgrading: Settings → Updates is in this release, but it cannot install updates yet, because the update signing key is not set up. Get the next version from the [Releases page](https://github.com/SanowerTamjit/setu/releases) as you did this one; the release after the key is set up can update itself. The macOS and Windows downloads are still not code-signed, so the first launch shows a warning; `docs/developer/releasing.md` says how to open them.
+
+### Security
+
+- A server key listed on a `@revoked` line in `known_hosts` is now always refused, even when it was trusted before or the server shows it as a plain key instead of a certificate, and the trust prompt can no longer save it. The warning says the key was revoked on purpose instead of suggesting you remove the line. Host certificates that carry critical options are refused, as OpenSSH does.
+
 ### Added
 
 - **Host certificates** (`@cert-authority`): Setu now trusts a server whose host certificate is signed by a CA listed in `known_hosts`, for the hosts the line covers, after checking the signature, that it is a host certificate, that it has not expired and that it names the host. A `@revoked` line for the CA or the server's key refuses the connection with a "host key is revoked" warning. For a CA that is not listed, the server's own key is shown for you to check; nothing is ever accepted automatically.
@@ -16,7 +26,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Containers** (beta): the Server view has a **Containers** tab for Docker or Podman on a saved host. See which containers are running, which stopped or are unhealthy, open one for its image, ports, exit code, restarts, Compose project, networks and mounts, read its newest log lines, and start, stop or restart it. Like every server change, Setu shows the exact command and asks first. It uses the `docker` or `podman` command already on the server, installs nothing, and never reads a container's environment or command line. You can turn it off in Settings → Features.
 - **Assistant beside the terminal** (experimental, with the assistant turned on): press **Ctrl+Shift+A** or click **✦ Assistant** in the status bar to keep the assistant open next to your terminal. It reads the terminal you are looking at ("Use output from db-1"), and **Insert** types a suggested command into it without running it. Drag its edge to resize it; Setu remembers whether it was open.
 - **Get started guide**: the Hosts screen now starts with a short checklist for someone new to Setu: save a host, connect, browse its files, forward a port, watch its CPU and memory, check its services and run a health check. Each step has a button that takes you there and ticks itself off when you have done it. Hide it when you are done; **Show the get started guide** in the command palette brings it back. You can turn it off in Settings → Features.
-- **Updates (stable channel)**: Settings → **Updates** checks for a new Setu release and installs it when you press **Download and install**. Every update is signed by Setu's release workflow, and your copy checks that signature (and the version it was made for) before installing anything, so it works the same on macOS and Windows before those builds are code-signed. Setu checks only when you ask, or once a day if you turn that on; when a version is out, the status bar shows it. Linux `.deb`/`.rpm` updates ask for your password through your system (pkexec), never through Setu. Nightly builds do not update themselves.
+- **Updates (stable channel)**: Settings → **Updates** checks for a new Setu release and installs it when you press **Download and install**. Every update is signed by Setu's release workflow, and your copy checks that signature (and the version it was made for) before installing anything, so it works the same on macOS and Windows before those builds are code-signed. Setu checks only when you ask, or once a day if you turn that on; when a version is out, the status bar shows it. Linux `.deb`/`.rpm` updates ask for your password through your system (pkexec), never through Setu. Nightly builds do not update themselves. **Not active in 0.2.0:** the update signing key is not set up yet, so 0.2.0 says it cannot check for updates; install the next release by hand once, and it will update itself from then on.
 - A project website with the features, downloads for every system, and a page about Setu Enterprise. It is published from the repository to GitHub Pages.
 - The website has a one-minute video of the real app, a try-it terminal you can play with in the browser, and a step-by-step tour of what you can do with Setu.
 - A redesigned website: the app in motion in the hero, live feature cards, missions in the try-it terminal, a tour that plays on its own, a search box (Ctrl+K or ⌘K), and new Enterprise and Download pages that work on phones and in light and dark.
@@ -32,10 +42,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - The assistant labelled `journalctl --vacuum-time` (and `--vacuum-size`, `--rotate`), `dmesg --clear` and `visudo` as **Only reads**. They delete or change logs and the sudo rules, so they are now labelled **Makes changes**.
-
-### Security
-
-- A server key listed on a `@revoked` line in `known_hosts` is now always refused, even when it was trusted before or the server shows it as a plain key instead of a certificate, and the trust prompt can no longer save it. The warning says the key was revoked on purpose instead of suggesting you remove the line. Host certificates that carry critical options are refused, as OpenSSH does.
 
 ## [0.1.0] - 2026-12-01
 
@@ -127,5 +133,6 @@ The macOS and Windows downloads are not code-signed yet, so the first launch sho
 - The desktop app picks the terminal renderer itself (GPU on Windows and macOS, DOM on Linux, where WebGL showed new output one frame late under WebKitGTK); Settings → Terminal → **Renderer** can force either.
 - The Files tab's server-side buttons are now icons (Edit, Permissions, New folder, Rename, Delete) with tooltips.
 
-[Unreleased]: https://github.com/SanowerTamjit/setu/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/SanowerTamjit/setu/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/SanowerTamjit/setu/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/SanowerTamjit/setu/releases/tag/v0.1.0

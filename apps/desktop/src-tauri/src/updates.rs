@@ -95,7 +95,8 @@ pub enum Support {
     Ready {
         installer: Installer,
     },
-    /// Built without the release public key (a development or local build).
+    /// Built without the release public key (a development or local build,
+    /// or a release made before the key existed, such as 0.2.0).
     NoKey,
     /// Not started from a release package (`cargo run`, a copied binary).
     NotPackaged,
@@ -247,7 +248,7 @@ pub struct UpdateInfo {
 fn support_error(support: &Support) -> Option<String> {
     match support {
         Support::Ready { .. } => None,
-        Support::NoKey => Some("this build of Setu has no update key (a development or local build), so it cannot check for updates. Download new versions from the Releases page".into()),
+        Support::NoKey => Some("this build of Setu was made without an update key, so it cannot check for updates. Download new versions from the Releases page".into()),
         Support::NotPackaged => Some("this copy of Setu was not installed from a release package, so it cannot update itself. Download new versions from the Releases page".into()),
     }
 }
@@ -490,6 +491,20 @@ mod tests {
         let lan: Url = "http://192.168.1.5:8000/latest.json".parse().expect("url");
         let lan_pkg: Url = "http://192.168.1.5:8000/Setu.deb".parse().expect("url");
         assert!(!download_allowed(&lan, &lan_pkg));
+    }
+
+    #[test]
+    fn no_key_message_does_not_call_a_release_a_development_build() {
+        // 0.2.0 is a real release made before the update key existed.
+        let msg = support_error(&Support::NoKey).unwrap_or_default();
+        assert!(msg.contains("without an update key"), "{msg}");
+        assert!(!msg.contains("development"), "{msg}");
+        assert_eq!(
+            support_error(&Support::Ready {
+                installer: Installer::Deb
+            }),
+            None
+        );
     }
 
     #[test]

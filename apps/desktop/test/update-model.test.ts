@@ -30,7 +30,9 @@ describe("announcing", () => {
 describe("texts", () => {
   it("explain why a copy cannot update", () => {
     expect(supportProblem({ kind: "ready", installer: "deb" })).toBeNull();
-    expect(supportProblem({ kind: "noKey" })).toMatch(/no update key/);
+    expect(supportProblem({ kind: "noKey" })).toMatch(/without an update key/);
+    // Releases made before the update key existed (0.2.0) are not development builds.
+    expect(supportProblem({ kind: "noKey" })).not.toMatch(/development/);
     expect(supportProblem({ kind: "notPackaged" })).toMatch(/release package/);
   });
   it("say what Install does on each system", () => {

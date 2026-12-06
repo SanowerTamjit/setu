@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/*", "apps/desktop/src-tauri"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.89"
 license = "Apache-2.0"
@@ -12,19 +12,19 @@ homepage = "https://github.com/SanowerTamjit/setu"
 authors = ["Setu contributors"]
 
 [workspace.dependencies]
-setu-core = { path = "crates/setu-core", version = "0.1.0" }
-setu-pty = { path = "crates/setu-pty", version = "0.1.0" }
-setu-ssh = { path = "crates/setu-ssh", version = "0.1.0" }
-setu-hosts = { path = "crates/setu-hosts", version = "0.1.0" }
-setu-vault = { path = "crates/setu-vault", version = "0.1.0" }
-setu-workflow = { path = "crates/setu-workflow", version = "0.1.0" }
-setu-memory = { path = "crates/setu-memory", version = "0.1.0" }
-setu-net = { path = "crates/setu-net", version = "0.1.0" }
-setu-monitor = { path = "crates/setu-monitor", version = "0.1.0" }
-setu-server = { path = "crates/setu-server", version = "0.1.0" }
-setu-health = { path = "crates/setu-health", version = "0.1.0" }
-setu-assist = { path = "crates/setu-assist", version = "0.1.0" }
-setu-pack = { path = "crates/setu-pack", version = "0.1.0" }
+setu-core = { path = "crates/setu-core", version = "0.2.0" }
+setu-pty = { path = "crates/setu-pty", version = "0.2.0" }
+setu-ssh = { path = "crates/setu-ssh", version = "0.2.0" }
+setu-hosts = { path = "crates/setu-hosts", version = "0.2.0" }
+setu-vault = { path = "crates/setu-vault", version = "0.2.0" }
+setu-workflow = { path = "crates/setu-workflow", version = "0.2.0" }
+setu-memory = { path = "crates/setu-memory", version = "0.2.0" }
+setu-net = { path = "crates/setu-net", version = "0.2.0" }
+setu-monitor = { path = "crates/setu-monitor", version = "0.2.0" }
+setu-server = { path = "crates/setu-server", version = "0.2.0" }
+setu-health = { path = "crates/setu-health", version = "0.2.0" }
+setu-assist = { path = "crates/setu-assist", version = "0.2.0" }
+setu-pack = { path = "crates/setu-pack", version = "0.2.0" }
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
 
