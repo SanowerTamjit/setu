@@ -10,13 +10,13 @@ It aims to replace the toolbox most operators juggle every day (a terminal, an S
 
 ![Setu in the Studio layout](docs/user/images/layout-studio.png)
 
-> **Setu 0.1.0 is out**, the first versioned release. [Download it](https://github.com/SanowerTamjit/setu/releases/latest) for macOS, Linux or Windows, and see [what's in it](CHANGELOG.md#010---2026-12-01).
+> **Setu 0.2.0 is out**, with containers, images and a shell inside a container, host certificates, a Get started guide and the assistant beside the terminal. [Download it](https://github.com/SanowerTamjit/setu/releases/latest) for macOS, Linux or Windows, and see [what's in it](CHANGELOG.md#020---2026-12-06).
 >
 > Setu is still pre-1.0: ready to try, not yet for production machines. All nine steps of Phase 2 (Public 1.0) are built, including the stable channel and in-app updates; signed builds and a first-launch guide come next. See [what's next](#whats-next).
 
 ## Install
 
-**[Download the latest release](https://github.com/SanowerTamjit/setu/releases/latest)** (currently 0.1.0) and pick the file for your system. Files are named `Setu-<version>-<platform>.<ext>`.
+**[Download the latest release](https://github.com/SanowerTamjit/setu/releases/latest)** (currently 0.2.0) and pick the file for your system. Files are named `Setu-<version>-<platform>.<ext>`.
 
 | System | Download |
 |---|---|
