@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Setu builds again against the updated SSH library (russh 0.66 and ssh-key 0.7); the build had been broken since that update was merged. Certificate login still picks the strongest RSA signature the server accepts (SHA-512 or SHA-256, never SHA-1). Passphrase-protected keys are still AES-256 with bcrypt-pbkdf, now at 32 rounds (the OpenSSH default) instead of 16, and `ssh-keygen` reads them. The same ciphers and key exchanges are enabled as before.
 - Opening the SSH connection dialog no longer leaves an unhandled error behind when the vault status cannot be read (in the web build there is no vault).
 
 ## [0.2.0] - 2026-12-06

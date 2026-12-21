@@ -664,6 +664,39 @@ mod tests {
         ));
     }
 
+    /// What Setu writes must be readable by OpenSSH itself: `ssh-keygen -y`
+    /// with the right passphrase prints the public key, the wrong one fails.
+    /// Skipped when `ssh-keygen` is missing, unless `SETU_REQUIRE_SSHD` is set.
+    #[test]
+    fn encrypted_keys_are_readable_by_ssh_keygen() {
+        let probe = std::process::Command::new("ssh-keygen").arg("-?").output();
+        if probe.is_err() {
+            assert!(
+                std::env::var_os("SETU_REQUIRE_SSHD").is_none(),
+                "ssh-keygen is required"
+            );
+            return;
+        }
+        let dir = tempfile::tempdir().expect("tempdir");
+        for kind in [KeyKind::Ed25519, KeyKind::EcdsaP256] {
+            let name = format!("k{kind:?}");
+            let key = generate(dir.path(), &name, kind, "t", Some("hunter22")).expect("generate");
+            let run = |pass: &str| {
+                std::process::Command::new("ssh-keygen")
+                    .args(["-y", "-P", pass, "-f"])
+                    .arg(&key.private_path)
+                    .output()
+                    .expect("ssh-keygen -y")
+            };
+            let ok = run("hunter22");
+            assert!(ok.status.success(), "{kind:?}: {ok:?}");
+            let printed = String::from_utf8_lossy(&ok.stdout);
+            assert!(printed.starts_with(key.public_line.split(' ').next().unwrap_or("?")));
+            assert!(printed.contains(key.public_line.split(' ').nth(1).unwrap_or("?")));
+            assert!(!run("wrong-pass").status.success());
+        }
+    }
+
     #[tokio::test]
     async fn agent_add_checks_the_passphrase_first() {
         let dir = tempfile::tempdir().expect("tempdir");
