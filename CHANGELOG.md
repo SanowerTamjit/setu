@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Security
+
+- Updated `serde_json` to 1.0.157 and `serde`, `serde_core` and `serde_derive` to 1.0.230. The previous `serde_json` had two security advisories (RUSTSEC-2026-0649 and RUSTSEC-2026-0650) and the previous `serde` crates had been yanked; `cargo deny check` is clean again.
+- The UI no longer writes HTML strings into the page anywhere (`innerHTML`), so the web build can run under a strict Content-Security-Policy with Trusted Types (`require-trusted-types-for 'script'`), and a test now keeps it that way.
+
+### Changed
+
+- The shell menu and the file-type icons in the Files tab are built with DOM calls instead of HTML strings. They look and work exactly as before. This is groundwork for Setu Enterprise's self-hosted web gateway (built in the private Enterprise repository, off by default).
+
+### Fixed
+
+- Opening the SSH connection dialog no longer leaves an unhandled error behind when the vault status cannot be read (in the web build there is no vault).
+
 ## [0.2.0] - 2026-12-06
 
 Containers, images and a shell inside a container; host certificates and stricter handling of revoked host keys; a Get started guide; the assistant beside the terminal; a clearer side navigation; and the documentation on the website.

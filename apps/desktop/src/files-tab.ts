@@ -29,12 +29,31 @@ import { settings, updateSettings } from "./settings";
 import { registerSettingsSection } from "./settings-dialog";
 import type { Tab } from "./tab";
 
-const FOLDER_ICON =
-  '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M1.5 3A1.5 1.5 0 0 1 3 1.5h3.2l1.6 1.8H13A1.5 1.5 0 0 1 14.5 4.8v7.7A1.5 1.5 0 0 1 13 14H3a1.5 1.5 0 0 1-1.5-1.5z"/></svg>';
-const FILE_ICON =
-  '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M3.5 1.5h6l3 3v10h-9zM9 2v3h3" opacity=".85"/></svg>';
-const LINK_ICON =
-  '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M6.5 9.5l3-3M7 4.5l1.2-1.2a2.5 2.5 0 0 1 3.5 3.5L10.5 8M9 11.5l-1.2 1.2a2.5 2.5 0 0 1-3.5-3.5L5.5 8"/></svg>';
+// File-type icons, drawn with DOM calls (no innerHTML), so the web build can
+// run under `require-trusted-types-for 'script'`.
+const ICON_PATHS: Record<"dir" | "file" | "symlink", Record<string, string>> = {
+  dir: {
+    fill: "currentColor",
+    d: "M1.5 3A1.5 1.5 0 0 1 3 1.5h3.2l1.6 1.8H13A1.5 1.5 0 0 1 14.5 4.8v7.7A1.5 1.5 0 0 1 13 14H3a1.5 1.5 0 0 1-1.5-1.5z",
+  },
+  file: { fill: "currentColor", d: "M3.5 1.5h6l3 3v10h-9zM9 2v3h3", opacity: ".85" },
+  symlink: {
+    fill: "none",
+    stroke: "currentColor",
+    "stroke-width": "1.6",
+    d: "M6.5 9.5l3-3M7 4.5l1.2-1.2a2.5 2.5 0 0 1 3.5 3.5L10.5 8M9 11.5l-1.2 1.2a2.5 2.5 0 0 1-3.5-3.5L5.5 8",
+  },
+};
+
+function entryIcon(kind: "dir" | "file" | "symlink"): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  for (const [k, v] of Object.entries({ viewBox: "0 0 16 16", width: "15", height: "15", "aria-hidden": "true" })) svg.setAttribute(k, v);
+  const path = document.createElementNS(ns, "path");
+  for (const [k, v] of Object.entries(ICON_PATHS[kind])) path.setAttribute(k, v);
+  svg.append(path);
+  return svg;
+}
 
 export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -273,7 +292,7 @@ class Pane {
     const shown = this.entries;
     const rows = shown.map((entry) => {
       const icon = el("span", { className: `icon ${entry.kind}` });
-      icon.innerHTML = entry.kind === "dir" ? FOLDER_ICON : entry.kind === "symlink" ? LINK_ICON : FILE_ICON;
+      icon.append(entryIcon(entry.kind === "dir" ? "dir" : entry.kind === "symlink" ? "symlink" : "file"));
       const row = el("div", { className: "file-row" + (this.selected.has(entry.name) ? " selected" : ""), role: "option", draggable: true },
         el("span", { className: "name" }, icon, el("span", {}, entry.name)),
         el("span", { className: "num muted" }, entry.kind === "file" ? formatSize(entry.size) : ""),

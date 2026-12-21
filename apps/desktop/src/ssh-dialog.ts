@@ -86,10 +86,12 @@ export function openSshDialog(connect: Connect, options: DialogOptions = {}): Pr
       password.placeholder = empty;
       passphrase.placeholder = vault === "unlocked" ? "Leave empty to use the saved one, if any" : "Only if the key is encrypted";
     };
-    void vaultStatus().then((s) => {
-      vault = s.unlocked ? "unlocked" : s.exists ? "locked" : "none";
-      syncVault();
-    });
+    void vaultStatus()
+      .then((s) => {
+        vault = s.unlocked ? "unlocked" : s.exists ? "locked" : "none";
+        syncVault();
+      })
+      .catch(() => {});
     const jump = el("input", { value: start.jump, placeholder: "ops@bastion.example.com:22 (optional)", spellcheck: false });
 
     const keyFields = el("div", { className: "group" }, field("Key file", keyPath), field("Passphrase", passphrase), passphraseSave.row);
