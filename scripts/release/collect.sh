@@ -22,6 +22,12 @@ mkdir -p "$out"
 found=0
 while IFS= read -r -d '' file; do
   name=$(basename "$file")
+  # The Tauri CLI keeps its packaging tools (linuxdeploy) in the bundle
+  # folder, and they are AppImages too: only take packages named Setu.
+  case "$name" in
+    Setu[_.-]*) ;;
+    *) continue ;;
+  esac
   case "$name" in
     *.AppImage) ext=AppImage ;;
     *.deb) ext=deb ;;
@@ -32,6 +38,10 @@ while IFS= read -r -d '' file; do
     *-setup.exe) ext=setup.exe ;;
     *) continue ;;
   esac
+  if [ -e "$out/Setu-$version-$platform.$ext" ]; then
+    echo "error: more than one .$ext package (the second is $file); remove old builds from target/" >&2
+    exit 1
+  fi
   cp "$file" "$out/Setu-$version-$platform.$ext"
   echo "desktop: $name -> Setu-$version-$platform.$ext"
   if [ -f "$file.sig" ]; then

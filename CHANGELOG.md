@@ -6,9 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-## [0.2.1] - 2026-12-22
+## [0.2.2] - 2026-12-22
 
 Setu can now update itself, and the libraries it is built on have their security updates. Everything else works as before, and your hosts, settings and vault are kept as they are.
+
+There is no 0.2.1 release: its build was stopped before publishing, because the update check found the wrong file in place of the Linux AppImage. No one could download it.
 
 Before upgrading: 0.2.0 cannot update itself, so download this version from the [Releases page](https://github.com/SanowerTamjit/setu/releases) and install it over the old one. It is the last time you need to: this version has the update key built in, so Settings → Updates can install the versions after it. The macOS and Windows downloads are still not code-signed, so the first launch shows a warning; `docs/developer/releasing.md` says how to open them.
 
@@ -30,6 +32,7 @@ Before upgrading: 0.2.0 cannot update itself, so download this version from the 
 ### Fixed
 
 - Opening the SSH connection dialog no longer leaves an unhandled error behind when the vault status cannot be read.
+- The release build can no longer pick up a packaging tool in place of the Linux AppImage, and stops if two files would get the same name.
 
 ## [0.2.0] - 2026-12-06
 
@@ -158,7 +161,7 @@ The macOS and Windows downloads are not code-signed yet, so the first launch sho
 - The desktop app picks the terminal renderer itself (GPU on Windows and macOS, DOM on Linux, where WebGL showed new output one frame late under WebKitGTK); Settings → Terminal → **Renderer** can force either.
 - The Files tab's server-side buttons are now icons (Edit, Permissions, New folder, Rename, Delete) with tooltips.
 
-[Unreleased]: https://github.com/SanowerTamjit/setu/compare/v0.2.1...HEAD
-[0.2.1]: https://github.com/SanowerTamjit/setu/compare/v0.2.0...v0.2.1
+[Unreleased]: https://github.com/SanowerTamjit/setu/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/SanowerTamjit/setu/compare/v0.2.0...v0.2.2
 [0.2.0]: https://github.com/SanowerTamjit/setu/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/SanowerTamjit/setu/releases/tag/v0.1.0

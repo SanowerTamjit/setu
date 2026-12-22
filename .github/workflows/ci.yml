@@ -46,6 +46,9 @@ jobs:
       # `tauri build` refuses mismatched @tauri-apps/api and tauri crate
       # versions; catch that here, not in the nightly or a release.
       - run: scripts/release/tauri_versions_test.sh
+      # Only Setu's own packages are released, never a build tool that
+      # happens to be an AppImage too.
+      - run: scripts/release/collect_test.sh
 
   ui:
     name: Desktop UI (typecheck, unit tests, build)
