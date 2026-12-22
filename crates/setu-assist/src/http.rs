@@ -49,22 +49,7 @@ pub fn check_key(key: &str) -> Result<&str, String> {
 
 fn tls_config() -> Arc<rustls::ClientConfig> {
     static CONFIG: OnceLock<Arc<rustls::ClientConfig>> = OnceLock::new();
-    Arc::clone(CONFIG.get_or_init(|| {
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
-        let roots = setu_net::tls::system_roots();
-        let mut config = match rustls::ClientConfig::builder_with_provider(provider)
-            .with_safe_default_protocol_versions()
-        {
-            Ok(b) => b.with_root_certificates(roots).with_no_client_auth(),
-            // ring always supports the default versions; fall back to the
-            // process default rather than panic.
-            Err(_) => rustls::ClientConfig::builder()
-                .with_root_certificates(setu_net::tls::system_roots())
-                .with_no_client_auth(),
-        };
-        config.alpn_protocols = vec![b"http/1.1".to_vec()];
-        Arc::new(config)
-    }))
+    Arc::clone(CONFIG.get_or_init(|| Arc::new(setu_net::tls::https_client_config())))
 }
 
 /// Error text from the server, made safe to show: one line, short, with
