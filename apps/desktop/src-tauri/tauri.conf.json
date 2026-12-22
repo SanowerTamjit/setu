@@ -46,7 +46,7 @@
       }
     },
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDdEMkQ1NTJEMTNEMkI1OUUKUldTZXRkSVRMVlV0ZlU1cVBvVWV3bGFNbzZ4NHhZcVVvWmRWQVY3OE1aK0ZUUlBWd1Zsa25yaVoK",
       "endpoints": [
         "https://github.com/SanowerTamjit/setu/releases/latest/download/latest.json"
       ],

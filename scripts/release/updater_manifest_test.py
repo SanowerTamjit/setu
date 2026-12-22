@@ -155,6 +155,12 @@ class ManifestTest(unittest.TestCase):
         root = os.path.dirname(os.path.dirname(HERE))
         self.assertIsInstance(um.pubkey_from_config(root), str)
 
+    def test_configured_key_is_usable(self):
+        # A mistyped key would ship an app that refuses every update.
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        key_id, public = um.parse_pubkey(um.pubkey_from_config(root))
+        self.assertEqual((len(key_id), len(public)), (8, 32))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)
