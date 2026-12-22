@@ -19,6 +19,7 @@ Setu is currently maintained part-time, so the dates are intentionally left out.
 - **What 1.0 still needs** is listed in [The road to 1.0](#the-road-to-10): signed builds and the update signing key.
 - **Phase 3 is planned** ([below](#phase-3-containers-kubernetes-and-reach)). Steps 1 and 2 are built: containers over SSH ([#74](https://github.com/SanowerTamjit/setu/pull/74)), then Compose groups, live stats, images and a shell inside a container ([#75](https://github.com/SanowerTamjit/setu/pull/75)-[#79](https://github.com/SanowerTamjit/setu/pull/79)). Step 3, Kubernetes read-only, is next.
 - **SSH certificates and revoked keys** ([#81](https://github.com/SanowerTamjit/setu/pull/81)): login with an OpenSSH user certificate, host certificates from a `@cert-authority` line in `known_hosts`, and `@revoked` keys refused. The same PR adds a small UI transport layer and a web build check, the public groundwork for Setu Enterprise's self-hosted web gateway; the desktop app works as before.
+- **Web gateway**: the self-hosted web gateway for Setu Enterprise is now built, in the private Enterprise repository and off by default. This repository carries only its public groundwork: the transport layer, the web build, and a UI that writes no HTML strings, so it can be served under a strict Content-Security-Policy with Trusted Types. The desktop app is unchanged.
 
 ## Phase 3: containers, Kubernetes and reach
 

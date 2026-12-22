@@ -30,11 +30,15 @@ fn find(candidates: &[&str]) -> Option<PathBuf> {
 }
 
 fn keygen(path: &Path, passphrase: &str) {
+    keygen_type(path, passphrase, "ed25519");
+}
+
+fn keygen_type(path: &Path, passphrase: &str, key_type: &str) {
     let status = Command::new("ssh-keygen")
         .args([
             "-q",
             "-t",
-            "ed25519",
+            key_type,
             "-N",
             passphrase,
             "-C",
@@ -1070,8 +1074,19 @@ fn certificate_for(
     std::sync::Arc<russh::keys::PrivateKey>,
     russh::keys::Certificate,
 ) {
-    let name = format!("cert_key_{principal}");
-    keygen(&sshd.path(&name), "");
+    certificate_for_type(sshd, principal, "ed25519")
+}
+
+fn certificate_for_type(
+    sshd: &Sshd,
+    principal: &str,
+    key_type: &str,
+) -> (
+    std::sync::Arc<russh::keys::PrivateKey>,
+    russh::keys::Certificate,
+) {
+    let name = format!("cert_key_{key_type}_{principal}");
+    keygen_type(&sshd.path(&name), "", key_type);
     let status = Command::new("ssh-keygen")
         .args(["-q", "-s"])
         .arg(sshd.path("ca_key"))
@@ -1096,6 +1111,23 @@ async fn certificate_auth_logs_in_when_server_trusts_ca() {
     let client = connect(&opts).await.expect("connect with certificate");
     let (out, code) = client.exec("echo cert-ok").await.expect("exec");
     assert_eq!(String::from_utf8_lossy(&out), "cert-ok\n");
+    assert_eq!(code, Some(0));
+    client.disconnect().await.expect("disconnect");
+}
+
+/// An RSA key needs a hash chosen for its signature (and certificate type):
+/// russh 0.66 takes it from the caller. Must log in against a modern sshd,
+/// i.e. with rsa-sha2-256/512, never ssh-rsa (SHA-1).
+#[tokio::test(flavor = "multi_thread")]
+async fn certificate_auth_works_with_an_rsa_key() {
+    let sshd = sshd_or_skip!();
+    sshd.trust().await;
+    let (key, cert) = certificate_for_type(&sshd, &sshd.user, "rsa");
+    let mut opts = sshd.opts();
+    opts.auth = vec![Auth::Certificate { key, cert }];
+    let client = connect(&opts).await.expect("connect with RSA certificate");
+    let (out, code) = client.exec("echo rsa-cert-ok").await.expect("exec");
+    assert_eq!(String::from_utf8_lossy(&out), "rsa-cert-ok\n");
     assert_eq!(code, Some(0));
     client.disconnect().await.expect("disconnect");
 }

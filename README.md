@@ -140,7 +140,7 @@ Setu is built in phases, each closing with a gate ([ROADMAP.md](ROADMAP.md) has 
 | P1 | MVP: terminal, SSH, SFTP, vault, host list | Done |
 | **P2** | **Public 1.0** | **All 9 steps built; 1.0 waits on signed builds** |
 | P3 | Containers and Kubernetes, fleet workflows, databases, sync, cloud inventory | Steps 1-2 (containers) built; step 3 (Kubernetes) next |
-| P4 | Enterprise governance (separate edition) | Planned |
+| P4 | Enterprise governance (separate edition) | Planned; the self-hosted web gateway is built in the Enterprise repository (off by default) |
 
 **Next, to reach 1.0:**
 

@@ -504,10 +504,20 @@ async fn authenticate(
                 .authenticate_password(&opts.user, pw.as_str())
                 .await?
                 .success(),
-            Auth::Certificate { key, cert } => handle
-                .authenticate_openssh_cert(&opts.user, key.clone(), cert.clone())
-                .await?
-                .success(),
+            Auth::Certificate { key, cert } => {
+                // russh 0.66 signs with the hash it is given; for RSA ask the
+                // server for the best of SHA-512/256 (never SHA-1), as for
+                // plain public keys. Other key types ignore it.
+                let hash = handle.best_supported_rsa_hash().await?.flatten();
+                handle
+                    .authenticate_openssh_cert(
+                        &opts.user,
+                        PrivateKeyWithHashAlg::new(key.clone(), hash),
+                        cert.clone(),
+                    )
+                    .await?
+                    .success()
+            }
         };
         if ok {
             return Ok(());

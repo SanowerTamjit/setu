@@ -902,11 +902,18 @@ function launchable(): { id: string; name: string; detail: string }[] {
 }
 
 // Shell picker menu
+function menuSpan(text: string, className = ""): HTMLSpanElement {
+  const span = document.createElement("span");
+  if (className) span.className = className;
+  span.textContent = text;
+  return span;
+}
+
 function renderMenu() {
   const ssh = document.createElement("button");
   ssh.className = "menu-item";
   ssh.setAttribute("role", "menuitem");
-  ssh.innerHTML = `<span>New SSH connection…</span><span class="muted">Ctrl+Shift+O</span>`;
+  ssh.append(menuSpan("New SSH connection…"), menuSpan("Ctrl+Shift+O", "muted"));
   ssh.onclick = () => {
     toggleMenu(false);
     void newSshTab();
@@ -917,9 +924,7 @@ function renderMenu() {
     const item = document.createElement("button");
     item.className = "menu-item";
     item.setAttribute("role", "menuitem");
-    item.innerHTML = `<span></span><span class="muted"></span>`;
-    item.children[0].textContent = label;
-    item.children[1].textContent = keys;
+    item.append(menuSpan(label), menuSpan(keys, "muted"));
     item.onclick = () => {
       toggleMenu(false);
       void splitActive(direction);
@@ -938,9 +943,7 @@ function renderMenu() {
       const item = document.createElement("button");
       item.className = "menu-item";
       item.setAttribute("role", "menuitem");
-      item.innerHTML = `<span></span><span class="muted"></span>`;
-      item.children[0].textContent = shell.name;
-      item.children[1].textContent = shell.detail;
+      item.append(menuSpan(shell.name), menuSpan(shell.detail, "muted"));
       item.onclick = () => {
         toggleMenu(false);
         void newTab(shell.id);

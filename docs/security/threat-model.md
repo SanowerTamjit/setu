@@ -57,6 +57,7 @@ What Setu protects, from whom, and where each protection lives. Update this file
 ## Known gaps (tracked for later)
 
 - Wildcard principals in host certificates are not supported (exact, case-insensitive names only), so a certificate for `*.example.com` is refused.
+- The UI never writes HTML strings into the page (no `innerHTML`; `test/no-inner-html.test.ts`). Server-supplied text (file names, output, host names) reaches the DOM only through `textContent` or text nodes, which also lets a gateway enforce Trusted Types (`require-trusted-types-for 'script'`) without a policy that accepts strings.
 - A web transport (a gateway serving the UI) must allow-list the commands it forwards and never forward arbitrary command names: some calls (Files "This computer", remote-edit open, the shell list at start) would otherwise act on the gateway machine. See `docs/developer/architecture.md`.
 - Windows: `setu doctor` does not check file ACLs yet.
 - Windows and macOS release signing switches on only once the certificates are added (see `docs/developer/releasing.md`). Updates do not depend on it: they are checked with the updater key.

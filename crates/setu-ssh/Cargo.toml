@@ -10,7 +10,14 @@ homepage.workspace = true
 authors.workspace = true
 
 [dependencies]
-russh = { version = "0.66", default-features = false, features = ["ring", "rsa", "flate2"] }
+# russh 0.66 made ciphers, key exchanges and key encryption opt-in; list the
+# same set russh 0.65 always had (no DSA, no 3DES, no aws-lc-rs).
+russh = { version = "0.66", default-features = false, features = [
+    "ring", "rsa", "flate2",
+    "cipher-aes-cbc", "cipher-aes-ctr", "cipher-aes-gcm",
+    "kex-dh", "kex-ecdh", "kex-mlkem", "key-ecdsa", "hash-sha1",
+    "key-encryption",
+] }
 setu-core.workspace = true
 serde.workspace = true
 thiserror.workspace = true
