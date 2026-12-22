@@ -6,19 +6,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-22
+
+Setu can now update itself, and the libraries it is built on have their security updates. Everything else works as before, and your hosts, settings and vault are kept as they are.
+
+Before upgrading: 0.2.0 cannot update itself, so download this version from the [Releases page](https://github.com/SanowerTamjit/setu/releases) and install it over the old one. It is the last time you need to: this version has the update key built in, so Settings → Updates can install the versions after it. The macOS and Windows downloads are still not code-signed, so the first launch shows a warning; `docs/developer/releasing.md` says how to open them.
+
 ### Security
 
-- Updated `serde_json` to 1.0.157 and `serde`, `serde_core` and `serde_derive` to 1.0.230. The previous `serde_json` had two security advisories (RUSTSEC-2026-0649 and RUSTSEC-2026-0650) and the previous `serde` crates had been yanked; `cargo deny check` is clean again.
-- The UI no longer writes HTML strings into the page anywhere (`innerHTML`), so the web build can run under a strict Content-Security-Policy with Trusted Types (`require-trusted-types-for 'script'`), and a test now keeps it that way.
+- Updated `serde_json`, the library Setu reads and writes JSON with, to 1.0.157. The version in 0.2.0 had two security advisories (RUSTSEC-2026-0649 and RUSTSEC-2026-0650). `serde` moved to 1.0.230 with it, because the previous version had been withdrawn by its authors.
+- The UI no longer writes HTML strings into the page anywhere (`innerHTML`), and a test now keeps it that way. Before, it did so only for Setu's own fixed icons and menus, never for text from a server; this is an extra safeguard. It also lets the web build run under a strict Content-Security-Policy with Trusted Types (`require-trusted-types-for 'script'`), the groundwork for Setu Enterprise's self-hosted web gateway.
+
+### Added
+
+- **Setu can now update itself.** Settings → **Updates** (or **Check for updates** in the command palette) finds and installs versions newer than this one. Every update must be signed with Setu's update key, which is built into this version; one that is not, or was made for another version, is refused. Setu still checks only when you ask, or once a day if you turn that on. See `docs/user/updates.md`.
 
 ### Changed
 
-- The shell menu and the file-type icons in the Files tab are built with DOM calls instead of HTML strings. They look and work exactly as before. This is groundwork for Setu Enterprise's self-hosted web gateway (built in the private Enterprise repository, off by default).
+- Updated the SSH library (russh 0.66 and ssh-key 0.7). The same ciphers and key exchanges are enabled as before, and logging in with a certificate still uses the strongest RSA signature the server accepts (SHA-512 or SHA-256, never SHA-1).
+- New SSH keys with a passphrase are protected with twice as many bcrypt-pbkdf rounds as before (32 instead of 16), still with AES-256. Keys you already have keep working, and OpenSSH reads the new ones.
+- The shell menu and the file-type icons in the Files tab are built differently inside. They look and work exactly as before.
 
 ### Fixed
 
-- Setu builds again against the updated SSH library (russh 0.66 and ssh-key 0.7); the build had been broken since that update was merged. Certificate login still picks the strongest RSA signature the server accepts (SHA-512 or SHA-256, never SHA-1). Passphrase-protected keys are still AES-256 with bcrypt-pbkdf, now at 32 rounds (the OpenSSH default) instead of 16, and `ssh-keygen` reads them. The same ciphers and key exchanges are enabled as before.
-- Opening the SSH connection dialog no longer leaves an unhandled error behind when the vault status cannot be read (in the web build there is no vault).
+- Opening the SSH connection dialog no longer leaves an unhandled error behind when the vault status cannot be read.
 
 ## [0.2.0] - 2026-12-06
 
@@ -147,6 +158,7 @@ The macOS and Windows downloads are not code-signed yet, so the first launch sho
 - The desktop app picks the terminal renderer itself (GPU on Windows and macOS, DOM on Linux, where WebGL showed new output one frame late under WebKitGTK); Settings → Terminal → **Renderer** can force either.
 - The Files tab's server-side buttons are now icons (Edit, Permissions, New folder, Rename, Delete) with tooltips.
 
-[Unreleased]: https://github.com/SanowerTamjit/setu/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/SanowerTamjit/setu/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/SanowerTamjit/setu/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/SanowerTamjit/setu/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/SanowerTamjit/setu/releases/tag/v0.1.0
