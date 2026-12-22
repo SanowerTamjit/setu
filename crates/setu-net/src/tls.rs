@@ -116,6 +116,37 @@ impl ServerCertVerifier for Recording {
     }
 }
 
+/// The TLS cryptography Setu uses: ring, as everywhere else in the app.
+///
+/// rustls 0.23.48 marks ring's provider as deprecated because it has no
+/// post-quantum key exchange, not because it is unsafe. The alternative,
+/// aws-lc-rs, would add a second C crypto library to every platform's build;
+/// moving to it is its own decision, so the warning is silenced only here.
+#[allow(deprecated)]
+fn crypto_provider() -> Arc<rustls::crypto::CryptoProvider> {
+    Arc::new(rustls::crypto::ring::default_provider())
+}
+
+/// TLS settings for Setu's own HTTPS requests: this computer's trusted
+/// certificates, TLS 1.2 and 1.3, HTTP/1.1, no client certificate.
+pub fn https_client_config() -> ClientConfig {
+    let mut config = match ClientConfig::builder_with_provider(crypto_provider())
+        .with_safe_default_protocol_versions()
+    {
+        Ok(b) => b
+            .with_root_certificates(system_roots())
+            .with_no_client_auth(),
+        // ring always supports the default versions; fall back to the
+        // process default rather than panic.
+        #[allow(deprecated)]
+        Err(_) => ClientConfig::builder()
+            .with_root_certificates(system_roots())
+            .with_no_client_auth(),
+    };
+    config.alpn_protocols = vec![b"http/1.1".to_vec()];
+    config
+}
+
 /// The system's trusted roots, loaded once.
 pub fn system_roots() -> Arc<RootCertStore> {
     static ROOTS: OnceLock<Arc<RootCertStore>> = OnceLock::new();
@@ -165,7 +196,7 @@ where
     let name = check_target(name)?;
     let server_name =
         ServerName::try_from(name.clone()).map_err(|_| NetError::BadTarget(name.clone()))?;
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = crypto_provider();
     let inner = WebPkiServerVerifier::builder_with_provider(roots, Arc::clone(&provider))
         .build()
         .map_err(|e| NetError::Tls(format!("no trusted certificates on this computer ({e})")))?;
@@ -322,6 +353,14 @@ fn trust_problem(e: &rustls::Error, name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn https_requests_use_http_1_1_with_normal_certificate_checks() {
+        let config = https_client_config();
+        assert_eq!(config.alpn_protocols, [b"http/1.1".to_vec()]);
+        assert!(!config.client_auth_cert_resolver.has_certs());
+        assert!(!crypto_provider().cipher_suites.is_empty());
+    }
 
     #[test]
     fn problems_are_in_words() {
