@@ -84,7 +84,7 @@ const PODS: &str = concat!(
     r#"{{$t}}{{with .metadata.labels}}{{with index . "pod-template-hash"}}{{.}}{{end}}{{end}}"#,
     r#"{{$t}}{{range .status.conditions}}{{if eq .type "Initialized"}}{{if eq .status "True"}}yes{{end}}{{end}}{{end}}"#,
     r#"{{$t}}{{with .status.reason}}{{printf "%q" .}}{{end}}{{"\n"}}"#,
-    r#"{{range .spec.initContainers}}S{{$t}}{{if eq (or .restartPolicy "") "Always"}}sidecar{{else}}init{{end}}{{$t}}{{.name}}{{$t}}{{printf "%q" .image}}{{"\n"}}{{end}}"#,
+    r#"{{range .spec.initContainers}}{{$k:="init"}}{{with .restartPolicy}}{{if eq . "Always"}}{{$k = "sidecar"}}{{end}}{{end}}S{{$t}}{{$k}}{{$t}}{{.name}}{{$t}}{{printf "%q" .image}}{{"\n"}}{{end}}"#,
     r#"{{range .spec.containers}}S{{$t}}main{{$t}}{{.name}}{{$t}}{{printf "%q" .image}}{{"\n"}}{{end}}"#,
     r#"{{range .status.initContainerStatuses}}"#,
     container_status!(),
@@ -1258,6 +1258,19 @@ mod tests {
             let quotes = cmd.matches('\'').count();
             let templates = cmd.matches("go-template='").count();
             assert_eq!(quotes, templates * 2, "{cmd}");
+        }
+    }
+
+    /// A command policy may split a line where a shell would. These commands
+    /// are one command, so one rule must be able to allow them.
+    #[test]
+    fn a_policy_sees_one_command() {
+        for cmd in every_command() {
+            if cmd.contains("config view") {
+                continue;
+            }
+            let c = policy_text(&cmd);
+            assert!(!c.contains([';', '|', '&', '`', '(', ')', '\n']), "{c}");
         }
     }
 
