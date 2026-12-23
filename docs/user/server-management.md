@@ -1,12 +1,12 @@
 # Server management
 
-See and manage a Linux server: its services (which are running, which have failed and why; start, stop or restart them), its Docker or Podman containers, its processes, and what fills its disks. Setu uses the server's own tools (`systemctl`, `journalctl`, `docker` or `podman`, `ps`, `kill`, `df`, `du`) over SSH, so **nothing is installed on the server**. Every change shows you the exact command first and waits for your yes.
+See and manage a Linux server: its services (which are running, which have failed and why; start, stop or restart them), its Docker or Podman containers, the Kubernetes clusters it can reach, its processes, and what fills its disks. Setu uses the server's own tools (`systemctl`, `journalctl`, `docker` or `podman`, `ps`, `kill`, `df`, `du`) over SSH, so **nothing is installed on the server**. Every change shows you the exact command first and waits for your yes.
 
 Open the **Servers** view from the side navigation (in both layouts), or the command palette (`Go to server management`). It can be turned off in Settings → Features (`serverManagement`).
 
 ![The services on a server, with a failed one open](images/server-services.png)
 
-Pick a saved host at the top right, then a tab: **Services**, **Containers**, **Processes**, **Disk** or **Keys**. Setu remembers the host and the tab.
+Pick a saved host at the top right, then a tab: **Services**, **Containers**, **Images**, **Kubernetes**, **Processes**, **Disk** or **Keys**. Setu remembers the host and the tab.
 
 ## Services
 
@@ -103,6 +103,30 @@ Setu never reads a container's environment variables or command line, which ofte
 
 If your user may not talk to Docker, Setu says so: turn on **Use sudo** (`sudo -n docker …`, so allow it without a password in sudoers) or add your user to the `docker` group. Removing containers and acting on a whole Compose project are not planned yet.
 
+## Kubernetes
+
+The **Kubernetes** tab shows the clusters this host can reach with `kubectl`: pick a control-plane node, or the bastion you normally run `kubectl` on. It is **read-only**: nothing in this tab can change a cluster.
+
+Your cluster credentials stay on that host. Setu runs the `kubectl` already there (or `k3s kubectl`), copies no kubeconfig to this computer and installs nothing.
+
+![Workloads in a namespace, with two that need a look](images/server-kubernetes.png)
+
+- **Cluster** lists the contexts in the kubeconfig of the user you log in as, starting with the current one. Every command names the cluster you picked, so somebody switching contexts on the host does not move Setu to another one.
+- **Namespace** starts at the context's own namespace, else at all of them. If your login may not list namespaces, type the one you may read and press Enter.
+- **Workloads** lists Deployments, StatefulSets, DaemonSets, Jobs and CronJobs with how many pods are ready. Pick one to see its pods. Jobs made by a CronJob are kept with it, and it says when the last run failed.
+- **Pods** uses the same words as `kubectl get pods` (`CrashLoopBackOff`, `ImagePullBackOff`, `Init:0/1`).
+- **Events** puts warnings first. Clusters usually keep events for an hour.
+
+**Problems** narrows a list to what failed or has fewer pods ready than it should. ↻ reads everything again; nothing refreshes on its own.
+
+Pick a pod to see its containers, its newest log lines and its events. The logs open at the container in trouble. **Before last restart** shows the logs of the run before, which often say why a container crashed.
+
+![A crashing pod: its containers, logs and events](images/server-kubernetes-pod.png)
+
+Setu never reads Secrets, ConfigMaps, annotations, or a container's environment, command or arguments. Logs and events are shown as your applications wrote them, so they can hold whatever was printed there; Setu does not save them.
+
+If something may not be read, Setu says what, next to the rest. If the kubeconfig belongs to root (as on a k3s server), turn on **Use sudo**: `kubectl` then uses root's login to the cluster, which is often a full administrator, so prefer a kubeconfig of your own with read-only rights. `KUBECONFIG` set only in your shell's profile is not seen here, because Setu does not start a login shell; put the file at `~/.kube/config`.
+
 ## Processes
 
 The **Processes** tab lists what runs on the server, busiest first (or **Most memory first**): process id, user, CPU, share of memory, memory in use, how long it has run, and the command's name. Type to filter by name, user or process id; ↻ reads the list again. Up to 500 processes are listed.
@@ -148,5 +172,5 @@ Keys are read and written over SFTP as the login user. **Use sudo** does not app
 ## Good to know
 
 - Logins work like tunnels and monitoring: the key, agent or saved password is used without asking, and the server's host key must already be trusted (connect once from **Hosts**). Setu keeps the connection for five minutes so moving between services is quick.
-- A build of Setu for an organization may refuse some changes by policy, and may record each change (who, which command, where, when and whether it worked; never the output).
-- Services need systemd and containers need Docker or Podman. On a server without them, Setu says so.
+- A build of Setu for an organization may refuse some changes by policy, and may record each change (who, which command, where, when and whether it worked; never the output). It may also refuse reads from a Kubernetes cluster, and record who opened one or read logs there.
+- Services need systemd, containers need Docker or Podman, and the Kubernetes tab needs `kubectl` or k3s. On a server without them, Setu says so.

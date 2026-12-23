@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Kubernetes, read-only** (beta). A new **Kubernetes** tab in the Server view shows the clusters a saved host can reach with `kubectl` or k3s: workloads and how many pods are ready, pods with their containers, logs (also from before the last restart) and events. Cluster credentials stay on that host, and Setu never reads Secrets, ConfigMaps or a container's environment. Nothing in the tab can change a cluster. See `docs/user/server-management.md`.
+
 ## [0.2.2] - 2026-12-22
 
 Setu can now update itself, and the libraries it is built on have their security updates. Everything else works as before, and your hosts, settings and vault are kept as they are.
