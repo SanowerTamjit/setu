@@ -50,7 +50,7 @@ const IDLE: Duration = Duration::from_secs(5 * 60);
 /// Most connections kept at once.
 const MAX_KEPT: usize = 8;
 /// Longest a read (list, status, logs) may take.
-const READ_TIMEOUT: Duration = Duration::from_secs(30);
+pub(crate) const READ_TIMEOUT: Duration = Duration::from_secs(30);
 /// Longest a change may take: systemd waits for a service to start.
 const ACTION_TIMEOUT: Duration = Duration::from_secs(120);
 
@@ -59,7 +59,7 @@ pub struct ServerSessions {
     kept: Mutex<HashMap<String, (Arc<SshClient>, Instant)>>,
 }
 
-fn saved_host(hosts: &Hosts, name: &str) -> Result<Host, String> {
+pub(crate) fn saved_host(hosts: &Hosts, name: &str) -> Result<Host, String> {
     hosts
         .inventory()?
         .hosts
@@ -142,7 +142,7 @@ impl ServerSessions {
 
     /// Runs `command` on `host`, logging in again once if the kept
     /// connection had dropped.
-    async fn run(
+    pub(crate) async fn run(
         &self,
         host: &Host,
         vault: &VaultState,
@@ -1066,7 +1066,7 @@ pub async fn server_disconnect(
 }
 
 /// `user@host:port`, as the other audit records write it.
-fn target(host: &Host) -> String {
+pub(crate) fn target(host: &Host) -> String {
     format!(
         "{}@{}:{}",
         user_or_local(host.user.as_deref().unwrap_or_default()),
