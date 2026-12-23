@@ -527,10 +527,12 @@ pub struct Namespace {
     pub phase: String,
 }
 
-/// Reads the output of [`namespaces_command`].
+/// Reads the output of [`namespaces_command`]. A login that may not list
+/// namespaces is common and can still read its own, so that is a note
+/// beside an empty list, not an error.
 pub fn parse_namespaces(output: &str, use_sudo: bool) -> Result<KubeList<Namespace>, String> {
     let (found, other, cut) = rows(output, &["N"]);
-    let items = found
+    let items: Vec<Namespace> = found
         .iter()
         .filter_map(|r| match r.as_slice() {
             [_, name, phase] => Some(Namespace {
@@ -540,6 +542,13 @@ pub fn parse_namespaces(output: &str, use_sudo: bool) -> Result<KubeList<Namespa
             _ => None,
         })
         .collect();
+    if is_forbidden(&other) {
+        return Ok(KubeList {
+            items,
+            truncated: cut,
+            note: explain(&other, use_sudo),
+        });
+    }
     finish(items, &other, cut, use_sudo)
 }
 
@@ -877,6 +886,10 @@ pub fn parse_logs(
     })
 }
 
+fn is_forbidden(said: &str) -> bool {
+    said.contains("(Forbidden)") || said.contains(" is forbidden")
+}
+
 /// The resource types in "cannot list resource "jobs"", each once.
 fn refused(said: &str) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
@@ -915,7 +928,7 @@ pub fn explain(output: &str, use_sudo: bool) -> Option<String> {
                 .into(),
         );
     }
-    if has(&["(forbidden)", "is forbidden"]) {
+    if is_forbidden(output) {
         let what = refused(output);
         return Some(if what.is_empty() {
             "This cluster login may not read that.".into()
@@ -1304,7 +1317,15 @@ W\tSecret\tshop\tnope\t{T}\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n"
         // Nothing but a refusal is an error, never "there is nothing".
         let e = parse_pods(refused, false).err().unwrap_or_default();
         assert!(e.contains("may not"), "{e}");
-        assert!(parse_namespaces(refused, false).is_err());
+        // Many logins may see one namespace only. No cluster has none, so
+        // an empty list with a note cannot be mistaken for "there is nothing".
+        let l = parse_namespaces(refused, false).unwrap_or_else(|e| panic!("{e}"));
+        assert!(l.items.is_empty() && l.note.is_some());
+        assert!(parse_namespaces(
+            "error: You must be logged in to the server (Unauthorized)\n",
+            false
+        )
+        .is_err());
         assert!(parse_events(refused, false).is_err());
         // No output at all is an empty list.
         assert!(parse_pods("", false).is_ok_and(|l| l.items.is_empty() && l.note.is_none()));
