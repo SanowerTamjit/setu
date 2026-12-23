@@ -22,10 +22,11 @@ import {
   type ServiceAction,
   type ServiceDetails,
 } from "./ipc";
-import { enabled } from "./features";
+import { enabled, type FlagId } from "./features";
 import { ContainersPane } from "./server-containers";
 import { ImagesPane } from "./server-images";
 import { KeysPane } from "./server-keys";
+import { KubernetesPane } from "./server-kubernetes";
 import { DiskPane, ProcessesPane, confirmBody, resultBox } from "./server-panes";
 import { DEFAULT_LOG_LINES, LOG_LINES, actionsFor, confirmText, counts, facts, filterServices, serviceState, startupLabel, type ServiceFilter } from "./server-model";
 
@@ -39,17 +40,23 @@ export interface ServerActions {
 
 const PREFS = "setu.server";
 
-type Tab = "services" | "containers" | "images" | "processes" | "disk" | "keys";
+type Tab = "services" | "containers" | "images" | "kubernetes" | "processes" | "disk" | "keys";
 const ALL_TABS: [Tab, string][] = [
   ["services", "Services"],
   ["containers", "Containers"],
   ["images", "Images"],
+  ["kubernetes", "Kubernetes"],
   ["processes", "Processes"],
   ["disk", "Disk"],
   ["keys", "Keys"],
 ];
-/** The tabs shown: Containers and Images only with the containers flag on. */
-const TABS = (): [Tab, string][] => ALL_TABS.filter(([t]) => (t !== "containers" && t !== "images") || enabled("containers"));
+/** The flag a tab needs; the others are always there. */
+const TAB_FLAGS: Partial<Record<Tab, FlagId>> = { containers: "containers", images: "containers", kubernetes: "kubernetes" };
+const TABS = (): [Tab, string][] =>
+  ALL_TABS.filter(([t]) => {
+    const flag = TAB_FLAGS[t];
+    return !flag || enabled(flag);
+  });
 
 interface Prefs {
   tab: Tab;
@@ -92,6 +99,7 @@ export class ServerView {
   private readonly keys: KeysPane;
   private readonly containers: ContainersPane;
   private readonly images: ImagesPane;
+  private readonly kubernetes: KubernetesPane;
   /** The host the panes show; another one in the picker means start again. */
   private shownHost = "";
   private filter: ServiceFilter = "all";
@@ -116,6 +124,7 @@ export class ServerView {
       this.save({ sudo: this.sudoBox.checked });
       if (this.prefs.tab === "containers") void this.containers.load(true);
       else if (this.prefs.tab === "images") void this.images.load(true);
+      else if (this.prefs.tab === "kubernetes") void this.kubernetes.load(true);
       else if (this.selected) void this.select(this.selected);
     };
     const sudo = el(
@@ -129,6 +138,7 @@ export class ServerView {
     reload.onclick = () => {
       if (this.prefs.tab === "containers") void this.containers.load(true);
       else if (this.prefs.tab === "images") void this.images.load(true);
+      else if (this.prefs.tab === "kubernetes") void this.kubernetes.load(true);
       else if (this.prefs.tab === "processes") void this.processes.load(true);
       else if (this.prefs.tab === "disk") void this.disk.load(true);
       else if (this.prefs.tab === "keys") void this.keys.load(true);
@@ -140,6 +150,7 @@ export class ServerView {
     this.keys = new KeysPane(ctx);
     this.containers = new ContainersPane(ctx, actions.openContainerShell);
     this.images = new ImagesPane(ctx);
+    this.kubernetes = new KubernetesPane(ctx);
     const tabs = el("div", { className: "srv-tabs", role: "tablist" });
     tabs.setAttribute("aria-label", "Server");
     for (const [t, label] of TABS()) {
@@ -186,7 +197,7 @@ export class ServerView {
         el(
           "p",
           { className: "muted tunnel-intro" },
-          "A Linux server's services (systemd) and containers (Docker or Podman) with their logs, its processes, what fills its disks and who may log in with a key. Every change shows the exact command and asks first. Setu logs in the way the host's tunnels and monitoring do.",
+          "A Linux server's services (systemd) and containers (Docker or Podman) with their logs, the Kubernetes clusters it can reach, its processes, what fills its disks and who may log in with a key. Every change shows the exact command and asks first. Setu logs in the way the host's tunnels and monitoring do.",
         ),
         tabs,
         this.stage,
@@ -249,6 +260,7 @@ export class ServerView {
     this.keys.reset();
     this.containers.reset();
     this.images.reset();
+    this.kubernetes.reset();
     this.showTab(this.prefs.tab);
   }
 
@@ -269,6 +281,9 @@ export class ServerView {
     } else if (t === "images") {
       this.stage.replaceChildren(this.images.root);
       void this.images.load();
+    } else if (t === "kubernetes") {
+      this.stage.replaceChildren(this.kubernetes.root);
+      void this.kubernetes.load();
     } else if (t === "processes") {
       this.stage.replaceChildren(this.processes.root);
       void this.processes.load();

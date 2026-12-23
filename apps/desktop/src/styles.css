@@ -8428,6 +8428,78 @@ button.with-icon {
   }
 }
 
+/* Server: Kubernetes (server-kubernetes.ts) */
+.srv-kube {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  min-height: 0;
+}
+
+.srv-kube-bar .srv-select {
+  max-width: 260px;
+}
+
+.srv-kube .srv-side,
+.srv-kube .srv-detail {
+  max-height: calc(100vh - 262px);
+}
+
+.srv-kube .srv-detail {
+  overflow: auto;
+}
+
+.srv-kube .srv-detail > :not(.srv-placeholder) {
+  flex: none;
+}
+
+.srv-kube .srv-logs {
+  height: 260px;
+}
+
+.srv-kube-note {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.srv-kube-containers,
+.srv-kube-pods {
+  display: flex;
+  flex-direction: column;
+}
+
+.srv-kube-container {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  font-size: var(--fs-sm);
+}
+
+.srv-kube-event {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: 6px 8px;
+  font-size: var(--fs-sm);
+}
+
+.srv-kube-event .srv-dot {
+  margin-top: 6px;
+}
+
+.srv-kube-event-text p {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.srv-kube-event-when {
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+}
+
 /* Server: authorized_keys */
 .srv-key-list {
   display: flex;

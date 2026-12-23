@@ -1049,6 +1049,117 @@ export const serverContainerCommand = (action: ContainerAction, runtime: Contain
 export const serverContainerAction = (host: string, action: ContainerAction, runtime: ContainerRuntime, container: string, sudo: boolean) =>
   transport().call<ActionResult>("server_container_action", { host, action, runtime, container, sudo });
 
+/** The program that reads the cluster: `kubectl`, or `k3s kubectl`. */
+export type KubeTool = "kubectl" | "k3s";
+
+export interface KubeContext {
+  name: string;
+  cluster: string;
+  /** The namespace it starts in, if it names one. */
+  namespace: string | null;
+}
+
+export interface KubeContexts {
+  /** Null when the server has neither kubectl nor k3s. */
+  tool: KubeTool | null;
+  current: string | null;
+  contexts: KubeContext[];
+  /** Contexts left out because Setu cannot use their name. */
+  skipped: number;
+}
+
+export interface KubeList<T> {
+  items: T[];
+  truncated: boolean;
+  /** What could not be read, when the rest could. */
+  note: string | null;
+}
+
+export interface KubeNamespace {
+  name: string;
+  phase: string;
+}
+
+export type WorkloadKind = "Deployment" | "StatefulSet" | "DaemonSet" | "Job" | "CronJob";
+
+export interface Workload {
+  kind: WorkloadKind;
+  namespace: string;
+  name: string;
+  created: string | null;
+  wanted: number;
+  ready: number;
+  updated: number;
+  failed: number;
+  active: number;
+  done: "Complete" | "Failed" | null;
+  schedule: string | null;
+  suspended: boolean;
+  lastRun: string | null;
+  ownerKind: string | null;
+  ownerName: string | null;
+  images: string[];
+}
+
+export interface PodContainer {
+  name: string;
+  image: string;
+  kind: "main" | "init" | "sidecar";
+  ready: boolean;
+  restarts: number;
+  state: "running" | "waiting" | "terminated" | "";
+  since: string | null;
+  exitCode: number | null;
+  reason: string | null;
+}
+
+export interface Pod {
+  namespace: string;
+  name: string;
+  /** In the words `kubectl get pods` uses. */
+  status: string;
+  ready: number;
+  total: number;
+  restarts: number;
+  node: string | null;
+  ip: string | null;
+  created: string | null;
+  ownerKind: string | null;
+  ownerName: string | null;
+  containers: PodContainer[];
+}
+
+export interface KubeEvent {
+  namespace: string;
+  warning: boolean;
+  /** What it is about, as `Pod/web-1`. */
+  object: string;
+  count: number;
+  last: string | null;
+  reason: string;
+  message: string;
+}
+
+/** Which cluster, read through which saved host. */
+export interface KubeScope {
+  host: string;
+  tool: KubeTool;
+  context: string;
+  sudo: boolean;
+}
+
+// Kubernetes, read-only: nothing below changes a cluster. A namespace of
+// null means all of them.
+export const serverKubeContexts = (host: string, sudo: boolean) => transport().call<KubeContexts>("server_kube_contexts", { host, sudo });
+export const serverKubeNamespaces = (scope: KubeScope) => transport().call<KubeList<KubeNamespace>>("server_kube_namespaces", { ...scope });
+export const serverKubeWorkloads = (scope: KubeScope, namespace: string | null) =>
+  transport().call<KubeList<Workload>>("server_kube_workloads", { ...scope, namespace });
+export const serverKubePods = (scope: KubeScope, namespace: string | null) => transport().call<KubeList<Pod>>("server_kube_pods", { ...scope, namespace });
+export const serverKubeEvents = (scope: KubeScope, namespace: string | null, object: string | null) =>
+  transport().call<KubeList<KubeEvent>>("server_kube_events", { ...scope, namespace, object });
+export const serverKubeLogs = (scope: KubeScope, namespace: string, pod: string, container: string, lines: number, previous: boolean) =>
+  transport().call<ServiceLogs>("server_kube_logs", { ...scope, namespace, pod, container, lines, previous });
+
 export type ImageAction = "remove" | "prune-dangling";
 
 export interface Image {

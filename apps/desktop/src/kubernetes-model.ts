@@ -1,0 +1,178 @@
+// Kubernetes logic that needs no DOM: a pod's and a workload's state in
+// words, which pods belong to what, filtering, ages and the facts shown.
+// server-kubernetes.ts draws it.
+
+import type { KubeContext, KubeEvent, Pod, PodContainer, Workload, WorkloadKind } from "./ipc";
+import type { StateKind } from "./server-model";
+
+export type KubeFilter = "all" | "healthy" | "problem";
+
+export interface KubeState {
+  kind: StateKind;
+  label: string;
+}
+
+const STARTING = new Set(["Pending", "ContainerCreating", "PodInitializing", "Terminating"]);
+
+/** A pod's colour and label. The words are the ones `kubectl get pods` uses. */
+export function podState(p: Pick<Pod, "status" | "ready" | "total">): KubeState {
+  if (p.status === "Running") return p.ready >= p.total ? { kind: "running", label: "Running" } : { kind: "busy", label: `Running, ${p.ready}/${p.total} ready` };
+  if (p.status === "Completed" || p.status === "Succeeded") return { kind: "stopped", label: "Completed" };
+  if (STARTING.has(p.status) || /^Init:\d+\/\d+$/.test(p.status)) return { kind: "busy", label: p.status };
+  return { kind: "failed", label: p.status };
+}
+
+/** The jobs a cron job made, newest first. */
+function jobsOf(cron: Workload, all: Workload[]): Workload[] {
+  return all
+    .filter((j) => j.kind === "Job" && j.ownerKind === "CronJob" && j.ownerName === cron.name && j.namespace === cron.namespace)
+    .sort((a, b) => (b.created ?? "").localeCompare(a.created ?? ""));
+}
+
+/** A workload's colour and label. `all` lets a cron job say how its last job went. */
+export function workloadState(w: Workload, all: Workload[] = []): KubeState {
+  if (w.kind === "Job") {
+    if (w.done === "Complete") return { kind: "stopped", label: "Completed" };
+    if (w.done === "Failed") return { kind: "failed", label: "Failed" };
+    if (w.suspended) return { kind: "stopped", label: "Suspended" };
+    return { kind: "busy", label: w.active ? "Running" : "Waiting" };
+  }
+  if (w.kind === "CronJob") {
+    if (w.active) return { kind: "busy", label: "Running" };
+    if (jobsOf(w, all)[0]?.done === "Failed") return { kind: "failed", label: "Last run failed" };
+    return w.suspended ? { kind: "stopped", label: "Suspended" } : { kind: "other", label: "Scheduled" };
+  }
+  if (!w.wanted) return { kind: "stopped", label: "Scaled to 0" };
+  const label = `${w.ready}/${w.wanted} ready`;
+  if (w.ready >= w.wanted) return { kind: "running", label };
+  return { kind: w.ready ? "busy" : "failed", label };
+}
+
+/** Whether something wants a look: it failed, or fewer pods are ready than wanted. */
+function podTrouble(p: Pod): boolean {
+  const s = podState(p);
+  return s.kind === "failed" || (p.status === "Running" && s.kind === "busy");
+}
+
+function workloadTrouble(w: Workload, all: Workload[]): boolean {
+  const s = workloadState(w, all);
+  return s.kind === "failed" || (s.kind === "busy" && w.kind !== "Job" && w.kind !== "CronJob");
+}
+
+function countBy<T>(list: T[], trouble: (x: T) => boolean): Record<KubeFilter, number> {
+  const problem = list.filter(trouble).length;
+  return { all: list.length, healthy: list.length - problem, problem };
+}
+
+const wanted = (f: KubeFilter, trouble: boolean) => f === "all" || (f === "problem") === trouble;
+
+export const podCounts = (list: Pod[]) => countBy(list, podTrouble);
+export const workloadCounts = (list: Workload[], all: Workload[] = list) => countBy(list, (w) => workloadTrouble(w, all));
+
+/** The pods that match the search (name, node, status or image) and filter, by name. */
+export function filterPods(list: Pod[], query: string, f: KubeFilter): Pod[] {
+  const q = query.trim().toLowerCase();
+  return list
+    .filter((p) => wanted(f, podTrouble(p)))
+    .filter((p) => !q || [p.name, p.node ?? "", p.status, ...p.containers.map((c) => c.image)].some((s) => s.toLowerCase().includes(q)))
+    .sort((a, b) => a.name.localeCompare(b.name) || a.namespace.localeCompare(b.namespace));
+}
+
+/** The workloads that match the search (name, kind or image) and filter, by name. */
+export function filterWorkloads(list: Workload[], query: string, f: KubeFilter, all: Workload[] = list): Workload[] {
+  const q = query.trim().toLowerCase();
+  return list
+    .filter((w) => wanted(f, workloadTrouble(w, all)))
+    .filter((w) => !q || [w.name, w.kind, ...w.images].some((s) => s.toLowerCase().includes(q)))
+    .sort((a, b) => a.name.localeCompare(b.name) || a.namespace.localeCompare(b.namespace));
+}
+
+const KINDS: WorkloadKind[] = ["Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob"];
+
+/** The workloads to list: a job made by a listed cron job is left to it. */
+export function listedWorkloads(list: Workload[]): Workload[] {
+  const crons = new Set(list.filter((w) => w.kind === "CronJob").map((w) => `${w.namespace}/${w.name}`));
+  return list.filter((w) => !(w.kind === "Job" && w.ownerKind === "CronJob" && crons.has(`${w.namespace}/${w.ownerName}`)));
+}
+
+/** Workloads by kind, in a fixed order, each kind by name. */
+export function groupWorkloads(list: Workload[]): { kind: WorkloadKind; items: Workload[] }[] {
+  const shown = listedWorkloads(list).sort((a, b) => a.name.localeCompare(b.name));
+  return KINDS.map((kind) => ({ kind, items: shown.filter((w) => w.kind === kind) })).filter((g) => g.items.length);
+}
+
+/** The pods a workload made; a cron job's through its jobs. */
+export function podsOf(w: Workload, pods: Pod[], all: Workload[]): Pod[] {
+  const makers = w.kind === "CronJob" ? jobsOf(w, all) : [w];
+  return pods.filter((p) => makers.some((m) => p.namespace === m.namespace && p.ownerKind === m.kind && p.ownerName === m.name));
+}
+
+/** "42s", "15m", "3h", "4d"; empty when there is no time. */
+export function ageText(time: string | null, now = Date.now()): string {
+  const at = time ? Date.parse(time) : NaN;
+  if (Number.isNaN(at)) return "";
+  const s = Math.max(0, Math.floor((now - at) / 1000));
+  if (s < 120) return `${s}s`;
+  if (s < 2 * 3600) return `${Math.floor(s / 60)}m`;
+  if (s < 2 * 86400) return `${Math.floor(s / 3600)}h`;
+  return `${Math.floor(s / 86400)}d`;
+}
+
+/** A container's state in words. */
+export function containerText(c: PodContainer, now = Date.now()): string {
+  const age = ageText(c.since, now);
+  if (c.state === "running") return age ? `Running for ${age}` : "Running";
+  if (c.state === "waiting") return c.reason ? `Waiting: ${c.reason}` : "Waiting";
+  if (c.state === "terminated") return `Ended${age ? ` ${age} ago` : ""}${c.exitCode === null ? "" : ` with exit code ${c.exitCode}`}${c.reason ? ` (${c.reason})` : ""}`;
+  return "No state yet";
+}
+
+/** The container whose logs to open: one in trouble, else the first main one. */
+export function defaultContainer(p: Pick<Pod, "containers">): string | null {
+  const ended = (c: PodContainer) => c.state === "terminated" && c.exitCode === 0;
+  const stuck = (c: PodContainer) =>
+    !ended(c) && (c.state === "terminated" || (c.state === "waiting" && c.reason !== "PodInitializing" && c.reason !== "ContainerCreating"));
+  const main = p.containers.filter((c) => c.kind === "main");
+  return (p.containers.find(stuck) ?? main[0] ?? p.containers[0])?.name ?? null;
+}
+
+/** The namespace to open first; null means all of them. */
+export function startNamespace(ctx: KubeContext, mayList: boolean): string | null {
+  return ctx.namespace ?? (mayList ? null : "default");
+}
+
+const filled = (rows: [string, string | null][]) => rows.filter((r): r is [string, string] => !!r[1]);
+
+export function podFacts(p: Pod, now = Date.now()): [string, string][] {
+  return filled([
+    ["Namespace", p.namespace],
+    ["Ready", `${p.ready} of ${p.total}`],
+    ["Restarts", String(p.restarts)],
+    ["Made by", p.ownerKind && p.ownerName ? `${p.ownerKind} ${p.ownerName}` : null],
+    ["Node", p.node],
+    ["Address", p.ip],
+    ["Age", ageText(p.created, now)],
+  ]);
+}
+
+export function workloadFacts(w: Workload, now = Date.now()): [string, string][] {
+  const runs = w.kind === "CronJob";
+  const job = w.kind === "Job";
+  const last = ageText(w.lastRun, now);
+  return filled([
+    ["Kind", w.kind],
+    ["Namespace", w.namespace],
+    [job ? "Completed" : "Ready", runs ? null : `${w.ready} of ${w.wanted}`],
+    ["On the newest version", !runs && !job && w.updated < w.wanted ? `${w.updated} of ${w.wanted}` : null],
+    ["Failed pods", w.failed ? String(w.failed) : null],
+    ["Schedule", w.schedule],
+    ["Last run", last ? `${last} ago` : null],
+    ["Images", w.images.join("\n")],
+    ["Age", ageText(w.created, now)],
+  ]);
+}
+
+/** Warnings first, then the newest. */
+export function sortEvents(list: KubeEvent[]): KubeEvent[] {
+  return [...list].sort((a, b) => Number(b.warning) - Number(a.warning) || (b.last ?? "").localeCompare(a.last ?? ""));
+}
