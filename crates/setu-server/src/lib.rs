@@ -1,5 +1,6 @@
 //! Server management over SSH: systemd services and their logs, Docker or
-//! Podman containers and their logs, processes and disk usage.
+//! Podman containers and their logs, processes and disk usage, and a
+//! read-only look at the Kubernetes clusters its `kubectl` knows.
 //!
 //! Setu runs a small number of **fixed** commands on the server. The only
 //! inputs that ever reach them are checked first: a unit name
@@ -18,6 +19,7 @@ pub mod containers;
 pub mod disk;
 pub mod images;
 pub mod keys;
+pub mod kubernetes;
 pub mod processes;
 pub mod services;
 
