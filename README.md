@@ -10,13 +10,13 @@ It aims to replace the toolbox most operators juggle every day (a terminal, an S
 
 ![Setu in the Studio layout](docs/user/images/layout-studio.png)
 
-> **Setu 0.2.0 is out**, with containers, images and a shell inside a container, host certificates, a Get started guide and the assistant beside the terminal. [Download it](https://github.com/SanowerTamjit/setu/releases/latest) for macOS, Linux or Windows, and see [what's in it](CHANGELOG.md#020---2026-12-06).
+> **Setu 0.2.2 is out**: it can now update itself, and it fixes two security advisories in a library Setu uses. Containers, host certificates and the Get started guide came with 0.2.0. [Download it](https://github.com/SanowerTamjit/setu/releases/latest) for macOS, Linux or Windows, and see [what's in it](CHANGELOG.md#022---2026-12-22).
 >
 > Setu is still pre-1.0: ready to try, not yet for production machines. All nine steps of Phase 2 (Public 1.0) are built, including the stable channel and in-app updates; signed builds and a first-launch guide come next. See [what's next](#whats-next).
 
 ## Install
 
-**[Download the latest release](https://github.com/SanowerTamjit/setu/releases/latest)** (currently 0.2.0) and pick the file for your system. Files are named `Setu-<version>-<platform>.<ext>`.
+**[Download the latest release](https://github.com/SanowerTamjit/setu/releases/latest)** (currently 0.2.2) and pick the file for your system. Files are named `Setu-<version>-<platform>.<ext>`.
 
 | System | Download |
 |---|---|
@@ -145,7 +145,6 @@ Setu is built in phases, each closing with a gate ([ROADMAP.md](ROADMAP.md) has 
 **Next, to reach 1.0:**
 
 - **Signed builds** on all three platforms (Apple notarization and Windows Authenticode), so the first-launch warnings go away.
-- The release **signing key for updates**, so Settings → Updates can install new versions (the stable channel and updater are already built).
 - Features graduating from beta to on-by-default once they have had some use.
 
 The 1.0 gate: a stable, signed release on macOS, Linux and Windows, with tunnels, monitoring and server management usable without reading the docs.
