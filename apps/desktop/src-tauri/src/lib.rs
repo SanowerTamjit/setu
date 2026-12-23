@@ -10,6 +10,7 @@ mod extensions;
 mod files;
 mod hosts;
 mod keys;
+mod kubernetes;
 mod memory;
 mod monitor;
 mod nettools;
@@ -267,6 +268,12 @@ pub fn run_with(extensions: Extensions) {
             server::server_images,
             server::server_image_command,
             server::server_image_action,
+            kubernetes::server_kube_contexts,
+            kubernetes::server_kube_namespaces,
+            kubernetes::server_kube_workloads,
+            kubernetes::server_kube_pods,
+            kubernetes::server_kube_events,
+            kubernetes::server_kube_logs,
             server::server_container_logs,
             server::server_container_command,
             server::server_container_action,

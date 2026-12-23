@@ -42,6 +42,10 @@ pub enum AuditAction {
     /// restarted, reloaded, enabled or disabled). The detail is the exact
     /// command that ran, which holds no secrets.
     ServerChange,
+    /// Somebody opened a Kubernetes cluster through a saved host, or read a
+    /// container's logs there. The detail is the `kubectl` command, never
+    /// what it printed.
+    KubernetesRead,
 }
 
 impl AuditAction {
@@ -54,6 +58,7 @@ impl AuditAction {
             AuditAction::CommandBlocked => "command.blocked",
             AuditAction::TunnelOpen => "tunnel.open",
             AuditAction::ServerChange => "server.change",
+            AuditAction::KubernetesRead => "kubernetes.read",
         }
     }
 }
@@ -112,7 +117,8 @@ pub enum CommandOrigin<'a> {
     /// A command step of a workflow run.
     Workflow { workflow: &'a str, step: &'a str },
     /// A change from server management, approved by the person after they
-    /// saw the exact command (`tool` is the screen, like `services`).
+    /// saw the exact command (`tool` is the screen, like `services`), or a
+    /// read from a Kubernetes cluster (`tool` is `kubernetes`).
     Server { tool: &'a str },
 }
 
@@ -580,6 +586,7 @@ mod tests {
     fn names_are_stable() {
         assert_eq!(AuditAction::SshConnect.as_str(), "ssh.connect");
         assert_eq!(AuditAction::ServerChange.as_str(), "server.change");
+        assert_eq!(AuditAction::KubernetesRead.as_str(), "kubernetes.read");
         assert_eq!(AuditOutcome::Blocked.as_str(), "blocked");
     }
 

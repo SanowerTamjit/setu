@@ -134,6 +134,15 @@ export const FLAGS = [
     since: "0.2.0",
   },
   {
+    id: "kubernetes",
+    title: "Kubernetes (read-only)",
+    description:
+      "The Kubernetes tab in the Server view: workloads, pods, logs and events of the clusters a saved host's kubectl can reach. It only reads. Cluster credentials stay on that host, and Secrets and a container's environment are never read. Off here hides the tab.",
+    stage: "beta",
+    default: true,
+    since: "0.3.0",
+  },
+  {
     id: "problems",
     title: "Problems",
     description:
