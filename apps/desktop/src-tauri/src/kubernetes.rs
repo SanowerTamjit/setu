@@ -9,16 +9,15 @@
 //! command, never its output).
 
 use crate::hosts::Hosts;
-use crate::server::{saved_host, target, ServerSessions, READ_TIMEOUT};
+use crate::server::{saved_host, target, too_slow, ServerSessions, READ_TIMEOUT};
 use crate::vault::VaultState;
 use setu_core::extend::{
     AuditAction, AuditEvent, AuditOutcome, CommandCheck, CommandOrigin, Extensions, PolicyDecision,
 };
 use setu_hosts::Host;
 use setu_server::kubernetes::{
-    self as kube, Contexts, KubeEvent, KubeList, Namespace, Pod, Scope, Tool, Workload,
+    self as kube, Contexts, KubeEvent, KubeList, KubeLogs, Namespace, Pod, Scope, Tool, Workload,
 };
-use setu_server::services::ServiceLogs;
 use tauri::State;
 
 /// Asks the command policy about a read. A refusal is recorded by
@@ -50,6 +49,19 @@ fn record(host: &Host, command: &str, ok: bool) -> AuditEvent {
     }
 }
 
+/// kubectl keeps trying a cluster that does not answer for longer than Setu
+/// waits. The host did answer, so the message names the cluster.
+fn cluster_silent(host: &str, error: String) -> String {
+    if error == too_slow(host) {
+        format!(
+            "The cluster did not answer kubectl on {host} within {} seconds. It may be stopped, or {host} may have no route to it.",
+            READ_TIMEOUT.as_secs()
+        )
+    } else {
+        error
+    }
+}
+
 /// Runs one read, after the policy allowed it.
 async fn read(
     sessions: &ServerSessions,
@@ -63,6 +75,7 @@ async fn read(
     sessions
         .run(host, vault, extensions, command, max, READ_TIMEOUT)
         .await
+        .map_err(|e| cluster_silent(&host.name, e))
 }
 
 /// The clusters the host's `kubectl` knows, by context name. Reads the
@@ -77,7 +90,7 @@ pub async fn server_kube_contexts(
     sudo: bool,
 ) -> Result<Contexts, String> {
     let host = saved_host(&hosts, &host)?;
-    let (out, _) = sessions
+    let (out, code) = sessions
         .run(
             &host,
             &vault,
@@ -87,7 +100,7 @@ pub async fn server_kube_contexts(
             READ_TIMEOUT,
         )
         .await?;
-    kube::parse_contexts(&out, sudo)
+    kube::parse_contexts(&out, code, sudo)
 }
 
 /// A cluster's namespaces. The first read of a cluster, so it is recorded.
@@ -116,8 +129,11 @@ pub async fn server_kube_namespaces(
             READ_TIMEOUT,
         )
         .await
-        .and_then(|(out, _)| kube::parse_namespaces(&out, sudo));
-    extensions.audit(record(&host, &command, found.is_ok()));
+        .map_err(|e| cluster_silent(&host.name, e))
+        .and_then(|(out, code)| kube::parse_namespaces(&out, code, sudo));
+    // A note means the cluster refused the list, or it broke off.
+    let whole = found.as_ref().is_ok_and(|l| l.note.is_none());
+    extensions.audit(record(&host, &command, whole));
     found
 }
 
@@ -140,8 +156,8 @@ pub async fn server_kube_workloads(
     let scope = Scope::new(Tool::parse(&tool)?, &context, sudo)?;
     let command = kube::workloads_command(&scope, namespace.as_deref())?;
     let max = kube::MAX_LIST_OUTPUT;
-    let (out, _) = read(&sessions, &host, &vault, &extensions, &command, max).await?;
-    kube::parse_workloads(&out, sudo)
+    let (out, code) = read(&sessions, &host, &vault, &extensions, &command, max).await?;
+    kube::parse_workloads(&out, code, sudo)
 }
 
 /// Pods in a namespace, or in all of them, with their containers' states.
@@ -163,8 +179,8 @@ pub async fn server_kube_pods(
     let scope = Scope::new(Tool::parse(&tool)?, &context, sudo)?;
     let command = kube::pods_command(&scope, namespace.as_deref())?;
     let max = kube::MAX_LIST_OUTPUT;
-    let (out, _) = read(&sessions, &host, &vault, &extensions, &command, max).await?;
-    kube::parse_pods(&out, sudo)
+    let (out, code) = read(&sessions, &host, &vault, &extensions, &command, max).await?;
+    kube::parse_pods(&out, code, sudo)
 }
 
 /// Events in a namespace (or all), or only those about `object`.
@@ -186,8 +202,8 @@ pub async fn server_kube_events(
     let scope = Scope::new(Tool::parse(&tool)?, &context, sudo)?;
     let command = kube::events_command(&scope, namespace.as_deref(), object.as_deref())?;
     let max = kube::MAX_LIST_OUTPUT;
-    let (out, _) = read(&sessions, &host, &vault, &extensions, &command, max).await?;
-    kube::parse_events(&out, sudo)
+    let (out, code) = read(&sessions, &host, &vault, &extensions, &command, max).await?;
+    kube::parse_events(&out, code, sudo)
 }
 
 /// One container's newest log lines, or those of the run before its last
@@ -208,7 +224,7 @@ pub async fn server_kube_logs(
     lines: u32,
     previous: bool,
     sudo: bool,
-) -> Result<ServiceLogs, String> {
+) -> Result<KubeLogs, String> {
     let host = saved_host(&hosts, &host)?;
     let scope = Scope::new(Tool::parse(&tool)?, &context, sudo)?;
     let command = kube::logs_command(&scope, &namespace, &pod, &container, lines, previous)?;
@@ -223,6 +239,7 @@ pub async fn server_kube_logs(
             READ_TIMEOUT,
         )
         .await
+        .map_err(|e| cluster_silent(&host.name, e))
         .and_then(|(out, code)| kube::parse_logs(&out, code, &command, sudo));
     extensions.audit(record(&host, &command, found.is_ok()));
     found
@@ -285,6 +302,13 @@ mod tests {
         assert!(asked
             .iter()
             .all(|c| c.starts_with("kubectl --context=prod ") && !c.contains("2>&1")));
+    }
+
+    #[test]
+    fn a_silent_cluster_is_not_blamed_on_the_host() {
+        let e = cluster_silent("bastion", too_slow("bastion"));
+        assert!(e.starts_with("The cluster did not answer"), "{e}");
+        assert_eq!(cluster_silent("bastion", "no route".into()), "no route");
     }
 
     #[test]

@@ -117,7 +117,7 @@ Your cluster credentials stay on that host. Setu runs the `kubectl` already ther
 - **Pods** uses the same words as `kubectl get pods` (`CrashLoopBackOff`, `ImagePullBackOff`, `Init:0/1`).
 - **Events** puts warnings first. Clusters usually keep events for an hour.
 
-**Problems** narrows a list to what failed or has fewer pods ready than it should. ↻ reads everything again; nothing refreshes on its own.
+**Problems** narrows a list to what failed, has fewer pods ready than it should, or has been starting for more than two minutes. ↻ reads everything again; nothing refreshes on its own.
 
 Pick a pod to see its containers, its newest log lines and its events. The logs open at the container in trouble. **Before last restart** shows the logs of the run before, which often say why a container crashed.
 

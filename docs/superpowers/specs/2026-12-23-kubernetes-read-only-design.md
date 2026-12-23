@@ -71,3 +71,12 @@ Remaining risks: application logs and event messages can hold secrets their auth
 ## Calls made without the owner
 
 Tab rather than a new view; `kubernetes` on by default as beta like `containers` (it only reads); policy asked for reads; the two reads recorded; no automatic refresh.
+
+## Changed after review
+
+- Owner references are free text to the API server (a real one accepted a kind with a line break in it), so a pod could forge rows for other namespaces. They are now quoted, and only the controlling owner is read.
+- A read whose command did not end well is an error, or a note beside the rows it got; before, a dropped connection could look like "no pods".
+- A log read that stops half-way keeps its lines and says why, without quoting the application.
+- `kubectl` retries a silent cluster for longer than Setu waits, so the timeout message names the cluster, not the host.
+- The tab remembers the **Use sudo** it read with, and reads again when it changed: root's kubeconfig can use the same name for another cluster.
+- Pods that have been starting for more than two minutes count as problems.

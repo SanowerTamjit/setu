@@ -51,6 +51,11 @@ const IDLE: Duration = Duration::from_secs(5 * 60);
 const MAX_KEPT: usize = 8;
 /// Longest a read (list, status, logs) may take.
 pub(crate) const READ_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// What a command that ran past its timeout says.
+pub(crate) fn too_slow(host: &str) -> String {
+    format!("{host} took too long to answer")
+}
 /// Longest a change may take: systemd waits for a service to start.
 const ACTION_TIMEOUT: Duration = Duration::from_secs(120);
 
@@ -135,7 +140,7 @@ impl ServerSessions {
                 Ok(Ok(sftp)) => return Ok(sftp),
                 Ok(Err(_)) if client.is_closed() && !fresh => fresh = true,
                 Ok(Err(e)) => return Err(e.to_string()),
-                Err(_) => return Err(format!("{} took too long to answer", host.name)),
+                Err(_) => return Err(too_slow(&host.name)),
             }
         }
     }
@@ -160,7 +165,7 @@ impl ServerSessions {
                 }
                 Ok(Err(_)) if client.is_closed() && !fresh => fresh = true,
                 Ok(Err(e)) => return Err(e.to_string()),
-                Err(_) => return Err(format!("{} took too long to answer", host.name)),
+                Err(_) => return Err(too_slow(&host.name)),
             }
         }
     }

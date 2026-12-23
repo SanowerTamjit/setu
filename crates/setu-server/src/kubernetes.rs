@@ -17,7 +17,6 @@
 //! (`printf "%q"`), so a line break inside it cannot pass for a new row.
 
 use crate::containers::{sudo, LOG_LINES, MAX_LOG_OUTPUT};
-use crate::services::ServiceLogs;
 use crate::{field, plain_text, tail};
 use serde::Serialize;
 
@@ -56,7 +55,7 @@ const WORKLOADS: &str = concat!(
     r#"{{$t}}{{with .spec.schedule}}{{printf "%q" .}}{{end}}"#,
     r#"{{$t}}{{with .spec.suspend}}{{.}}{{end}}"#,
     r#"{{$t}}{{with .status.failed}}{{.}}{{end}}"#,
-    r#"{{$t}}{{with .metadata.ownerReferences}}{{with index . 0}}{{.kind}}/{{.name}}{{end}}{{end}}"#,
+    r#"{{$t}}{{range .metadata.ownerReferences}}{{if .controller}}{{printf "%q/%q" .kind .name}}{{end}}{{end}}"#,
     r#"{{$t}}{{if .spec.schedule}}{{with .status.active}}{{len .}}{{end}}{{else}}{{with .status.active}}{{.}}{{end}}{{end}}"#,
     r#"{{$t}}{{if eq .kind "Job"}}{{range .status.conditions}}{{if eq .status "True"}}{{if eq .type "Complete" "Failed"}}{{.type}}{{end}}{{end}}{{end}}{{end}}"#,
     r#"{{$t}}{{with .status.lastScheduleTime}}{{.}}{{end}}"#,
@@ -81,10 +80,11 @@ const PODS: &str = concat!(
     r#"{{$t}}{{with .spec.nodeName}}{{.}}{{end}}"#,
     r#"{{$t}}{{with .status.podIP}}{{.}}{{end}}"#,
     r#"{{$t}}{{.metadata.creationTimestamp}}"#,
-    r#"{{$t}}{{with .metadata.ownerReferences}}{{with index . 0}}{{.kind}}/{{.name}}{{end}}{{end}}"#,
+    r#"{{$t}}{{range .metadata.ownerReferences}}{{if .controller}}{{printf "%q/%q" .kind .name}}{{end}}{{end}}"#,
     r#"{{$t}}{{with .metadata.labels}}{{with index . "pod-template-hash"}}{{.}}{{end}}{{end}}"#,
+    r#"{{$t}}{{range .status.conditions}}{{if eq .type "Initialized"}}{{if eq .status "True"}}yes{{end}}{{end}}{{end}}"#,
     r#"{{$t}}{{with .status.reason}}{{printf "%q" .}}{{end}}{{"\n"}}"#,
-    r#"{{range .spec.initContainers}}S{{$t}}{{if .restartPolicy}}sidecar{{else}}init{{end}}{{$t}}{{.name}}{{$t}}{{printf "%q" .image}}{{"\n"}}{{end}}"#,
+    r#"{{range .spec.initContainers}}S{{$t}}{{if eq (or .restartPolicy "") "Always"}}sidecar{{else}}init{{end}}{{$t}}{{.name}}{{$t}}{{printf "%q" .image}}{{"\n"}}{{end}}"#,
     r#"{{range .spec.containers}}S{{$t}}main{{$t}}{{.name}}{{$t}}{{printf "%q" .image}}{{"\n"}}{{end}}"#,
     r#"{{range .status.initContainerStatuses}}"#,
     container_status!(),
@@ -355,21 +355,32 @@ fn problem(other: &str, use_sudo: bool) -> String {
     }
 }
 
+const BROKE_OFF: &str = "The answer broke off before it was complete: the connection dropped, or kubectl was stopped. Read again.";
+
 /// Rows, a note for what was refused beside them, or an error when there is
-/// nothing but refusals: an empty list always means there is nothing.
+/// nothing but refusals: an empty list always means there is nothing. A
+/// command that did not end well (`code`) and gave no reason broke off.
 fn finish<T>(
     mut items: Vec<T>,
     other: &str,
     cut: bool,
+    code: Option<u32>,
     use_sudo: bool,
 ) -> Result<KubeList<T>, String> {
+    let broke_off = other.is_empty() && code != Some(0);
+    if items.is_empty() && broke_off {
+        return Err(BROKE_OFF.into());
+    }
     if items.is_empty() && !other.is_empty() {
         return Err(problem(other, use_sudo));
     }
     let truncated = cut || items.len() > MAX_ROWS;
     items.truncate(MAX_ROWS);
-    let note =
-        (!other.is_empty()).then(|| explain(other, use_sudo).unwrap_or_else(|| field(other, 300)));
+    let note = if broke_off {
+        Some(BROKE_OFF.to_string())
+    } else {
+        (!other.is_empty()).then(|| explain(other, use_sudo).unwrap_or_else(|| field(other, 300)))
+    };
     Ok(KubeList {
         items,
         truncated,
@@ -442,9 +453,13 @@ fn time(s: &str) -> Option<String> {
     ok.then(|| s.to_string())
 }
 
-/// `Kind/name`, when the name is one.
+/// `"Kind"/"name"`, when the name is one. The API server takes any text for
+/// both, so they come quoted like other free text.
 fn owner(s: &str) -> Option<(String, String)> {
-    let (kind, name) = s.split_once('/')?;
+    let (kind, name) = s
+        .strip_prefix('"')?
+        .strip_suffix('"')?
+        .split_once("\"/\"")?;
     let kind_ok = !kind.is_empty() && kind.len() <= 63 && kind.chars().all(char::is_alphanumeric);
     (kind_ok && check_object(name).is_ok()).then(|| (kind.to_string(), name.to_string()))
 }
@@ -471,7 +486,7 @@ pub struct Contexts {
 }
 
 /// Reads the output of [`contexts_command`].
-pub fn parse_contexts(output: &str, use_sudo: bool) -> Result<Contexts, String> {
+pub fn parse_contexts(output: &str, code: Option<u32>, use_sudo: bool) -> Result<Contexts, String> {
     let mut lines = output.lines();
     let tool = match lines.next().map(str::trim) {
         Some("@@none") => None,
@@ -492,6 +507,9 @@ pub fn parse_contexts(output: &str, use_sudo: bool) -> Result<Contexts, String> 
     }
     let rest = output.split_once('\n').map_or("", |(_, r)| r);
     let (found, other, _) = rows(rest, &["current", "X"]);
+    if code != Some(0) && other.is_empty() {
+        return Err(BROKE_OFF.into());
+    }
     if found.is_empty() {
         return Err(problem(&other, use_sudo));
     }
@@ -530,7 +548,11 @@ pub struct Namespace {
 /// Reads the output of [`namespaces_command`]. A login that may not list
 /// namespaces is common and can still read its own, so that is a note
 /// beside an empty list, not an error.
-pub fn parse_namespaces(output: &str, use_sudo: bool) -> Result<KubeList<Namespace>, String> {
+pub fn parse_namespaces(
+    output: &str,
+    code: Option<u32>,
+    use_sudo: bool,
+) -> Result<KubeList<Namespace>, String> {
     let (found, other, cut) = rows(output, &["N"]);
     let items: Vec<Namespace> = found
         .iter()
@@ -549,7 +571,7 @@ pub fn parse_namespaces(output: &str, use_sudo: bool) -> Result<KubeList<Namespa
             note: explain(&other, use_sudo),
         });
     }
-    finish(items, &other, cut, use_sudo)
+    finish(items, &other, cut, code, use_sudo)
 }
 
 /// A Deployment, StatefulSet, DaemonSet, Job or CronJob.
@@ -584,7 +606,11 @@ pub struct Workload {
 const WORKLOAD_KINDS: [&str; 5] = ["Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob"];
 
 /// Reads the output of [`workloads_command`].
-pub fn parse_workloads(output: &str, use_sudo: bool) -> Result<KubeList<Workload>, String> {
+pub fn parse_workloads(
+    output: &str,
+    code: Option<u32>,
+    use_sudo: bool,
+) -> Result<KubeList<Workload>, String> {
     let (found, other, cut) = rows(output, &["W"]);
     let items = found
         .iter()
@@ -627,7 +653,7 @@ pub fn parse_workloads(output: &str, use_sudo: bool) -> Result<KubeList<Workload
             })
         })
         .collect();
-    finish(items, &other, cut, use_sudo)
+    finish(items, &other, cut, code, use_sudo)
 }
 
 /// One container of a pod.
@@ -679,12 +705,20 @@ fn stopped_reason(c: &PodContainer) -> String {
 }
 
 /// The STATUS column of `kubectl get pods`, worked out the same way.
-fn pod_status(phase: &str, reason: Option<String>, deleted: bool, all: &[PodContainer]) -> String {
+/// `initialized`: the containers that run first are done, so they no longer
+/// decide.
+fn pod_status(
+    phase: &str,
+    reason: Option<String>,
+    deleted: bool,
+    initialized: bool,
+    all: &[PodContainer],
+) -> String {
     if deleted {
         return "Terminating".into();
     }
     let before: Vec<&PodContainer> = all.iter().filter(|c| c.kind != "main").collect();
-    if phase == "Pending" || phase == "Running" || phase == "Failed" {
+    if !initialized && matches!(phase, "Pending" | "Running" | "Failed") {
         for (i, c) in before.iter().enumerate() {
             let finished = c.state == "terminated" && c.exit_code == Some(0);
             if finished || (c.kind == "sidecar" && c.started) {
@@ -719,12 +753,17 @@ fn pod_status(phase: &str, reason: Option<String>, deleted: bool, all: &[PodCont
 }
 
 /// Reads the output of [`pods_command`].
-pub fn parse_pods(output: &str, use_sudo: bool) -> Result<KubeList<Pod>, String> {
+pub fn parse_pods(
+    output: &str,
+    code: Option<u32>,
+    use_sudo: bool,
+) -> Result<KubeList<Pod>, String> {
     struct Raw {
         pod: Pod,
         phase: String,
         reason: Option<String>,
         deleted: bool,
+        initialized: bool,
     }
     let (found, other, cut) = rows(output, &["P", "S", "C"]);
     let mut all: Vec<Raw> = Vec::new();
@@ -732,7 +771,8 @@ pub fn parse_pods(output: &str, use_sudo: bool) -> Result<KubeList<Pod>, String>
     let mut open = false;
     for r in &found {
         match r.as_slice() {
-            ["P", namespace, name, phase, deleted, node, ip, created, by, hash, reason] => {
+            ["P", namespace, name, phase, deleted, node, ip, created, by, hash, initialized, reason] =>
+            {
                 open = check_namespace(namespace).is_ok() && check_object(name).is_ok();
                 if !open {
                     continue;
@@ -766,6 +806,7 @@ pub fn parse_pods(output: &str, use_sudo: bool) -> Result<KubeList<Pod>, String>
                     phase: field(phase, 20),
                     reason: text(reason, MAX_REASON),
                     deleted: !deleted.is_empty(),
+                    initialized: *initialized == "yes",
                 });
             }
             ["S", kind @ ("main" | "init" | "sidecar"), name, image] if open => {
@@ -810,18 +851,25 @@ pub fn parse_pods(output: &str, use_sudo: bool) -> Result<KubeList<Pod>, String>
         .into_iter()
         .map(|raw| {
             let mut p = raw.pod;
-            p.status = pod_status(&raw.phase, raw.reason, raw.deleted, &p.containers);
+            p.status = pod_status(
+                &raw.phase,
+                raw.reason,
+                raw.deleted,
+                raw.initialized,
+                &p.containers,
+            );
             let counted = || p.containers.iter().filter(|c| c.kind != "init");
             p.total = counted().count() as u64;
             p.ready = counted().filter(|c| c.ready).count() as u64;
             p.restarts = p
                 .containers
                 .iter()
+                .filter(|c| !raw.initialized || c.kind != "init")
                 .fold(0u64, |n, c| n.saturating_add(c.restarts));
             p
         })
         .collect();
-    finish(items, &other, cut, use_sudo)
+    finish(items, &other, cut, code, use_sudo)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -838,7 +886,11 @@ pub struct KubeEvent {
 }
 
 /// Reads the output of [`events_command`].
-pub fn parse_events(output: &str, use_sudo: bool) -> Result<KubeList<KubeEvent>, String> {
+pub fn parse_events(
+    output: &str,
+    code: Option<u32>,
+    use_sudo: bool,
+) -> Result<KubeList<KubeEvent>, String> {
     let (found, other, cut) = rows(output, &["E"]);
     let items = found
         .iter()
@@ -861,28 +913,81 @@ pub fn parse_events(output: &str, use_sudo: bool) -> Result<KubeList<KubeEvent>,
             _ => None,
         })
         .collect();
-    finish(items, &other, cut, use_sudo)
+    finish(items, &other, cut, code, use_sudo)
 }
 
-/// Cleans the output of [`logs_command`]. A failed read is an error, so
-/// kubectl's own words are never shown as the application's.
+/// One container's log lines.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeLogs {
+    pub text: String,
+    /// Older lines were left out.
+    pub truncated: bool,
+    /// The command, as shown.
+    pub command: String,
+    /// Why the read stopped early, when it did.
+    pub note: Option<String>,
+}
+
+/// Whether a line starts with the time `--timestamps` puts before each of
+/// the application's own lines. kubectl's own words have none.
+fn is_stamped(line: &str) -> bool {
+    line.split_once(' ')
+        .is_some_and(|(t, _)| t.contains('T') && time(t).is_some())
+}
+
+/// Cleans the output of [`logs_command`]. kubectl's own words are never
+/// shown as the application's, and the application's (which can hold
+/// secrets) never end up in an error or a note.
 pub fn parse_logs(
     output: &str,
     code: Option<u32>,
     command: &str,
     use_sudo: bool,
-) -> Result<ServiceLogs, String> {
-    let (text, truncated) = tail(&plain_text(output), MAX_LOG_OUTPUT);
-    if text.starts_with("unable to retrieve container logs for ") {
+) -> Result<KubeLogs, String> {
+    if output.starts_with("unable to retrieve container logs for ") {
         return Err("The node no longer has the logs of this run.".into());
     }
+    let mut lines = output;
+    let mut note = None;
     if code != Some(0) {
-        return Err(problem(&tail(&text, MAX_OTHER).0, use_sudo));
+        // What follows the last stamped line is kubectl's.
+        let mut end = 0;
+        let mut at = 0;
+        for line in output.split_inclusive('\n') {
+            at += line.len();
+            if is_stamped(line) {
+                end = at;
+            }
+        }
+        let (app, own) = output.split_at(end);
+        // Too much to be an error: a log line whose start was cut away.
+        let own = if own.len() > MAX_OTHER {
+            ""
+        } else {
+            own.trim()
+        };
+        if app.is_empty() {
+            return Err(if own.is_empty() {
+                BROKE_OFF.into()
+            } else {
+                problem(own, use_sudo)
+            });
+        }
+        note = Some(if own.is_empty() {
+            BROKE_OFF.to_string()
+        } else {
+            let why = explain(own, use_sudo).unwrap_or_else(|| field(own, 300));
+            format!("The read stopped early, so newer lines may be missing: {why}")
+        });
+        lines = app;
     }
-    Ok(ServiceLogs {
+    let (text, truncated) = tail(&plain_text(lines), MAX_LOG_OUTPUT);
+    Ok(KubeLogs {
         text,
         truncated,
         command: shown(command),
+        note,
     })
 }
 
@@ -968,6 +1073,25 @@ pub fn explain(output: &str, use_sudo: bool) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    type Read<T> = Result<KubeList<T>, String>;
+
+    /// The parsers for a command that ended with exit code 0.
+    fn parse_contexts(out: &str, sudo: bool) -> Result<Contexts, String> {
+        super::parse_contexts(out, Some(0), sudo)
+    }
+    fn parse_namespaces(out: &str, sudo: bool) -> Read<Namespace> {
+        super::parse_namespaces(out, Some(0), sudo)
+    }
+    fn parse_workloads(out: &str, sudo: bool) -> Read<Workload> {
+        super::parse_workloads(out, Some(0), sudo)
+    }
+    fn parse_pods(out: &str, sudo: bool) -> Read<Pod> {
+        super::parse_pods(out, Some(0), sudo)
+    }
+    fn parse_events(out: &str, sudo: bool) -> Read<KubeEvent> {
+        super::parse_events(out, Some(0), sudo)
+    }
 
     fn scope() -> Scope {
         Scope::new(Tool::Kubectl, "prod", false).unwrap_or_else(|e| panic!("{e}"))
@@ -1202,7 +1326,12 @@ mod tests {
     }
 
     fn head(phase: &str, deleted: &str, reason: &str) -> String {
-        format!("P\tshop\tweb-5d9-x1\t{phase}\t{deleted}\tnode1\t10.0.0.7\t{T}\tReplicaSet/web-5d9\t5d9\t{reason}")
+        format!("P\tshop\tweb-5d9-x1\t{phase}\t{deleted}\tnode1\t10.0.0.7\t{T}\t\"ReplicaSet\"/\"web-5d9\"\t5d9\t\t{reason}")
+    }
+
+    /// The same, once the pod's init containers have all run.
+    fn head_ready(phase: &str) -> String {
+        head(phase, "", "").replace("\t5d9\t\t", "\t5d9\tyes\t")
     }
 
     #[test]
@@ -1268,6 +1397,18 @@ mod tests {
             st(head("Pending", "", ""), &format!("{two}C\ta\tfalse\t4\t\twaiting\t\t\t\"CrashLoopBackOff\"\nC\tweb\tfalse\t0\t\twaiting\t\t\t\"PodInitializing\"\n")),
             "Init:CrashLoopBackOff"
         );
+        // Once the init containers have run, a crashing sidecar no longer
+        // makes the pod "Init:…"; before that it does.
+        let crash = "S\tsidecar\tlog\t\"i\"\nS\tinit\tprep\t\"i\"\nS\tmain\tweb\t\"i\"\nC\tlog\tfalse\t4\t\twaiting\t\t\t\"CrashLoopBackOff\"\nC\tprep\ttrue\t2\t\tterminated\t\t0\t\"Completed\"\nC\tweb\ttrue\t1\tstarted\trunning\t\t\t\n";
+        let p = pod(&head_ready("Running"), crash);
+        assert_eq!((p.status.as_str(), p.ready, p.total), ("Running", 1, 2));
+        // Restarts of an init container that is done are not counted.
+        assert_eq!(p.restarts, 5);
+        let p = pod(&head("Pending", "", ""), crash);
+        assert_eq!(
+            (p.status.as_str(), p.restarts),
+            ("Init:CrashLoopBackOff", 7)
+        );
         // A sidecar keeps running; it does not hold the pod in Init, and it
         // counts as one of the pod's containers, as kubectl counts it.
         let side = "S\tsidecar\tlog\t\"i\"\nS\tmain\tweb\t\"i\"\n";
@@ -1281,7 +1422,7 @@ mod tests {
             "W\tDeployment\tshop\tweb\t{T}\t3\t2\t3\t\t\t\t\t\t\t\t\t\t\t\"nginx:1.27\" \"busybox:1\" \n\
 W\tDeployment\tshop\toff\t{T}\t\t\t\t\t\t\t\t\t\t\t\t\t\t\"x\" \n\
 W\tDaemonSet\tshop\tagent\t{T}\t\t\t\t4\t4\t\t\t\t\t\t\t\t\t\"a\" \n\
-W\tJob\tshop\treport-1\t{T}\t\t\t\t\t\t1\t\t\t2\tCronJob/report\t\tFailed\t\t\"b\" \n\
+W\tJob\tshop\treport-1\t{T}\t\t\t\t\t\t1\t\t\t2\t\"CronJob\"/\"report\"\t\tFailed\t\t\"b\" \n\
 W\tCronJob\tshop\treport\t{T}\t\t\t\t\t\t\t\"*/5 * * * *\"\ttrue\t\t\t1\t\t{T}\t\"b\" \n\
 W\tSecret\tshop\tnope\t{T}\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n"
         );
@@ -1346,6 +1487,81 @@ W\tSecret\tshop\tnope\t{T}\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n"
         // Rows with a name that is not one, or the wrong shape, are left out.
         let bad = format!("P\tshop\t$(id)\tRunning\t\t\t\t{T}\t\t\t\nP\tshop\n");
         assert!(!parse_pods(&bad, false).is_ok_and(|l| !l.items.is_empty()));
+    }
+
+    /// Owner references are free text to the API server, so whoever may make
+    /// a pod in one namespace chooses them.
+    #[test]
+    fn an_owner_cannot_forge_a_row() {
+        for cmd in every_command() {
+            assert_eq!(
+                cmd.matches("ownerReferences").count(),
+                cmd.matches(
+                    r#"{{range .metadata.ownerReferences}}{{if .controller}}{{printf "%q/%q" .kind .name}}{{end}}{{end}}"#
+                )
+                .count(),
+                "{cmd}"
+            );
+        }
+        let forged = head("Running", "", "").replace(
+            "\"ReplicaSet\"",
+            "\"X\\nP\\tkube-system\\tcoredns-1\\tFailed\"",
+        );
+        let p = pod(&forged, "");
+        assert_eq!((p.owner_kind, p.owner_name), (None, None));
+    }
+
+    #[test]
+    fn a_read_that_broke_off_never_looks_empty_or_whole() {
+        for code in [None, Some(137)] {
+            let broke = |e: Option<String>| {
+                let e = e.unwrap_or_default();
+                assert!(e.contains("broke off"), "{e}");
+            };
+            broke(super::parse_pods("", code, false).err());
+            broke(super::parse_workloads("", code, false).err());
+            broke(super::parse_events("", code, false).err());
+            broke(super::parse_namespaces("", code, false).err());
+            broke(super::parse_contexts("@@tool kubectl\ncurrent\t\"a\"\n", code, false).err());
+            let l = super::parse_namespaces("N\tshop\tActive\n", code, false)
+                .unwrap_or_else(|e| panic!("{e}"));
+            assert_eq!(l.items.len(), 1);
+            broke(l.note);
+        }
+        // A refusal says why itself.
+        let e = super::parse_pods("error: x\n", Some(1), false)
+            .err()
+            .unwrap_or_default();
+        assert!(e.contains('x') && !e.contains("broke off"), "{e}");
+    }
+
+    #[test]
+    fn a_log_read_that_fails_half_way_keeps_the_lines_and_quotes_none() {
+        let cmd = logs_command(&scope(), "shop", "web-1", "web", 50, false).unwrap_or_default();
+        let app = format!("{T} password=hunter2 connection refused\n{T} second\n");
+        let l = parse_logs(
+            &format!("{app}error: stream closed\n"),
+            Some(1),
+            &cmd,
+            false,
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(l.text, app);
+        let note = l.note.unwrap_or_default();
+        assert!(note.contains("stream closed"), "{note}");
+        assert!(
+            !note.contains("hunter2") && !note.contains("reach"),
+            "{note}"
+        );
+        let l = parse_logs(&app, None, &cmd, false).unwrap_or_else(|e| panic!("{e}"));
+        assert!(l.note.is_some_and(|n| n.contains("broke off")));
+        // One line so long that its time was cut away is not quoted either.
+        let long = "hunter2 ".repeat(MAX_LOG_OUTPUT / 4);
+        let e = parse_logs(&long, None, &cmd, false)
+            .err()
+            .unwrap_or_default();
+        assert!(!e.is_empty() && !e.contains("hunter2"), "{e}");
+        assert!(parse_logs(&app, Some(0), &cmd, false).is_ok_and(|l| l.note.is_none()));
     }
 
     #[test]
