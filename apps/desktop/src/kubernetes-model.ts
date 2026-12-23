@@ -2,7 +2,7 @@
 // words, which pods belong to what, filtering, ages and the facts shown.
 // server-kubernetes.ts draws it.
 
-import type { KubeContext, KubeEvent, Pod, PodContainer, Workload, WorkloadKind } from "./ipc";
+import type { KubeContext, KubeEvent, KubeList, Pod, PodContainer, Workload, WorkloadKind } from "./ipc";
 import type { StateKind } from "./server-model";
 
 export type KubeFilter = "all" | "healthy" | "problem";
@@ -12,7 +12,22 @@ export interface KubeState {
   label: string;
 }
 
+/** What a list says in place of rows. */
+export interface KubeStatus {
+  text: string;
+  problem: boolean;
+}
+
+/** What to say instead of rows: what is going on, else what went wrong, else that no answer came yet. Null when `list` can be shown, so "nothing here" always follows an answer. */
+export function listStatus(now: KubeStatus | null, problem: string | undefined, list: KubeList<unknown> | null): KubeStatus | null {
+  if (now) return now;
+  if (problem) return { text: problem, problem: true };
+  return list ? null : { text: "Reading…", problem: false };
+}
+
 const STARTING = new Set(["Pending", "ContainerCreating", "PodInitializing", "Terminating"]);
+/** How long a pod may take to start before it counts as a problem. */
+const START_MS = 2 * 60_000;
 
 /** A pod's colour and label. The words are the ones `kubectl get pods` uses. */
 export function podState(p: Pick<Pod, "status" | "ready" | "total">): KubeState {
@@ -42,16 +57,18 @@ export function workloadState(w: Workload, all: Workload[] = []): KubeState {
     if (jobsOf(w, all)[0]?.done === "Failed") return { kind: "failed", label: "Last run failed" };
     return w.suspended ? { kind: "stopped", label: "Suspended" } : { kind: "other", label: "Scheduled" };
   }
-  if (!w.wanted) return { kind: "stopped", label: "Scaled to 0" };
+  if (!w.wanted) return { kind: "stopped", label: w.kind === "DaemonSet" ? "No matching nodes" : "Scaled to 0" };
   const label = `${w.ready}/${w.wanted} ready`;
   if (w.ready >= w.wanted) return { kind: "running", label };
   return { kind: w.ready ? "busy" : "failed", label };
 }
 
-/** Whether something wants a look: it failed, or fewer pods are ready than wanted. */
+/** Whether something wants a look: it failed, is not ready, or has been starting for too long. */
 function podTrouble(p: Pod): boolean {
   const s = podState(p);
-  return s.kind === "failed" || (p.status === "Running" && s.kind === "busy");
+  if (s.kind !== "busy") return s.kind === "failed";
+  if (p.status === "Running") return true;
+  return p.status !== "Terminating" && !(Date.now() - Date.parse(p.created ?? "") < START_MS);
 }
 
 function workloadTrouble(w: Workload, all: Workload[]): boolean {

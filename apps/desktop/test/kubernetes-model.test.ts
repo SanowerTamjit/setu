@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { KubeEvent, Pod, PodContainer, Workload } from "../src/ipc";
-import { ageText, containerText, defaultContainer, filterPods, filterWorkloads, groupWorkloads, podCounts, podFacts, podState, podsOf, sortEvents, startNamespace, workloadCounts, workloadFacts, workloadState } from "../src/kubernetes-model";
+import { ageText, containerText, defaultContainer, filterPods, filterWorkloads, groupWorkloads, listStatus, podCounts, podFacts, podState, podsOf, sortEvents, startNamespace, workloadCounts, workloadFacts, workloadState } from "../src/kubernetes-model";
 
 const T0 = "2026-12-23T10:00:00Z";
 const NOW = Date.parse("2026-12-23T13:05:00Z");
@@ -61,12 +61,37 @@ describe("pod states", () => {
   });
 });
 
+describe("pods that are stuck starting", () => {
+  const at = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+  it("are problems once they have had two minutes", () => {
+    for (const status of ["Pending", "ContainerCreating", "PodInitializing", "Init:0/1"]) {
+      expect(podCounts([pod({ status, ready: 0, created: at(10) })]).problem).toBe(1);
+      expect(podCounts([pod({ status, ready: 0, created: at(1) })]).problem).toBe(0);
+    }
+    expect(podCounts([pod({ status: "Terminating", ready: 0, created: at(10) })]).problem).toBe(0);
+  });
+});
+
+describe("what a list says when it shows no rows", () => {
+  const empty = { items: [], truncated: false, note: null };
+  it("never says there is nothing before an answer", () => {
+    expect(listStatus(null, undefined, null)).toEqual({ text: "Reading…", problem: false });
+  });
+  it("puts what is going on before an old problem, and a problem before the rows", () => {
+    const now = { text: "Opening prod…", problem: false };
+    expect(listStatus(now, "refused", empty)).toEqual(now);
+    expect(listStatus(null, "refused", empty)).toEqual({ text: "refused", problem: true });
+    expect(listStatus(null, undefined, empty)).toBeNull();
+  });
+});
+
 describe("workload states", () => {
   it("says how many are ready", () => {
     expect(workloadState(wl())).toEqual({ kind: "running", label: "3/3 ready" });
     expect(workloadState(wl({ ready: 2 }))).toEqual({ kind: "busy", label: "2/3 ready" });
     expect(workloadState(wl({ ready: 0 }))).toEqual({ kind: "failed", label: "0/3 ready" });
     expect(workloadState(wl({ wanted: 0, ready: 0 }))).toEqual({ kind: "stopped", label: "Scaled to 0" });
+    expect(workloadState(wl({ kind: "DaemonSet", wanted: 0, ready: 0 }))).toEqual({ kind: "stopped", label: "No matching nodes" });
   });
 
   it("reads jobs and cron jobs", () => {

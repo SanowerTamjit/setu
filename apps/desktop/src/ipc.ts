@@ -1157,8 +1157,12 @@ export const serverKubeWorkloads = (scope: KubeScope, namespace: string | null) 
 export const serverKubePods = (scope: KubeScope, namespace: string | null) => transport().call<KubeList<Pod>>("server_kube_pods", { ...scope, namespace });
 export const serverKubeEvents = (scope: KubeScope, namespace: string | null, object: string | null) =>
   transport().call<KubeList<KubeEvent>>("server_kube_events", { ...scope, namespace, object });
+/** One container's log lines. `note` says why the read stopped early, when it did. */
+export interface KubeLogs extends ServiceLogs {
+  note: string | null;
+}
 export const serverKubeLogs = (scope: KubeScope, namespace: string, pod: string, container: string, lines: number, previous: boolean) =>
-  transport().call<ServiceLogs>("server_kube_logs", { ...scope, namespace, pod, container, lines, previous });
+  transport().call<KubeLogs>("server_kube_logs", { ...scope, namespace, pod, container, lines, previous });
 
 export type ImageAction = "remove" | "prune-dangling";
 

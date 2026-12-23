@@ -28,6 +28,7 @@ import {
   filterWorkloads,
   groupWorkloads,
   listedWorkloads,
+  listStatus,
   podCounts,
   podFacts,
   podState,
@@ -39,6 +40,7 @@ import {
   workloadState,
   type KubeFilter,
   type KubeState,
+  type KubeStatus,
 } from "./kubernetes-model";
 import type { PaneContext } from "./server-panes";
 import { DEFAULT_LOG_LINES, LOG_LINES } from "./server-model";
@@ -88,7 +90,14 @@ export class KubernetesPane {
   private pod: string | null = null;
   private lines = DEFAULT_LOG_LINES;
   private readonly folded = new Set<string>();
+  /** What is going on, or why nothing could be read. Shown in place of the rows of every view. */
+  private status: KubeStatus | null = null;
+  /** The host's clusters or a cluster's namespaces are being read, so there is nothing to choose from yet. */
+  private opening = false;
+  /** The host and "Use sudo" the lists were read with. */
   private loadedFor = "";
+  /** "Use sudo" as it was then: root's kubeconfig can give the same name to another cluster, so details and logs must be read the same way. */
+  private sudo = false;
   /** Bumped on every host, context or namespace change and every reload, so a slow answer for an old one is dropped. */
   private gen = 0;
   /** Bumped on every log read, for the same reason. */
@@ -142,24 +151,32 @@ export class KubernetesPane {
   /** Reads the clusters this host knows, unless they are already here. */
   async load(force = false) {
     const host = this.ctx.host();
-    if (!host || (!force && this.loadedFor === host)) return;
+    const sudo = this.ctx.sudo();
+    const key = `${sudo ? "sudo" : "user"} ${host}`;
+    if (!host || (!force && this.loadedFor === key)) return;
     // Reading again keeps the cluster and namespace that are open.
-    const again = this.loadedFor === host ? this.context : null;
+    const again = this.loadedFor === key ? this.context : null;
     const namespace = this.namespace;
-    this.loadedFor = host;
+    this.loadedFor = key;
+    this.sudo = sudo;
     const gen = ++this.gen;
     this.forget();
     this.contexts = null;
-    this.list.replaceChildren(el("p", { className: "muted srv-loading" }, `Looking for kubectl on ${host}…`));
-    this.placeholder("");
+    this.opening = true;
+    this.contextPick.disabled = true;
+    this.renderNamespace();
+    this.say(`Looking for kubectl on ${host}…`);
     let found: KubeContexts;
     try {
-      found = await serverKubeContexts(host, this.ctx.sudo());
+      found = await serverKubeContexts(host, sudo);
     } catch (err) {
       if (gen !== this.gen) return;
       this.context = null;
+      this.namespace = null;
+      this.opening = false;
       this.renderContexts();
-      this.list.replaceChildren(el("p", { className: "srv-problem" }, errorText(err)));
+      this.renderNamespace();
+      this.say(errorText(err), true);
       return;
     }
     if (gen !== this.gen) return;
@@ -172,21 +189,25 @@ export class KubernetesPane {
       await this.openContext(open, open === again ? { namespace } : undefined);
       return;
     }
+    this.namespace = null;
+    this.opening = false;
     this.renderNamespace();
-    this.list.replaceChildren(el("p", { className: "muted srv-loading" }, found.contexts.length ? "Pick a cluster above." : "No clusters."));
-    if (!found.tool) this.placeholder(`${host} has neither kubectl nor k3s. Setu reads clusters with the kubectl already on the server; it installs nothing.`);
-    else if (!found.contexts.length)
-      this.placeholder(
-        found.skipped
-          ? "The kubeconfig on this server only has contexts whose names Setu cannot use (letters, digits and . _ : / @ - only)."
-          : `kubectl is on ${host}, but this user has no cluster set up (no kubeconfig in ~/.kube/config). If the cluster belongs to root, turn on Use sudo.`,
-      );
+    this.say(this.nothingOpen(host, found));
+  }
+
+  /** Why no cluster is open. */
+  private nothingOpen(host: string, found: KubeContexts): string {
+    if (!found.tool) return `${host} has neither kubectl nor k3s. Setu reads clusters with the kubectl already on the server; it installs nothing.`;
+    if (found.contexts.length) return "Pick a cluster above.";
+    if (found.skipped) return "The kubeconfig on this server only has contexts whose names Setu cannot use (letters, digits and . _ : / @ - only).";
+    return `kubectl is on ${host}, but this user has no cluster set up (no kubeconfig in ~/.kube/config). If the cluster belongs to root, turn on Use sudo.`;
   }
 
   /** Forgets everything (the host changed). */
   reset() {
     this.gen++;
     this.loadedFor = "";
+    this.opening = false;
     this.contexts = null;
     this.context = null;
     this.namespace = null;
@@ -199,8 +220,17 @@ export class KubernetesPane {
     this.forget();
     this.renderContexts();
     this.renderNamespace();
-    this.list.replaceChildren();
-    this.placeholder("");
+    this.say("");
+  }
+
+  /** Shows what is going on (or went wrong) in place of whatever was listed, in every view. */
+  private say(text: string, problem = false) {
+    this.status = { text, problem };
+    this.render();
+  }
+
+  private statusLine(s: KubeStatus): HTMLElement {
+    return el("p", { className: s.problem ? "srv-problem" : "muted srv-loading" }, s.text);
   }
 
   /** Drops what was read, but not what is chosen. */
@@ -215,7 +245,7 @@ export class KubernetesPane {
 
   private scope(): KubeScope | null {
     const tool = this.contexts?.tool;
-    return tool && this.context ? { host: this.ctx.host(), tool, context: this.context, sudo: this.ctx.sudo() } : null;
+    return tool && this.context ? { host: this.ctx.host(), tool, context: this.context, sudo: this.sudo } : null;
   }
 
   /** Opens a cluster: its namespaces first, then what is in the one to start with. */
@@ -229,11 +259,14 @@ export class KubernetesPane {
       this.folded.clear();
     }
     this.context = name;
+    // The last cluster's namespaces must not be offered for this one.
+    this.namespace = keep ? keep.namespace : chosen.namespace;
     this.namespaces = null;
+    this.opening = true;
     this.forget();
     this.renderContexts();
-    this.list.replaceChildren(el("p", { className: "muted srv-loading" }, `Opening ${name}…`));
-    this.placeholder("");
+    this.renderNamespace();
+    this.say(`Opening ${name}…`);
     const scope = this.scope();
     if (!scope) return;
     try {
@@ -243,11 +276,12 @@ export class KubernetesPane {
       this.namespaces = r.items.length ? r.items.map((n) => n.name) : null;
     } catch (err) {
       if (gen !== this.gen) return;
-      this.namespace = keep ? keep.namespace : chosen.namespace;
-      this.problems = { workloads: errorText(err), pods: errorText(err), events: errorText(err) };
-      this.render();
+      this.opening = false;
+      this.renderNamespace();
+      this.say(errorText(err), true);
       return;
     }
+    this.opening = false;
     this.namespace = keep ? keep.namespace : startNamespace(chosen, this.namespaces !== null);
     this.renderNamespace();
     await this.read();
@@ -260,10 +294,10 @@ export class KubernetesPane {
     const gen = ++this.gen;
     const namespace = this.namespace;
     this.forget();
-    if (this.view === "events") this.renderEvents();
-    else this.list.replaceChildren(el("p", { className: "muted srv-loading" }, `Reading ${namespace ?? "all namespaces"}…`));
+    this.say(`Reading ${namespace ?? "all namespaces"}…`);
     const [w, p] = await Promise.allSettled([serverKubeWorkloads(scope, namespace), serverKubePods(scope, namespace)]);
     if (gen !== this.gen) return;
+    this.status = null;
     if (w.status === "fulfilled") this.workloads = w.value;
     else this.problems.workloads = errorText(w.reason);
     if (p.status === "fulfilled") this.pods = p.value;
@@ -274,7 +308,8 @@ export class KubernetesPane {
 
   private async readEvents() {
     const scope = this.scope();
-    if (!scope || this.events || this.problems.events) return;
+    // While something else is being read, `read` asks for the events after it.
+    if (!scope || this.status || this.events || this.problems.events) return;
     const gen = this.gen;
     try {
       const r = await serverKubeEvents(scope, this.namespace, null);
@@ -295,7 +330,6 @@ export class KubernetesPane {
     }
     this.view = v;
     this.markViews();
-    if (!this.scope()) return;
     this.render();
     if (v === "events") void this.readEvents();
   }
@@ -328,6 +362,12 @@ export class KubernetesPane {
       this.pod = null;
       void this.read();
     };
+    if (this.opening) {
+      const wait = el("select", { className: "srv-select", disabled: true }, el("option", {}, "Reading…"));
+      wait.setAttribute("aria-label", "Namespace");
+      this.namespaceSlot.replaceChildren(wait);
+      return;
+    }
     if (this.namespaces || !this.context) {
       const names = this.namespaces ?? [];
       const listed = this.namespace !== null && !names.includes(this.namespace) ? [this.namespace, ...names] : names;
@@ -400,9 +440,9 @@ export class KubernetesPane {
       b.classList.toggle("srv-chip-failed", f === "problem" && counts.problem > 0);
       b.setAttribute("aria-pressed", String(f === this.filter));
     }
-    const problem = this.problems[this.view];
-    if (problem) {
-      this.list.replaceChildren(el("p", { className: "srv-problem" }, problem));
+    const status = listStatus(this.status, this.problems[this.view], pods ? this.pods : this.workloads);
+    if (status) {
+      this.list.replaceChildren(this.statusLine(status));
       return;
     }
     const where = this.namespace ?? "this cluster";
@@ -532,7 +572,7 @@ export class KubernetesPane {
     this.logGen++;
     const all = this.workloads?.items ?? [];
     const pods = filterPods(podsOf(w, this.pods?.items ?? [], all), "", "all");
-    const none = this.problems.pods ?? (w.wanted ? "No pods yet. The events may say why." : "No pods.");
+    const none = this.problems.pods ?? (this.pods?.truncated ? "None of its pods are in the part of the list Setu read. Pick its namespace to see them." : w.wanted ? "No pods yet. The events may say why." : "No pods.");
     this.detail.replaceChildren(
       this.heading(w.name, `${w.kind} in ${w.namespace}`, workloadState(w, all)),
       this.factList(workloadFacts(w)),
@@ -608,7 +648,7 @@ export class KubernetesPane {
       const r = await serverKubeLogs(scope, p.namespace, p.name, container, this.lines, previous);
       if (gen !== this.logGen) return;
       out.textContent = r.text.trim() ? r.text : "No log lines.";
-      ran.textContent = `${r.truncated ? "Older lines left out. " : ""}Ran: ${r.command}`;
+      ran.textContent = `${r.note ? `${r.note} ` : ""}${r.truncated ? "Older lines left out. " : ""}Ran: ${r.command}`;
       out.scrollTop = out.scrollHeight;
     } catch (err) {
       if (gen !== this.logGen) return;
@@ -641,16 +681,12 @@ export class KubernetesPane {
   }
 
   private renderEvents() {
-    const problem = this.problems.events;
-    if (problem) {
-      this.eventsCard.replaceChildren(el("p", { className: "srv-problem" }, problem));
+    const status = listStatus(this.status, this.problems.events, this.events);
+    if (status) {
+      this.eventsCard.replaceChildren(this.statusLine(status));
       return;
     }
-    if (!this.events) {
-      this.eventsCard.replaceChildren(el("p", { className: "muted srv-loading" }, "Reading events…"));
-      return;
-    }
-    const list = sortEvents(this.events.items);
+    const list = sortEvents(this.events?.items ?? []);
     this.eventsCard.replaceChildren(
       ...(list.length
         ? [el("div", { className: "srv-kube-events" }, ...list.map((e) => this.eventRow(e, true)))]
