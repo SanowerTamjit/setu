@@ -12,7 +12,7 @@ It aims to replace the toolbox most operators juggle every day (a terminal, an S
 
 > **Setu 0.2.2 is out**: it can now update itself, and it fixes two security advisories in a library Setu uses. Containers, host certificates and the Get started guide came with 0.2.0. [Download it](https://github.com/SanowerTamjit/setu/releases/latest) for macOS, Linux or Windows, and see [what's in it](CHANGELOG.md#022---2026-12-22).
 >
-> Setu is still pre-1.0: ready to try, not yet for production machines. All nine steps of Phase 2 (Public 1.0) are built, including the stable channel and in-app updates; signed builds and a first-launch guide come next. See [what's next](#whats-next).
+> Setu is still pre-1.0: ready to try, not yet for production machines. All nine steps of Phase 2 (Public 1.0) are built, including the stable channel, in-app updates and the Get started guide; 1.0 waits on signed builds for macOS and Windows. Phase 3 (containers and Kubernetes) is under way. See [what's next](#whats-next).
 
 ## Install
 
@@ -139,17 +139,17 @@ Setu is built in phases, each closing with a gate ([ROADMAP.md](ROADMAP.md) has 
 |---|---|---|
 | P1 | MVP: terminal, SSH, SFTP, vault, host list | Done |
 | **P2** | **Public 1.0** | **All 9 steps built; 1.0 waits on signed builds** |
-| P3 | Containers and Kubernetes, fleet workflows, databases, sync, cloud inventory | Steps 1-3 (containers, Kubernetes read-only) built; step 4 (Kubernetes changes) next |
-| P4 | Enterprise governance (separate edition) | Planned; the self-hosted web gateway is built in the Enterprise repository (off by default) |
+| P3 | Containers and Kubernetes, fleet workflows, databases, sync, cloud inventory | In progress: 3 of 9 steps built (containers in 0.2.0, read-only Kubernetes in the release after 0.2.2); step 4 (Kubernetes changes and port-forward) next |
+| P4 | Enterprise governance (separate edition) | Early access; the self-hosted web gateway is built in the Enterprise repository (off by default) |
 
 **Next, to reach 1.0:**
 
-- **Signed builds** on all three platforms (Apple notarization and Windows Authenticode), so the first-launch warnings go away.
+- **Signed builds** for macOS and Windows (Apple notarization and Windows Authenticode), so the first-launch warnings go away. Both wait on certificates.
 - Features graduating from beta to on-by-default once they have had some use.
 
 The 1.0 gate: a stable, signed release on macOS, Linux and Windows, with tunnels, monitoring and server management usable without reading the docs.
 
-**Phase 3** is [planned step by step](ROADMAP.md#phase-3-containers-kubernetes-and-reach): containers over SSH (Docker and Podman, with Compose groups, live stats, images and a container shell, built), Kubernetes through `kubectl` on a host you already reach (read-only is built; changes and port-forward are next), workflows with schedules, variables and fleet-wide dry runs, database access through a tunnel, self-hosted sync, cloud inventory and more connection types. Later, from the [module plan](docs/README.md#modules-and-phases): a fuller ops editor and Git panel, network-device and security-operations workspaces, and more role packs.
+**Phase 3** is under way, [step by step](ROADMAP.md#phase-3-containers-kubernetes-and-reach): containers over SSH (Docker and Podman, with Compose groups, live stats, images and a container shell, built), Kubernetes through `kubectl` on a host you already reach (read-only is built; changes and port-forward are next), workflows with schedules, variables and fleet-wide dry runs, database access through a tunnel, self-hosted sync, cloud inventory and more connection types. Later, from the [module plan](docs/README.md#modules-and-phases): a fuller ops editor and Git panel, network-device and security-operations workspaces, and more role packs.
 
 Ideas and requests for later features are welcome as issues; they are labelled with their phase.
 
