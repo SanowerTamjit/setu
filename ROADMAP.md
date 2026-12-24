@@ -7,8 +7,8 @@ Setu is built in five phases. Each phase closes with a **gate** that must pass b
 | P0 | Foundation | Repo, CI, community files, shell decision recorded |
 | P1 | MVP (done) | A new user connects to a real host, opens tabs and uploads a file in under 2 minutes, on macOS, Linux and Windows |
 | **P2** | **Public 1.0 (current: all nine steps built, 1.0 waits on signed builds)** | Stable releases, package format v1, tunnels, server management, basic monitoring, AI assistant (opt-in) |
-| **P3** | **Enterprise beta (planned, steps 1-3 built)** | Containers/Kubernetes, cloud, role workspaces, agents (levels 0–2) |
-| P4 | Enterprise GA | Governance features (Enterprise edition, separate repo) |
+| **P3** | **Containers, Kubernetes and reach (in progress: steps 1 to 3 of 9 built, step 4 next)** | Containers and Kubernetes usable day to day without the docs, one fleet-wide workflow with a dry run, every step also under Enterprise's rules |
+| P4 | Enterprise GA (early access now) | Governance features generally available (Enterprise edition, separate repo) |
 
 Setu is currently maintained part-time, so the dates are intentionally left out. Progress is tracked in pull requests and the milestone for each phase.
 
@@ -17,7 +17,7 @@ Setu is currently maintained part-time, so the dates are intentionally left out.
 - **Phase 1 (MVP) is done**, with more than its core scope (see [below](#also-delivered-in-p1)).
 - **Phase 2 (Public 1.0): all nine steps are built and on `master`.** [Setu 0.1.0](https://github.com/SanowerTamjit/setu/releases/tag/v0.1.0), the first versioned release, came out on 1 December 2026 with steps 1 to 8; step 9 (stable channel and auto-update) landed the day after. [Setu 0.2.0](https://github.com/SanowerTamjit/setu/releases/tag/v0.2.0) followed on 6 December 2026 with step 9, the Get started guide and Phase 3 steps 1 and 2 (containers); it could not update itself, because the update signing key was not set up. [Setu 0.2.2](https://github.com/SanowerTamjit/setu/releases/tag/v0.2.2) (22 December 2026) carries the key, so it and every later version can.
 - **What 1.0 still needs** is listed in [The road to 1.0](#the-road-to-10): signed builds for macOS and Windows.
-- **Phase 3 is planned** ([below](#phase-3-containers-kubernetes-and-reach)). Steps 1 and 2 are built: containers over SSH ([#74](https://github.com/SanowerTamjit/setu/pull/74)), then Compose groups, live stats, images and a shell inside a container ([#75](https://github.com/SanowerTamjit/setu/pull/75)-[#79](https://github.com/SanowerTamjit/setu/pull/79)). Step 3, Kubernetes read-only, is built too ([#102](https://github.com/SanowerTamjit/setu/pull/102)); step 4, Kubernetes changes and port-forward, is next.
+- **Phase 3 is in progress** ([below](#phase-3-containers-kubernetes-and-reach)): three of nine steps are built. Steps 1 and 2 are in Setu 0.2.0 and later: containers over SSH ([#74](https://github.com/SanowerTamjit/setu/pull/74)), then Compose groups, live stats, images and a shell inside a container ([#75](https://github.com/SanowerTamjit/setu/pull/75)-[#79](https://github.com/SanowerTamjit/setu/pull/79)). Step 3, Kubernetes read-only, is on `master` ([#102](https://github.com/SanowerTamjit/setu/pull/102)) and comes with the release after 0.2.2. **Step 4, Kubernetes changes and port-forward, is next.**
 - **SSH certificates and revoked keys** ([#81](https://github.com/SanowerTamjit/setu/pull/81)): login with an OpenSSH user certificate, host certificates from a `@cert-authority` line in `known_hosts`, and `@revoked` keys refused. The same PR adds a small UI transport layer and a web build check, the public groundwork for Setu Enterprise's self-hosted web gateway; the desktop app works as before.
 - **Web gateway**: the self-hosted web gateway for Setu Enterprise is now built, in the private Enterprise repository and off by default. This repository carries only its public groundwork: the transport layer, the web build, and a UI that writes no HTML strings, so it can be served under a strict Content-Security-Policy with Trusted Types. The desktop app is unchanged.
 
@@ -34,10 +34,10 @@ The same principles hold as in Phase 2:
 
 | # | Deliverable | Module | Status |
 | --- | --- | --- | --- |
-| 1 | **Containers over SSH**: a Containers tab in the Server view for Docker or Podman on a saved host: list, status, logs, start, stop and restart | 10 | **Built** ([#74](https://github.com/SanowerTamjit/setu/pull/74)). Beta flag `containers`; never reads a container's environment or command line |
-| 2 | Containers, more: Compose projects grouped together, live CPU and memory per container, a shell inside a container in a terminal tab, images with a careful clean-up | 10 | **Built** ([#75](https://github.com/SanowerTamjit/setu/pull/75), [#78](https://github.com/SanowerTamjit/setu/pull/78), [#79](https://github.com/SanowerTamjit/setu/pull/79)): Compose grouping, live CPU and memory, images with a careful clean-up, and a shell inside a container (experimental flag `containerShell`, off by default) ([design and threat model](docs/superpowers/specs/2026-12-03-containers-more-design.md)) |
-| 3 | **Kubernetes, read-only**: `kubectl` on a saved host (or a bastion) over SSH: namespaces, workloads, pods, logs and events, with no cluster credentials copied to this computer | 10 | **Built** ([#102](https://github.com/SanowerTamjit/setu/pull/102)). Beta flag `kubernetes`; never reads Secrets or a container's environment ([design and threat model](docs/superpowers/specs/2026-12-23-kubernetes-read-only-design.md)) |
-| 4 | Kubernetes changes: restart a rollout, scale, delete a pod, and a port-forward as a tunnel, each shown and asked first | 10, 5 | Planned |
+| 1 | **Containers over SSH**: a Containers tab in the Server view for Docker or Podman on a saved host: list, status, logs, start, stop and restart | 10 | **Built**, in 0.2.0 ([#74](https://github.com/SanowerTamjit/setu/pull/74)). Beta flag `containers`; never reads a container's environment or command line |
+| 2 | Containers, more: Compose projects grouped together, live CPU and memory per container, a shell inside a container in a terminal tab, images with a careful clean-up | 10 | **Built**, in 0.2.0 ([#75](https://github.com/SanowerTamjit/setu/pull/75), [#78](https://github.com/SanowerTamjit/setu/pull/78), [#79](https://github.com/SanowerTamjit/setu/pull/79)): Compose grouping, live CPU and memory, images with a careful clean-up, and a shell inside a container (experimental flag `containerShell`, off by default) ([design and threat model](docs/superpowers/specs/2026-12-03-containers-more-design.md)) |
+| 3 | **Kubernetes, read-only**: `kubectl` on a saved host (or a bastion) over SSH: namespaces, workloads, pods, logs and events, with no cluster credentials copied to this computer | 10 | **Built**, in the release after 0.2.2 ([#102](https://github.com/SanowerTamjit/setu/pull/102)). Beta flag `kubernetes`; never reads Secrets or a container's environment ([design and threat model](docs/superpowers/specs/2026-12-23-kubernetes-read-only-design.md)) |
+| 4 | Kubernetes changes: restart a rollout, scale, delete a pod, and a port-forward as a tunnel, each shown and asked first | 10, 5 | **Next** |
 | 5 | Workflows, grown up: schedules on this computer, variables, and fleet-wide runs with a dry run first | 9 | Planned |
 | 6 | Database access through a tunnel: connect to PostgreSQL or MySQL through a saved host, browse tables, read-only queries by default (a pack) | 12 | Planned |
 | 7 | Self-hosted sync: hosts, snippets and workflows encrypted on this computer and synced through a folder or Git remote you own; no Setu cloud | 14 | Planned |
@@ -66,7 +66,7 @@ Phase 2 turns the MVP into a 1.0 that people can run every day: the networking, 
 
 The P2 gate: a stable, signed 1.0 on macOS, Linux and Windows, with tunnels, monitoring and server management usable without reading the docs.
 
-### Also delivered in P2 so far
+### Also delivered in P2
 
 - A **project website** with downloads, a video tour, a try-it terminal and the full user and developer guides ([#63](https://github.com/SanowerTamjit/setu/pull/63)–[#68](https://github.com/SanowerTamjit/setu/pull/68)).
 - Versioned releases with installers, the `setu` CLI, `SHA256SUMS`, provenance attestations and an SBOM, next to the rolling nightly.
@@ -113,7 +113,7 @@ These are tagged P1 in the plan but are not required for the gate:
 ### Also delivered in P1
 
 - GPU-rendered terminal with ligatures, resumable transfer queue (pause, resume, retry), editing a remote file in a local editor, a remote permissions editor, and YubiKey/FIDO2 SSH keys.
-- Visual workflows (moved forward from module 9, automation): a canvas of steps that run commands on saved hosts in order or in parallel, with approvals, failure branches, a live run view and run history (`crates/setu-workflow`, `docs/user/workflows.md`). Scheduled runs, variables and fleet-wide jobs with dry-run stay in P2–P3.
+- Visual workflows (moved forward from module 9, automation): a canvas of steps that run commands on saved hosts in order or in parallel, with approvals, failure branches, a live run view and run history (`crates/setu-workflow`, `docs/user/workflows.md`). Scheduled runs, variables and fleet-wide jobs with a dry run are Phase 3, step 5.
 
 ### Explicitly not in P1
 
@@ -121,6 +121,6 @@ Tunnels GUI, RDP/VNC/serial/Mosh, monitoring, server management, sync, plugins/W
 
 ## Later phases
 
-Phase 3 is planned above. Phase 4 (Enterprise GA) covers the governance features of the Enterprise edition, in its own repository.
+Phase 4 (Enterprise GA) covers the governance features of the Enterprise edition, in its own repository. That edition ([free vs paid](EDITIONS.md)) is in early access today; Phase 4 is when it becomes generally available.
 
 See [docs/README.md](docs/README.md) for the full module list and phase tags. Each module lands in the phase shown there; requests for later-phase features are welcome as issues and will be labelled with their phase.
