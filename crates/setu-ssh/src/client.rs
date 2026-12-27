@@ -673,7 +673,7 @@ impl SshClient {
         O: FnMut(&[u8]) + Send + 'static,
         E: FnOnce(Option<u32>) + Send + 'static,
     {
-        let channel = self.handle.channel_open_session().await?;
+        let mut channel = self.handle.channel_open_session().await?;
         let _ = channel.set_env(false, "COLORTERM", "truecolor").await;
         channel
             .request_pty(
@@ -686,6 +686,20 @@ impl SshClient {
                 &[],
             )
             .await?;
+        // OpenSSH runs the command even when it refused the terminal, and one
+        // without a terminal is not hung up when the channel closes. So wait
+        // for the answer.
+        loop {
+            match channel.wait().await {
+                Some(russh::ChannelMsg::Success) => break,
+                Some(russh::ChannelMsg::Failure) => {
+                    let _ = channel.close().await;
+                    return Err(SshError::NoTerminal);
+                }
+                Some(russh::ChannelMsg::Close) | None => return Err(SshError::Closed),
+                Some(_) => {}
+            }
+        }
         channel.exec(true, command).await?;
         Ok(SshShell::start(channel, on_output, on_exit))
     }

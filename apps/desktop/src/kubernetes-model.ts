@@ -2,7 +2,7 @@
 // words, which pods belong to what, filtering, ages and the facts shown.
 // server-kubernetes.ts draws it.
 
-import type { KubeChange, KubeContext, KubeEvent, KubeList, Pod, PodContainer, Workload, WorkloadKind } from "./ipc";
+import type { KubeChange, KubeContext, KubeEvent, KubeList, KubeTarget, Pod, PodContainer, TunnelEntry, Workload, WorkloadKind } from "./ipc";
 import type { StateKind } from "./server-model";
 
 export type KubeFilter = "all" | "healthy" | "problem";
@@ -254,6 +254,17 @@ export function readReplicas(text: string, now: number): { to: number } | { erro
 /** The ports the running containers of these pods say they listen on. */
 export function forwardPorts(pods: Pod[]): number[] {
   return [...new Set(pods.flatMap((p) => p.containers.filter((c) => c.kind !== "init").flatMap((c) => c.ports)))];
+}
+
+const sameTarget = (a: KubeTarget | null | undefined, b: KubeTarget) =>
+  !!a && a.tool === b.tool && a.context === b.context && a.namespace === b.namespace && a.kind === b.kind && a.name === b.name && a.sudo === b.sudo;
+
+/** What the forward dialog starts from for a pod's port: the tunnel already saved for it, else a free port and a name. */
+export function forwardStart(tunnels: TunnelEntry[], host: string, target: KubeTarget, port: number): { saved?: TunnelEntry; port: number; name: string } {
+  const saved = tunnels.find((t) => t.host === host && t.targetPort === port && sameTarget(t.kube, target));
+  // A remote tunnel's port is on its server.
+  const used = tunnels.filter((t) => t.kind !== "remote" && t !== saved).map((t) => t.bindPort);
+  return { saved, port: saved?.bindPort ?? freeLocalPort(port, used), name: saved?.name ?? `${target.name} (${target.namespace})`.slice(0, 80) };
 }
 
 /** A port on this computer for a pod's port: the same, or from 8000 up for low ones (80 → 8080 → 8081), skipping the ones other tunnels use. */

@@ -140,11 +140,11 @@ This part is experimental and **off by default**. Turn on **Kubernetes changes a
 | **Delete pod** | Pod | `kubectl delete pod`, never forced. A pod that belongs to a workload is made again; Setu warns when a pod belongs to nothing and will be gone for good |
 | **Forward a port…** | Deployment, StatefulSet, pod | `kubectl port-forward`: opens a port of the pod on this computer |
 
-Every change shows the exact command, with the cluster and namespace in it, and runs only after you agree. Then the tab follows the workload until its pods are ready.
+Every change shows the exact command, with the cluster and namespace in it, and runs only after you agree. Then the tab reads the lists again a few times, so you can watch the pods change; press ↻ to go on watching.
 
 ![Scaling a Deployment: what will happen and the exact command](images/server-kubernetes-scale.png)
 
-If an autoscaler or a colleague changed the number of pods after you opened the tab, scaling is refused; press ↻ and look again. If a change takes too long to answer, Setu says it may still have gone through: read the workload again before you repeat it. What you may change is decided by your login to the cluster, and a refusal is shown as the cluster wrote it.
+If an autoscaler or a colleague changed the number of pods after you opened the tab, scaling is refused; press ↻ and look again. If the answer to a change never comes (the connection dropped, or the cluster took too long), Setu says it may still have gone through: read the workload again before you repeat it. What you may change is decided by your login to the cluster, and a refusal is shown as the cluster wrote it.
 
 **Forward a port…** suggests the ports the pod says it listens on and a free port on this computer.
 

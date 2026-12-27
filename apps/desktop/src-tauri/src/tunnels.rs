@@ -26,6 +26,7 @@ use setu_ssh::SshClient;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use tauri::async_runtime::JoinHandle;
 use tauri::State;
 use tokio::sync::watch;
 
@@ -40,6 +41,10 @@ const WATCH_EVERY: Duration = Duration::from_millis(500);
 /// when the pod refuses a connection, so one that keeps ending sooner must
 /// not start the pauses over.
 const STEADY: Duration = Duration::from_secs(10);
+
+/// How long a tunnel started again waits for its last run to let go of the
+/// port.
+const LET_GO: Duration = Duration::from_secs(5);
 
 /// Where a tunnel is in its life.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -89,6 +94,8 @@ impl TunnelStatus {
 struct Running {
     stop: watch::Sender<bool>,
     shared: Arc<Shared>,
+    /// The supervisor; none for a tunnel that could not even be started.
+    task: Option<JoinHandle<()>>,
 }
 
 #[derive(Default)]
@@ -125,6 +132,8 @@ impl Shared {
 pub struct Tunnels {
     store: Result<TunnelStore, String>,
     running: Mutex<HashMap<String, Running>>,
+    /// Stopped tunnels that may still hold their port.
+    ending: Mutex<HashMap<String, JoinHandle<()>>>,
     /// Serialises read-modify-write of the file.
     file: Mutex<()>,
 }
@@ -147,6 +156,7 @@ impl Tunnels {
         Tunnels {
             store,
             running: Mutex::new(HashMap::new()),
+            ending: Mutex::new(HashMap::new()),
             file: Mutex::new(()),
         }
     }
@@ -198,6 +208,9 @@ impl Tunnels {
     fn stop(&self, id: &str) {
         if let Some(running) = self.running.lock().ok().and_then(|mut r| r.remove(id)) {
             let _ = running.stop.send(true);
+            if let (Some(task), Ok(mut ending)) = (running.task, self.ending.lock()) {
+                ending.insert(id.to_string(), task);
+            }
         }
     }
 
@@ -236,9 +249,19 @@ impl Tunnels {
             shared: Arc::clone(&shared),
             stopped,
         };
-        tauri::async_runtime::spawn(supervisor.run());
+        // One that failed is still listed; one that was stopped may not have
+        // let go of its port yet.
+        self.stop(id);
+        let last = self.ending.lock().ok().and_then(|mut e| e.remove(id));
+        let task = tauri::async_runtime::spawn(async move {
+            if let Some(last) = last {
+                let _ = tokio::time::timeout(LET_GO, last).await;
+            }
+            supervisor.run().await;
+        });
+        let task = Some(task);
         let mut running = self.running.lock().map_err(|_| "tunnels lock poisoned")?;
-        if let Some(old) = running.insert(id.to_string(), Running { stop, shared }) {
+        if let Some(old) = running.insert(id.to_string(), Running { stop, shared, task }) {
             let _ = old.stop.send(true);
         }
         Ok(())
@@ -264,7 +287,8 @@ impl Tunnels {
         });
         let (stop, _) = watch::channel(true);
         if let Ok(mut running) = self.running.lock() {
-            running.insert(id.to_string(), Running { stop, shared });
+            let task = None;
+            running.insert(id.to_string(), Running { stop, shared, task });
         }
     }
 }
@@ -324,7 +348,17 @@ impl Supervisor {
             if *self.stopped.borrow() {
                 break;
             }
-            match self.connect_and_forward().await {
+            // Stop does not wait for a login or for kubectl: dropping what was
+            // begun closes its connection, which ends kubectl too.
+            let mut stopped = self.stopped.clone();
+            let attempt = tokio::select! {
+                attempt = self.connect_and_forward() => attempt,
+                _ = stopped.wait_for(|s| *s) => {
+                    self.audit(AuditOutcome::Failed, "stopped before it opened");
+                    break;
+                }
+            };
+            match attempt {
                 Ok(mut carrier) => {
                     ever_ran = true;
                     let started = Instant::now();
@@ -346,9 +380,8 @@ impl Supervisor {
                     // on the host is anybody's.
                     carrier.forwarding.stop().await;
                     if let Some(kubectl) = &carrier.kubectl {
-                        if matches!(ended, Ended::Dropped(_)) && !carrier.client.is_closed() {
-                            last_problem = Some(plain(&kubectl.why().message));
-                        }
+                        last_problem =
+                            (!carrier.client.is_closed()).then(|| plain(&kubectl.why().message));
                         kubectl.close();
                     }
                     let _ = carrier.client.disconnect().await;
@@ -872,6 +905,48 @@ mod tests {
         state.delete(&id).expect("delete");
         assert!(view(&state).tunnels.is_empty());
         assert!(state.delete(&id).is_err());
+    }
+
+    /// A saved tunnel to a server that takes the connection and says nothing.
+    fn to_a_silent_server(dir: &std::path::Path) -> (std::net::TcpListener, Hosts, Tunnels) {
+        let server = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+        let mut host = Host::new("db-01", "127.0.0.1");
+        host.port = server.local_addr().expect("addr").port();
+        host.user = Some("nobody".into());
+        let mut inv = setu_hosts::Inventory::default();
+        inv.upsert(host, None).expect("add");
+        let store = setu_hosts::HostStore::in_dir(dir);
+        store.save(&inv).expect("save");
+        (server, Hosts::with_store(store), tunnels(dir))
+    }
+
+    #[test]
+    fn stop_ends_a_tunnel_that_is_still_connecting() {
+        use std::io::Read;
+        let dir = tempfile::tempdir().expect("tempdir");
+        let (server, hosts, state) = to_a_silent_server(dir.path());
+        let vault = vault(dir.path());
+        let id = save(&state, &hosts, input("Postgres", 5433)).expect("save");
+        let start = || {
+            state
+                .start(&id, &hosts, &vault, &Extensions::default())
+                .expect("start")
+        };
+        start();
+        let (mut first, _) = server.accept().expect("accept");
+        state.stop(&id);
+        // Its connection is closed at once, not when the login times out.
+        first
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .expect("timeout");
+        let mut said = Vec::new();
+        first.read_to_end(&mut said).expect("still connected");
+        // And it can be started again.
+        start();
+        server.accept().expect("accept again");
+        assert!(state.is_live(&id));
+        state.stop(&id);
+        assert!(!state.is_live(&id));
     }
 
     #[test]

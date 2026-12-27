@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { KubeEvent, Pod, PodContainer, Workload } from "../src/ipc";
-import { ageText, changeConfirm, containerText, defaultContainer, filterPods, filterWorkloads, forwardPorts, freeLocalPort, groupWorkloads, listStatus, podCounts, podFacts, podState, podsOf, readReplicas, sortEvents, startNamespace, workloadActions, workloadCounts, workloadFacts, workloadState } from "../src/kubernetes-model";
+import type { KubeEvent, KubeTarget, Pod, PodContainer, TunnelEntry, Workload } from "../src/ipc";
+import { ageText, changeConfirm, containerText, defaultContainer, filterPods, filterWorkloads, forwardPorts, forwardStart, freeLocalPort, groupWorkloads, listStatus, podCounts, podFacts, podState, podsOf, readReplicas, sortEvents, startNamespace, workloadActions, workloadCounts, workloadFacts, workloadState } from "../src/kubernetes-model";
 
 const T0 = "2026-12-23T10:00:00Z";
 const NOW = Date.parse("2026-12-23T13:05:00Z");
@@ -249,5 +249,23 @@ describe("changes", () => {
     expect(freeLocalPort(80, [])).toBe(8080);
     expect(freeLocalPort(80, [8080, 8081])).toBe(8082);
     expect(freeLocalPort(65535, [65535])).toBe(1024);
+  });
+
+  it("starts a forward from the tunnel saved for that port", () => {
+    const web: KubeTarget = { tool: "kubectl", context: "prod", namespace: "shop", kind: "Deployment", name: "web", sudo: false };
+    const entry = (id: string, bindPort: number, targetPort: number, over: Partial<TunnelEntry> = {}) =>
+      ({ id, name: id, host: "bastion", kind: "kubernetes", bindAddress: "127.0.0.1", bindPort, targetPort, kube: web, ...over }) as TunnelEntry;
+    const saved = [entry("mine", 9000, 80), entry("db", 5432, 5432, { kind: "local", kube: null }), entry("far", 8443, 1, { kind: "remote", kube: null })];
+    const at80 = forwardStart(saved, "bastion", web, 80);
+    expect([at80.saved?.id, at80.port, at80.name]).toEqual(["mine", 9000, "mine"]);
+    // Another port of the same workload is a tunnel of its own, beside the first.
+    expect(forwardStart([entry("mine", 8080, 80)], "bastion", web, 8080)).toEqual({ saved: undefined, port: 8081, name: "web (shop)" });
+    expect(forwardStart(saved, "bastion", web, 5432).port).toBe(5433);
+    // A remote tunnel listens on the server.
+    expect(forwardStart(saved, "bastion", web, 8443).port).toBe(8443);
+    // The same name through another host, cluster or login is not the same.
+    expect(forwardStart(saved, "other", web, 80).saved).toBeUndefined();
+    expect(forwardStart(saved, "bastion", { ...web, sudo: true }, 80).saved).toBeUndefined();
+    expect(forwardStart(saved, "bastion", { ...web, context: "test" }, 80).saved).toBeUndefined();
   });
 });

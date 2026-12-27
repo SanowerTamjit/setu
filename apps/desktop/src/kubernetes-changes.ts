@@ -4,8 +4,8 @@
 // everything again (src-tauri/src/kubernetes.rs).
 
 import { el, errorText, field, modal } from "./dom";
-import { serverKubeForwardCommand, tunnelSave, tunnelStart, tunnelsList, type KubeTarget, type Workload } from "./ipc";
-import { freeLocalPort, readReplicas } from "./kubernetes-model";
+import { serverKubeForwardCommand, tunnelSave, tunnelStart, tunnelStop, tunnelsList, type KubeTarget, type TunnelEntry, type Workload } from "./ipc";
+import { forwardStart, readReplicas } from "./kubernetes-model";
 import { LOOPBACK, parsePort } from "./tunnel-form";
 
 /** Asks for a number of pods; null when cancelled. */
@@ -41,16 +41,13 @@ export function askReplicas(w: Workload): Promise<number | null> {
   });
 }
 
-const sameTarget = (a: KubeTarget | null | undefined, b: KubeTarget) =>
-  !!a && a.tool === b.tool && a.context === b.context && a.namespace === b.namespace && a.kind === b.kind && a.name === b.name && a.sudo === b.sudo;
-
 /** Asks which port to forward, shows the exact command, saves the tunnel and starts it. Resolves with its id, or null when cancelled. */
 export function openForwardDialog(host: string, target: KubeTarget, ports: number[]): Promise<string | null> {
   return new Promise((resolve) => {
     let result: string | null = null;
-    /** Ports other saved tunnels listen on. */
-    let used: number[] = [];
+    let tunnels: TunnelEntry[] = [];
     let typedLocal = false;
+    let typedName = false;
     const podPort = el("input", { value: ports.length ? String(ports[0]) : "", placeholder: "8080", inputMode: "numeric", autocomplete: "off" });
     const localPort = el("input", { placeholder: "8080", inputMode: "numeric", autocomplete: "off" });
     const name = el("input", { value: `${target.name} (${target.namespace})`.slice(0, 80), autocomplete: "off", spellcheck: false });
@@ -89,7 +86,11 @@ export function openForwardDialog(host: string, target: KubeTarget, ports: numbe
     let asked = 0;
     const sync = async () => {
       const port = parsePort(podPort.value);
-      if (port !== null && !typedLocal) localPort.value = String(freeLocalPort(port, used));
+      if (port !== null) {
+        const from = forwardStart(tunnels, host, target, port);
+        if (!typedLocal) localPort.value = String(from.port);
+        if (!typedName) name.value = from.name;
+      }
       const n = ++asked;
       start.disabled = true;
       if (port === null) {
@@ -108,11 +109,11 @@ export function openForwardDialog(host: string, target: KubeTarget, ports: numbe
     };
     podPort.oninput = () => void sync();
     localPort.oninput = () => (typedLocal = true);
+    name.oninput = () => (typedName = true);
     void sync();
     void tunnelsList().then(
       (r) => {
-        // The one this would replace may keep its port.
-        used = r.tunnels.filter((t) => t.kind !== "remote" && !(t.host === host && sameTarget(t.kube, target))).map((t) => t.bindPort);
+        tunnels = r.tunnels;
         void sync();
       },
       () => {},
@@ -128,7 +129,7 @@ export function openForwardDialog(host: string, target: KubeTarget, ports: numbe
       start.disabled = true;
       try {
         // Forwarding the same port again uses the tunnel that is saved for it.
-        const saved = (await tunnelsList()).tunnels.find((t) => t.host === host && t.targetPort === port && sameTarget(t.kube, target));
+        const { saved } = forwardStart((await tunnelsList()).tunnels, host, target, port);
         const id = await tunnelSave({
           id: saved?.id ?? "",
           name: name.value.trim(),
@@ -140,6 +141,8 @@ export function openForwardDialog(host: string, target: KubeTarget, ports: numbe
           autoStart: saved?.autoStart ?? false,
           kube: target,
         });
+        // One that runs keeps its old port until it is started again.
+        if (saved && saved.bindPort !== local) await tunnelStop(id);
         await tunnelStart(id);
         result = id;
         close();

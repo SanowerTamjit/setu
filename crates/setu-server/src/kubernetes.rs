@@ -438,6 +438,8 @@ pub fn change_result(
     let ok = code == Some(0);
     let hint = if ok {
         None
+    } else if no_answer(&output, code) {
+        Some("The answer never came. The change may still have gone through: read again before you try once more.".into())
     } else if output.contains("Expected replicas to be ") {
         Some("The number of pods changed since it was read (an autoscaler, or somebody else). Nothing was scaled: read again and start from the new number.".into())
     } else if is_forbidden(&output) {
@@ -462,6 +464,26 @@ pub fn change_result(
     }
 }
 
+/// Whether a failed change may have been made all the same: the connection
+/// to the server, or kubectl's to the cluster, ended before the answer.
+pub fn may_have_happened(r: &ActionResult) -> bool {
+    !r.ok && no_answer(&r.output, r.code)
+}
+
+fn no_answer(output: &str, code: Option<u32>) -> bool {
+    let lower = output.to_ascii_lowercase();
+    code.is_none()
+        || [
+            "(timeout)",
+            "client.timeout exceeded",
+            "deadline exceeded",
+            "unexpected eof",
+            "connection reset",
+        ]
+        .iter()
+        .any(|w| lower.contains(w))
+}
+
 /// Why a port-forward ended or did not start.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ForwardProblem {
@@ -484,7 +506,10 @@ pub fn forward_problem(output: &str, port: u16, use_sudo: bool) -> ForwardProble
             "The connection to the pod was lost: it stopped or was replaced".into()
         });
     }
-    if lower.contains("timed out waiting") || lower.contains("pod is not running") {
+    if lower.contains("pod is not running") {
+        return temporary("The pod is not running".into());
+    }
+    if lower.contains("timed out waiting") {
         return temporary("No pod of it was running within 20 seconds".into());
     }
     if is_forbidden(output) {
@@ -498,18 +523,20 @@ pub fn forward_problem(output: &str, port: u16, use_sudo: bool) -> ForwardProble
         .filter(|l| !is_noise(l) && !l.starts_with("Forwarding from "))
         .collect::<Vec<_>>()
         .join(" ");
-    let message = explain(output, use_sudo).unwrap_or_else(|| {
+    let known = explain(output, use_sudo);
+    // Only what is known to need somebody lasts: a cluster that restarts says
+    // many things, and the tunnel gives up by itself in the end.
+    let lasting = known
+        .as_ref()
+        .is_some_and(|m| !m.contains("could not reach the cluster"));
+    let message = known.unwrap_or_else(|| {
         if said.trim().is_empty() {
             "kubectl port-forward ended without saying why".into()
         } else {
             format!("kubectl port-forward ended: {}", field(&said, 300))
         }
     });
-    let unreachable = message.contains("could not reach the cluster");
-    ForwardProblem {
-        lasting: !unreachable && !said.trim().is_empty(),
-        message,
-    }
+    ForwardProblem { message, lasting }
 }
 
 /// The command without the environment prefix and `2>&1`: what the command
@@ -2107,9 +2134,53 @@ W\tSecret\tshop\tnope\t{T}\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n"
             "{}",
             down.message
         );
+        // The API server restarting says many things; none of them lasts.
+        for busy in [
+            "Error from server (ServiceUnavailable): the server is currently unable to handle the request",
+            "Error from server (InternalError): an error on the server",
+            "error: \u{1b}[33;1mWarning:\u{1b}[0m something new",
+        ] {
+            assert!(!p(&format!("{busy}\r\n")).lasting, "{busy}");
+        }
+        let asleep = p(
+            "error: unable to forward port because pod is not running. Current status=Pending\r\n",
+        );
+        assert!(
+            asleep.message.contains("is not running") && !asleep.lasting,
+            "{}",
+            asleep.message
+        );
         // Dropped without a word, and escapes in an unknown error.
         assert!(!p("").lasting && !p("").message.is_empty());
         assert!(!p("error: \u{1b}[31modd\r\n").message.contains('\u{1b}'));
+    }
+
+    #[test]
+    fn a_change_without_a_clear_answer_says_it_may_have_happened() {
+        let r = |out: &str, code| change_result("kubectl x", out, code, false);
+        let cut = r("", None);
+        assert!(!cut.ok && may_have_happened(&cut));
+        let hint = cut.hint.unwrap_or_default();
+        assert!(hint.contains("may still have gone through"), "{hint}");
+        for late in [
+            "Error from server (Timeout): the server was unable to return a response in the time allotted",
+            "Unable to connect to the server: net/http: request canceled (Client.Timeout exceeded while awaiting headers)",
+            "Error: context deadline exceeded",
+            "Unable to connect to the server: unexpected EOF",
+        ] {
+            let late = r(late, Some(1));
+            assert!(may_have_happened(&late), "{}", late.output);
+            assert!(late.hint.unwrap_or_default().contains("may still have"));
+        }
+        assert!(!may_have_happened(&r(
+            "deployment.apps/web restarted",
+            Some(0)
+        )));
+        assert!(!may_have_happened(&r("error: no", Some(1))));
+        assert!(!may_have_happened(&r(
+            "The connection to the server 10.0.0.1:6443 was refused",
+            Some(1)
+        )));
     }
 
     #[test]

@@ -766,10 +766,11 @@ export class KubernetesPane {
     let drawn = "";
     const draw = (t: TunnelEntry) => {
       const { phase, message } = t.status;
-      const text = JSON.stringify([phase, message]);
+      const text = JSON.stringify([phase, message, t.status.listening]);
       if (text === drawn) return;
       drawn = text;
-      const address = `localhost:${t.bindPort}`;
+      // Where it listens now: a port changed since then applies at the next start.
+      const address = `localhost:${t.status.listening?.split(":").pop() ?? t.bindPort}`;
       const button = (label: string, run: () => void) => {
         const b = el("button", { type: "button", className: "srv-action" }, label);
         b.onclick = run;
@@ -796,12 +797,16 @@ export class KubernetesPane {
     };
     const look = async () => {
       const mine = this.forwardTimer;
-      const t = await tunnelsList().then((r) => r.tunnels.find((x) => x.id === id), () => undefined);
+      const again = (ms: number) => (this.forwardTimer = window.setTimeout(() => void look(), ms));
+      if (!this.root.isConnected || document.visibilityState !== "visible") return void again(FORWARD_MS);
+      const list = await tunnelsList().catch(() => null);
       // Put away, or replaced by something newer, while it was asked.
       if (mine !== this.forwardTimer) return;
-      if (!t) return this.showOutcome();
-      draw(t);
-      if (t.status.phase !== "stopped" && t.status.phase !== "failed") this.forwardTimer = window.setTimeout(() => void look(), FORWARD_MS);
+      const t = list?.tunnels.find((x) => x.id === id);
+      if (list && !list.problem && !t) return this.showOutcome();
+      if (t) draw(t);
+      // It can be started again from the Tunnels view.
+      again(t?.status.phase === "stopped" || t?.status.phase === "failed" ? FORWARD_MS * 3 : FORWARD_MS);
     };
     this.showOutcome(el("p", { className: "muted" }, "Starting the port-forward…"));
     this.forwardTimer = window.setTimeout(() => void look(), 200);

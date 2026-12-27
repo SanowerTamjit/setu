@@ -481,6 +481,35 @@ async fn one_command_runs_in_a_pty_and_ends_the_session() {
     assert_eq!(code, Some(3));
 }
 
+/// A command that needs its terminal (kubectl port-forward only ends with
+/// one) must not run without it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_command_does_not_run_when_the_server_refuses_a_terminal() {
+    let sshd = sshd_or_skip!();
+    sshd.trust().await;
+    let keys = sshd.dir.path().join("authorized_keys");
+    let line = std::fs::read_to_string(sshd.dir.path().join("user_key.pub")).expect("pub");
+    std::fs::write(&keys, format!("no-pty {line}")).expect("authorized_keys");
+    let ran = sshd.dir.path().join("ran");
+    let client = connect(&sshd.opts()).await.expect("connect");
+    let refused = client
+        .open_exec_pty(
+            &format!("touch '{}'", ran.display()),
+            ShellSize { cols: 90, rows: 25 },
+            |_| {},
+            |_| {},
+        )
+        .await;
+    assert!(
+        matches!(refused, Err(SshError::NoTerminal)),
+        "not refused: {refused:?}"
+    );
+    // The session goes on, and the command never started.
+    let (_, code) = client.exec("sleep 0.3").await.expect("exec");
+    assert_eq!(code, Some(0));
+    assert!(!ran.exists());
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn proxy_jump_through_a_bastion() {
     let sshd = sshd_or_skip!();

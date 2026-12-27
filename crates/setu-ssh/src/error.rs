@@ -81,6 +81,11 @@ pub enum SshError {
     #[error("{0}")]
     Tunnel(String),
 
+    /// The server gave no terminal (`PermitTTY no`, or a `no-pty` key), so the
+    /// command that needs one was not started.
+    #[error("this server does not allow a terminal for this login")]
+    NoTerminal,
+
     #[error("the transfer was cancelled")]
     Cancelled,
 }

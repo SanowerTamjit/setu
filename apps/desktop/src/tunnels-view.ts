@@ -246,7 +246,8 @@ function openTunnelDialog(existing: TunnelEntry | null, hosts: Host[]): Promise<
     if (kube) kind.append(el("option", { value: "kubernetes" }, KIND_LABEL.kubernetes));
     kind.value = f.kind;
     kind.disabled = !!kube;
-    host.disabled = !!kube;
+    // The cluster is known by its name on that server, so the host stays too, unless it was renamed or removed.
+    host.disabled = !!kube && hosts.some((h) => h.name === f.host);
     const kindHelp = el("small", { className: "muted" });
     const bindPort = el("input", { value: f.bindPort, placeholder: "5433", inputMode: "numeric", autocomplete: "off" });
     const bindField = field("Listen on port", bindPort);

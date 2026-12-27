@@ -266,11 +266,11 @@ async fn change(
 ) -> Result<ActionResult, String> {
     allowed(extensions, &host.name, command)?;
     let answer = run.await;
-    let unsure = matches!(&answer, Err(e) if *e == too_slow(&host.name));
+    let silent = matches!(&answer, Err(e) if *e == too_slow(&host.name));
     let result = answer
         .map(|(out, code)| kube::change_result(command, &out, code, sudo))
         .map_err(|e| {
-            if unsure {
+            if silent {
                 format!(
                     "The cluster did not answer kubectl on {} within {} seconds. The change may still have gone through: read again before you try once more.",
                     host.name,
@@ -281,7 +281,7 @@ async fn change(
             }
         });
     let mut detail = kube::shown(command);
-    if unsure {
+    if silent || result.as_ref().is_ok_and(kube::may_have_happened) {
         detail.push_str(" (no answer: it may still have gone through)");
     }
     extensions.audit(AuditEvent {
@@ -510,6 +510,12 @@ mod tests {
             .await
             .expect_err("silent");
         assert!(e.contains("may still have gone through"), "{e}");
+        // The connection dropped before the exit code came.
+        let cut = async { Ok((String::new(), None)) };
+        let r = change(&host, &ext, &restart(), false, cut)
+            .await
+            .expect("cut");
+        assert!(!r.ok);
         let trail = trail.0.lock().expect("lock");
         let said: Vec<_> = trail
             .iter()
@@ -522,6 +528,11 @@ mod tests {
             [
                 ("server.change", AuditOutcome::Succeeded, command),
                 ("server.change", AuditOutcome::Failed, command),
+                (
+                    "server.change",
+                    AuditOutcome::Failed,
+                    format!("{command} (no answer: it may still have gone through)").as_str()
+                ),
                 (
                     "server.change",
                     AuditOutcome::Failed,

@@ -57,6 +57,7 @@ Start one with **Forward a port…** in the [Kubernetes tab](server-management.m
 
 - It always listens on `127.0.0.1`; it cannot be opened to your network.
 - `kubectl` ends when its pod goes away, for example after a restart, and when the pod refuses a connection. Setu then stops listening, shows **Reconnecting…** with the reason, and starts `kubectl` again, which picks a pod that runs.
+- The server must allow a terminal for your login (OpenSSH does unless `PermitTTY no` or a `no-pty` key says otherwise). Without one `kubectl` would keep running after the tunnel stops, so Setu does not start it.
 - *Nothing in the pod listens on port …* means the port is wrong: edit the tunnel.
 - Turning the feature off hides the buttons in the Kubernetes tab. Forwards you saved stay here and still start; delete the ones you do not want.
 

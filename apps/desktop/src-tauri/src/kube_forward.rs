@@ -8,7 +8,7 @@
 
 use crate::server::READ_TIMEOUT;
 use setu_server::kubernetes::{forward_problem, forwarded_port, ForwardProblem};
-use setu_ssh::{ShellSize, SshClient, SshShell};
+use setu_ssh::{ShellSize, SshClient, SshError, SshShell};
 use std::sync::{Arc, Mutex};
 use tokio::sync::watch;
 
@@ -40,15 +40,20 @@ pub(crate) struct KubeForward {
     sudo: bool,
 }
 
-/// Adds what arrived, keeping the newest `MAX_OUTPUT` bytes or so.
+/// Stands where output was cut, so that the rest of that line is not taken
+/// for a whole one.
+const CUT: char = '…';
+
+/// Adds what arrived, keeping the newest `MAX_OUTPUT` bytes.
 fn keep(output: &mut String, bytes: &[u8]) {
     output.push_str(&String::from_utf8_lossy(bytes));
     if output.len() > MAX_OUTPUT {
-        let mut cut = output.len() - MAX_OUTPUT;
+        let mut cut = output.len() - MAX_OUTPUT + CUT.len_utf8();
         while !output.is_char_boundary(cut) {
             cut += 1;
         }
         output.drain(..cut);
+        output.insert(0, CUT);
     }
 }
 
@@ -82,9 +87,15 @@ impl KubeForward {
                 },
             )
             .await
-            .map_err(|e| ForwardProblem {
-                message: e.to_string(),
-                lasting: false,
+            .map_err(|e| match e {
+                SshError::NoTerminal => ForwardProblem {
+                    message: "This server does not allow a terminal for this login (PermitTTY or no-pty), and without one kubectl would keep running after the tunnel stops.".into(),
+                    lasting: true,
+                },
+                e => ForwardProblem {
+                    message: e.to_string(),
+                    lasting: false,
+                },
             })?;
         let answered = tokio::time::timeout(READ_TIMEOUT, async {
             stage
@@ -153,5 +164,19 @@ mod tests {
         keep(&mut out, b"error: lost connection to pod\r\n");
         assert!(out.len() <= MAX_OUTPUT);
         assert!(out.ends_with("lost connection to pod\r\n"));
+    }
+
+    #[test]
+    fn a_line_cut_in_the_middle_is_not_read_as_a_whole_one() {
+        let forged = "Forwarding from 127.0.0.1:22 -> 80\r\n";
+        // Padding of every length around the limit, so that the cut falls on
+        // the first letter of the forged line in one of them.
+        for extra in 0..forged.len() + 8 {
+            let mut out = String::new();
+            keep(&mut out, format!("Warning: {forged}").as_bytes());
+            let rest = MAX_OUTPUT - forged.len() - 4 + extra;
+            keep(&mut out, "x".repeat(rest).as_bytes());
+            assert_eq!(forwarded_port(&out, 80), None, "{extra}");
+        }
     }
 }
