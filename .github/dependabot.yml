@@ -26,3 +26,8 @@ updates:
     groups:
       npm-minor:
         update-types: [minor, patch]
+    ignore:
+      # Must stay on the tauri crate's MAJOR.MINOR (scripts/release/tauri_versions.sh):
+      # move it by hand together with the crate.
+      - dependency-name: "@tauri-apps/api"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]

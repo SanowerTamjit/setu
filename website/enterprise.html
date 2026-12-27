@@ -115,7 +115,7 @@
           <div class="card reveal">
             <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/><path d="M9 15l2 2 4-4"/></svg></div>
             <h3>Signed command policy</h3>
-            <p>Allow and deny rules signed by an admin key, checked before workflow steps and multi-host commands. A policy with a bad signature is refused.</p>
+            <p>Allow and deny rules signed by an admin key, checked before workflow steps, multi-host commands, server management changes and everything Setu does in a Kubernetes cluster. A policy with a bad signature is refused.</p>
           </div>
           <div class="card reveal">
             <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></div>
@@ -198,7 +198,7 @@
             <thead><tr><th scope="col">Feature</th><th scope="col">Community</th><th scope="col">Enterprise</th></tr></thead>
             <tbody>
               <tr><td>Terminal, SSH, SFTP, tunnels, network tools</td><td class="y">✓</td><td class="y">✓</td></tr>
-              <tr><td>Hosts, vault, monitoring, server management, containers, images and read-only Kubernetes</td><td class="y">✓</td><td class="y">✓</td></tr>
+              <tr><td>Hosts, vault, monitoring, server management, containers, images and Kubernetes (changes and port-forward off by default)</td><td class="y">✓</td><td class="y">✓</td></tr>
               <tr><td>Workflows, packs, CLI, opt-in assistant</td><td class="y">✓</td><td class="y">✓</td></tr>
               <tr><td>Single sign-on and SCIM provisioning</td><td class="n">–</td><td class="y">✓</td></tr>
               <tr><td>Access rules and just-in-time access</td><td class="n">–</td><td class="y">✓</td></tr>
