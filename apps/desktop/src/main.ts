@@ -438,7 +438,7 @@ const monitorEl = document.getElementById("monitor")!;
 const monitor = new MonitorView(monitorEl, { hosts: () => hostsPanel.hosts, showHosts: () => showView("hosts"), autostart: isMainWindow && enabled("monitoring") });
 
 const serverEl = document.getElementById("server")!;
-const server = new ServerView(serverEl, { hosts: () => hostsPanel.hosts, showHosts: () => showView("hosts"), openContainerShell: containerShellTab });
+const server = new ServerView(serverEl, { hosts: () => hostsPanel.hosts, showHosts: () => showView("hosts"), openContainerShell: containerShellTab, showTunnels: () => showView("tunnels") });
 
 const problemsEl = document.getElementById("problems")!;
 const problems = new ProblemsView(problemsEl, {

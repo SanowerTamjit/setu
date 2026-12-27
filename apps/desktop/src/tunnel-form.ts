@@ -2,7 +2,7 @@
 // and the words shown for each tunnel. Kept apart so they can be tested in
 // Node (test/tunnel-form.test.ts). Rust checks everything again on save.
 
-import type { Tunnel, TunnelEntry, TunnelKind, TunnelStatus } from "./ipc";
+import type { KubeTarget, Tunnel, TunnelEntry, TunnelKind, TunnelStatus } from "./ipc";
 
 export const LOOPBACK = "127.0.0.1";
 export const EVERYWHERE = "0.0.0.0";
@@ -11,12 +11,14 @@ export const KIND_LABEL: Record<TunnelKind, string> = {
   local: "Local",
   remote: "Remote",
   dynamic: "SOCKS proxy",
+  kubernetes: "Kubernetes",
 };
 
 export const KIND_HELP: Record<TunnelKind, string> = {
   local: "A port on this computer reaches a host and port the server can reach (ssh -L). For databases and admin pages that only listen inside the network.",
   remote: "A port on the server reaches a host and port this computer can reach (ssh -R). For showing a local dev server to the server.",
   dynamic: "A SOCKS5 proxy on this computer (ssh -D). Point a browser or app at it and its traffic leaves from the server.",
+  kubernetes: "A port on this computer reaches a port of a pod, through kubectl port-forward on the server. Made from Server → Kubernetes.",
 };
 
 /** What the person typed, as strings, straight from the inputs. */
@@ -31,6 +33,8 @@ export interface TunnelForm {
   targetHost: string;
   targetPort: string;
   autoStart: boolean;
+  /** Where a Kubernetes tunnel goes; it cannot be changed here. */
+  kube?: KubeTarget | null;
 }
 
 export function parsePort(text: string): number | null {
@@ -54,10 +58,16 @@ export function readForm(f: TunnelForm): { tunnel: Tunnel } | { error: string } 
     name,
     host: f.host,
     kind: f.kind,
-    bindAddress: f.shared ? EVERYWHERE : LOOPBACK,
+    // A tunnel into a cluster is for this computer only.
+    bindAddress: f.shared && f.kind !== "kubernetes" ? EVERYWHERE : LOOPBACK,
     bindPort,
     autoStart: f.autoStart,
   };
+  if (f.kind === "kubernetes") {
+    const targetPort = parsePort(f.targetPort);
+    if (targetPort === null) return { error: "The pod's port must be a number from 1 to 65535." };
+    return { tunnel: { ...tunnel, targetPort, kube: f.kube } };
+  }
   if (f.kind !== "dynamic") {
     const targetHost = f.targetHost.trim();
     if (!HOST_RE.test(targetHost) || targetHost.startsWith("-"))
@@ -84,6 +94,7 @@ export function formFor(t: Tunnel | null, host: string): TunnelForm {
     targetHost: t.targetHost ?? "",
     targetPort: t.targetPort ? String(t.targetPort) : "",
     autoStart: t.autoStart,
+    ...(t.kube ? { kube: t.kube } : {}),
   };
 }
 
@@ -101,6 +112,8 @@ export function usage(t: Tunnel): string {
       return `Connect to ${here}:${t.bindPort} to reach ${target} through ${t.host}.`;
     case "remote":
       return `On ${t.host}, connections to port ${t.bindPort} reach ${target} on this computer.`;
+    case "kubernetes":
+      return `Connect to ${here}:${t.bindPort} to reach port ${t.targetPort} of ${t.kube?.kind.toLowerCase()} ${t.kube?.name} (namespace ${t.kube?.namespace}, cluster ${t.kube?.context}) through ${t.host}.`;
     case "dynamic":
       return `Set an app's SOCKS5 proxy to ${here}:${t.bindPort}; its traffic leaves from ${t.host}.`;
   }

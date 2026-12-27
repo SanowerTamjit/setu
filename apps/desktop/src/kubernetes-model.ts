@@ -2,7 +2,7 @@
 // words, which pods belong to what, filtering, ages and the facts shown.
 // server-kubernetes.ts draws it.
 
-import type { KubeContext, KubeEvent, KubeList, Pod, PodContainer, Workload, WorkloadKind } from "./ipc";
+import type { KubeChange, KubeContext, KubeEvent, KubeList, Pod, PodContainer, Workload, WorkloadKind } from "./ipc";
 import type { StateKind } from "./server-model";
 
 export type KubeFilter = "all" | "healthy" | "problem";
@@ -192,4 +192,73 @@ export function workloadFacts(w: Workload, now = Date.now()): [string, string][]
 /** Warnings first, then the newest. */
 export function sortEvents(list: KubeEvent[]): KubeEvent[] {
   return [...list].sort((a, b) => Number(b.warning) - Number(a.warning) || (b.last ?? "").localeCompare(a.last ?? ""));
+}
+
+/** What can be done to a workload. */
+export function workloadActions(w: Workload): { restart: boolean; scale: boolean; forward: boolean } {
+  const scaled = w.kind === "Deployment" || w.kind === "StatefulSet";
+  return { restart: (scaled || w.kind === "DaemonSet") && w.wanted > 0, scale: scaled, forward: scaled && w.wanted > 0 };
+}
+
+export interface ChangeQuestion {
+  title: string;
+  what: string;
+  button: string;
+  warning: string | null;
+  danger: boolean;
+}
+
+/** The words of the question before a change: what happens, and where. */
+export function changeConfirm(c: KubeChange, o: Workload | Pod, at: { context: string }): ChangeQuestion {
+  const where = `in ${o.namespace} on the cluster ${at.context}`;
+  if (c.action === "delete") {
+    const by = "ownerKind" in o && o.ownerKind && o.ownerName ? `${o.ownerKind} ${o.ownerName}` : null;
+    return {
+      title: `Delete the pod ${o.name}?`,
+      what: `Stop and delete the pod ${o.name} ${where}. ${by ? (by.startsWith("Job ") ? `Its ${by} may start another.` : `Its ${by} makes a new one.`) : ""}`.trim(),
+      button: "Delete pod",
+      warning: by ? null : "Nothing makes this pod again: once deleted it is gone for good, with anything it kept inside.",
+      danger: true,
+    };
+  }
+  const w = o as Workload;
+  const name = `${w.kind} ${w.name}`;
+  if (c.action === "restart")
+    return {
+      title: `Restart ${w.name}?`,
+      what: `Replace the pods of the ${name} ${where} with fresh ones, a few at a time.`,
+      button: "Restart",
+      warning: w.kind !== "Deployment" && w.wanted === 1 ? "It has one pod, so it is unavailable until the new one is ready." : null,
+      danger: true,
+    };
+  return {
+    title: `Scale ${w.name} to ${c.to}?`,
+    what: `Change the ${name} ${where} from ${c.from} to ${c.to} pod${c.to === 1 ? "" : "s"}. If an autoscaler looks after it, it may set its own number again.`,
+    button: `Scale to ${c.to}`,
+    warning: c.to === 0 ? `With no pods it stops completely, until it is scaled up again.` : null,
+    danger: c.to < c.from,
+  };
+}
+
+/** The most pods Setu scales to (setu_server::kubernetes::MAX_REPLICAS checks it again). */
+export const MAX_REPLICAS = 1000;
+
+/** The number of pods typed in the scale dialog, or what is wrong with it. */
+export function readReplicas(text: string, now: number): { to: number } | { error: string } {
+  const t = text.trim();
+  if (!/^\d{1,4}$/.test(t) || Number(t) > MAX_REPLICAS) return { error: `Type a whole number from 0 to ${MAX_REPLICAS}.` };
+  const to = Number(t);
+  return to === now ? { error: `It is already set to ${now}.` } : { to };
+}
+
+/** The ports the running containers of these pods say they listen on. */
+export function forwardPorts(pods: Pod[]): number[] {
+  return [...new Set(pods.flatMap((p) => p.containers.filter((c) => c.kind !== "init").flatMap((c) => c.ports)))];
+}
+
+/** A port on this computer for a pod's port: the same, or from 8000 up for low ones (80 → 8080 → 8081), skipping the ones other tunnels use. */
+export function freeLocalPort(port: number, used: number[]): number {
+  let p = port === 80 ? 8080 : port < 1024 ? 8000 + port : port;
+  while (used.includes(p)) p = p >= 65535 ? 1024 : p + 1;
+  return p;
 }

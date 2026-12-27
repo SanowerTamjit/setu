@@ -8458,6 +8458,25 @@ button.with-icon {
   height: 260px;
 }
 
+.srv-kube-outcome {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.srv-kube-outcome[hidden] {
+  display: none;
+}
+
+.srv-kube-outcome-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.srv-kube-outcome .srv-buttons {
+  margin-top: 8px;
+}
+
 .srv-kube-note {
   margin: 0;
   font-size: var(--fs-sm);

@@ -60,7 +60,7 @@ export class TunnelsView {
         el(
           "p",
           { className: "muted tunnel-intro" },
-          "Reach a database or admin page inside a network, share a local port with a server, or browse through a host. Tunnels log in the way their saved host does and reconnect if the connection drops.",
+          "Reach a database or admin page inside a network, share a local port with a server, browse through a host, or open a pod's port. Tunnels log in the way their saved host does and reconnect if the connection drops.",
         ),
         this.notice,
         this.list,
@@ -178,7 +178,7 @@ export class TunnelsView {
         ),
         el("span", { className: `tunnel-phase phase-${phase}` }, phaseLabel(t.status)),
       ),
-      el("code", { className: "tunnel-summary", title: "The same tunnel as an ssh command-line option" }, t.summary),
+      el("code", { className: "tunnel-summary", title: t.kind === "kubernetes" ? "The same tunnel as a kubectl command" : "The same tunnel as an ssh command-line option" }, t.summary),
       el("p", { className: "tunnel-usage" }, usage(t)),
       ...(t.status.message ? [el("p", { className: `tunnel-message phase-${phase}` }, t.status.message)] : []),
       el(
@@ -241,7 +241,12 @@ function openTunnelDialog(existing: TunnelEntry | null, hosts: Host[]): Promise<
       {},
       ...(["local", "dynamic", "remote"] as const).map((k) => el("option", { value: k }, `${KIND_LABEL[k]}  (ssh ${k === "local" ? "-L" : k === "remote" ? "-R" : "-D"})`)),
     );
+    // Kubernetes tunnels are made from Server → Kubernetes, and stay what they are.
+    const kube = f.kube ?? null;
+    if (kube) kind.append(el("option", { value: "kubernetes" }, KIND_LABEL.kubernetes));
     kind.value = f.kind;
+    kind.disabled = !!kube;
+    host.disabled = !!kube;
     const kindHelp = el("small", { className: "muted" });
     const bindPort = el("input", { value: f.bindPort, placeholder: "5433", inputMode: "numeric", autocomplete: "off" });
     const bindField = field("Listen on port", bindPort);
@@ -254,15 +259,20 @@ function openTunnelDialog(existing: TunnelEntry | null, hosts: Host[]): Promise<
       el("label", { className: "field" }, targetLabel, targetHost),
       field("Port", targetPort),
     );
+    const podPort = el("input", { value: f.targetPort, inputMode: "numeric", autocomplete: "off" });
+    const podField = field("Port of the pod", podPort, kube ? `${kube.kind} ${kube.name} in ${kube.namespace}, cluster ${kube.context}` : undefined);
     const shared = el("input", { type: "checkbox", checked: f.shared });
     const sharedText = el("span", {});
     const sharedWarn = el("small", { className: "tunnel-warning" });
+    const sharedRow = el("label", { className: "check-row" }, shared, sharedText);
     const autoStart = el("input", { type: "checkbox", checked: f.autoStart });
 
     const sync = () => {
       const k = kind.value as TunnelKind;
       kindHelp.textContent = KIND_HELP[k];
-      targetRow.hidden = k === "dynamic";
+      targetRow.hidden = k === "dynamic" || k === "kubernetes";
+      podField.hidden = k !== "kubernetes";
+      sharedRow.hidden = k === "kubernetes";
       bindField.querySelector("span")!.textContent = k === "remote" ? "Listen on server port" : "Listen on port (this computer)";
       targetLabel.textContent = k === "remote" ? "Destination, as this computer sees it" : "Destination, as the server sees it";
       sharedText.textContent =
@@ -290,7 +300,8 @@ function openTunnelDialog(existing: TunnelEntry | null, hosts: Host[]): Promise<
       kindHelp,
       bindField,
       targetRow,
-      el("label", { className: "check-row" }, shared, sharedText),
+      podField,
+      sharedRow,
       sharedWarn,
       el("label", { className: "check-row" }, autoStart, el("span", {}, "Start when Setu opens")),
       ...(existing && !canStart(existing) ? [el("small", { className: "muted" }, "Changes apply the next time the tunnel starts.")] : []),
@@ -327,8 +338,9 @@ function openTunnelDialog(existing: TunnelEntry | null, hosts: Host[]): Promise<
         bindPort: bindPort.value,
         shared: shared.checked,
         targetHost: targetHost.value,
-        targetPort: targetPort.value,
+        targetPort: kube ? podPort.value : targetPort.value,
         autoStart: autoStart.checked,
+        kube,
       });
       if ("error" in read) return fail(read.error);
       save.disabled = true;

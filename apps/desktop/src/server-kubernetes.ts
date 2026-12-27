@@ -1,31 +1,43 @@
 // The Kubernetes tab of the Server view: a cluster as the kubectl on a
-// saved host sees it. Read-only: workloads, pods, one container's logs and
-// events. Nothing here can change a cluster, and Secrets, environments and
-// arguments are never read. src-tauri/src/kubernetes.rs does the work.
+// saved host sees it: workloads, pods, one container's logs and events.
+// Secrets, environments and arguments are never read. With the flag
+// kubernetesChanges it can also restart, scale, delete a pod and forward a
+// port, each after showing the exact command and asking.
+// src-tauri/src/kubernetes.rs does the work.
 
-import { el, errorText } from "./dom";
+import { confirmDialog, copyText, el, errorText } from "./dom";
+import { enabled } from "./features";
 import { icon } from "./icons";
 import {
+  serverKubeChange,
+  serverKubeChangeCommand,
   serverKubeContexts,
   serverKubeEvents,
   serverKubeLogs,
   serverKubeNamespaces,
   serverKubePods,
   serverKubeWorkloads,
+  tunnelStop,
+  tunnelsList,
+  type KubeChange,
   type KubeContexts,
   type KubeEvent,
   type KubeList,
   type KubeScope,
   type Pod,
   type PodContainer,
+  type TunnelEntry,
   type Workload,
 } from "./ipc";
+import { askReplicas, openForwardDialog } from "./kubernetes-changes";
 import {
   ageText,
+  changeConfirm,
   containerText,
   defaultContainer,
   filterPods,
   filterWorkloads,
+  forwardPorts,
   groupWorkloads,
   listedWorkloads,
   listStatus,
@@ -35,6 +47,7 @@ import {
   podsOf,
   sortEvents,
   startNamespace,
+  workloadActions,
   workloadCounts,
   workloadFacts,
   workloadState,
@@ -42,7 +55,7 @@ import {
   type KubeState,
   type KubeStatus,
 } from "./kubernetes-model";
-import type { PaneContext } from "./server-panes";
+import { confirmBody, resultBox, type PaneContext } from "./server-panes";
 import { DEFAULT_LOG_LINES, LOG_LINES } from "./server-model";
 
 type View = "workloads" | "pods" | "events";
@@ -56,6 +69,12 @@ const FILTERS: [KubeFilter, string][] = [
   ["healthy", "Healthy"],
   ["problem", "Problems"],
 ];
+/** After a change the lists are read again this often, this many times, to follow it. */
+const FOLLOW_MS = 3000;
+const FOLLOW_TIMES = 5;
+/** How often the state of a port-forward started here is asked for. */
+const FORWARD_MS = 1000;
+
 /** The namespace picker's value for "all of them"; not a possible name. */
 const ALL = "*";
 
@@ -102,8 +121,20 @@ export class KubernetesPane {
   private gen = 0;
   /** Bumped on every log read, for the same reason. */
   private logGen = 0;
+  private readonly rule: HTMLElement;
+  /** How the last change went. Above the lists, because the person may have moved on when the answer comes. */
+  private readonly outcome: HTMLElement;
+  /** A change is running, so no other can start. */
+  private changing = false;
+  private forwardTimer: number | undefined;
+  /** Whether the change buttons were on when last drawn. */
+  private changes: boolean | undefined;
 
-  constructor(private readonly ctx: PaneContext) {
+  constructor(
+    private readonly ctx: PaneContext,
+    /** Opens the Tunnels view; without it (or with tunnels off) there is no port-forward. */
+    private readonly showTunnels?: () => void,
+  ) {
     this.contextPick = el("select", { className: "srv-select" });
     this.contextPick.setAttribute("aria-label", "Cluster");
     this.contextPick.onchange = () => void this.openContext(this.contextPick.value);
@@ -116,13 +147,15 @@ export class KubernetesPane {
       this.viewButtons.set(v, b);
       views.append(b);
     }
+    this.rule = el("span", { className: "muted srv-count" });
+    this.outcome = el("div", { className: "srv-kube-outcome", hidden: true });
     const bar = el(
       "div",
       { className: "srv-toolbar srv-kube-bar" },
       el("label", { className: "net-from" }, el("span", { className: "muted" }, "Cluster"), this.contextPick),
       el("label", { className: "net-from" }, el("span", { className: "muted" }, "Namespace"), this.namespaceSlot),
       views,
-      el("span", { className: "muted srv-count", title: "Setu only reads clusters. It never reads Secrets, or a container's environment or arguments." }, "Read-only"),
+      this.rule,
     );
     this.search = el("input", { type: "search", className: "srv-search", spellcheck: false, autocomplete: "off" });
     this.search.oninput = () => this.renderList();
@@ -143,13 +176,24 @@ export class KubernetesPane {
     this.detail = el("section", { className: "host-card srv-detail" });
     this.body = el("div", { className: "srv-body" }, el("div", { className: "host-card srv-side" }, this.search, this.chips, this.list), this.detail);
     this.eventsCard = el("section", { className: "host-card srv-pane" });
-    this.root = el("div", { className: "srv-kube" }, bar, this.notes, this.body);
+    this.root = el("div", { className: "srv-kube" }, bar, this.outcome, this.notes, this.body);
     this.markViews();
     this.renderNamespace();
+    this.renderRule();
+  }
+
+  private renderRule() {
+    const changes = enabled("kubernetesChanges");
+    // Turned on or off in Settings since: show or hide the buttons.
+    if (this.changes !== undefined && this.changes !== changes) this.renderDetail();
+    this.changes = changes;
+    this.rule.textContent = changes ? "Changes ask first" : "Read-only";
+    this.rule.title = `Setu never reads Secrets, or a container's environment or arguments.${changes ? "" : " To restart, scale, delete pods or forward ports, turn on Kubernetes changes in Settings → Features."}`;
   }
 
   /** Reads the clusters this host knows, unless they are already here. */
   async load(force = false) {
+    this.renderRule();
     const host = this.ctx.host();
     const sudo = this.ctx.sudo();
     const key = `${sudo ? "sudo" : "user"} ${host}`;
@@ -217,6 +261,7 @@ export class KubernetesPane {
     this.filter = "all";
     this.workload = null;
     this.pod = null;
+    this.showOutcome();
     this.forget();
     this.renderContexts();
     this.renderNamespace();
@@ -575,10 +620,184 @@ export class KubernetesPane {
     const none = this.problems.pods ?? (this.pods?.truncated ? "None of its pods are in the part of the list Setu read. Pick its namespace to see them." : w.wanted ? "No pods yet. The events may say why." : "No pods.");
     this.detail.replaceChildren(
       this.heading(w.name, `${w.kind} in ${w.namespace}`, workloadState(w, all)),
+      ...this.workloadButtons(w, pods),
       this.factList(workloadFacts(w)),
       el("div", { className: "srv-logs-head" }, el("h3", {}, `Pods${pods.length ? ` (${pods.length})` : ""}`)),
       pods.length ? el("div", { className: "srv-kube-pods" }, ...pods.map((p) => this.podRow(p, null))) : el("p", { className: "muted srv-why" }, none),
     );
+  }
+
+  // ---- Changes ----
+
+  private action(label: string, risky: boolean, run: () => void): HTMLElement {
+    const b = el("button", { type: "button", className: risky ? "srv-action risky" : "srv-action", disabled: this.changing }, label);
+    b.dataset.role = label;
+    b.onclick = run;
+    return b;
+  }
+
+  private buttonRow(buttons: HTMLElement[]): HTMLElement[] {
+    return enabled("kubernetesChanges") && buttons.length ? [el("div", { className: "srv-buttons" }, ...buttons)] : [];
+  }
+
+  private workloadButtons(w: Workload, pods: Pod[]): HTMLElement[] {
+    const can = workloadActions(w);
+    return this.buttonRow([
+      ...(can.restart ? [this.action("Restart", true, () => void this.change(w, { action: "restart" }))] : []),
+      ...(can.scale ? [this.action("Scale…", false, () => void this.scale(w))] : []),
+      ...(can.forward && this.canForward() ? [this.action("Forward a port…", false, () => void this.forward(w.kind as "Deployment" | "StatefulSet", w, forwardPorts(pods)))] : []),
+    ]);
+  }
+
+  private podButtons(p: Pod): HTMLElement[] {
+    return this.buttonRow([
+      ...(p.status === "Running" && this.canForward() ? [this.action("Forward a port…", false, () => void this.forward("Pod", p, forwardPorts([p])))] : []),
+      ...(p.status === "Terminating" ? [] : [this.action("Delete pod", true, () => void this.change(p, { action: "delete" }))]),
+    ]);
+  }
+
+  private canForward(): boolean {
+    return !!this.showTunnels && enabled("tunnels");
+  }
+
+  /** Shows `what` above the lists, with a button to put it away; nothing clears it. */
+  private showOutcome(...what: HTMLElement[]) {
+    window.clearTimeout(this.forwardTimer);
+    this.forwardTimer = undefined;
+    const close = el("button", { type: "button", className: "card-icon", title: "Dismiss" }, icon("close", 14));
+    close.setAttribute("aria-label", "Dismiss");
+    close.onclick = () => this.showOutcome();
+    this.outcome.hidden = !what.length;
+    this.outcome.replaceChildren(...(what.length ? [el("div", { className: "srv-kube-outcome-body" }, ...what), close] : []));
+  }
+
+  private async scale(w: Workload) {
+    const scope = this.scope();
+    const to = await askReplicas(w);
+    if (to !== null && scope) await this.change(w, { action: "scale", from: w.wanted, to }, scope);
+  }
+
+  /** Shows the exact command, asks, then runs it and says how it went. */
+  private async change(o: Workload | Pod, c: KubeChange, scope = this.scope()) {
+    if (!scope || this.changing) return;
+    const object = { kind: "kind" in o ? o.kind : ("Pod" as const), namespace: o.namespace, name: o.name };
+    let command: string;
+    try {
+      command = await serverKubeChangeCommand(scope, object, c);
+    } catch (err) {
+      this.showOutcome(el("p", { className: "srv-problem" }, errorText(err)));
+      return;
+    }
+    const q = changeConfirm(c, o, scope);
+    if (!(await confirmDialog(q.title, confirmBody(q.what, scope.host, command, scope.sudo, q.warning), q.button, q.danger, q.danger))) return;
+    if (this.changing) return;
+    this.changing = true;
+    const on = el("p", { className: "muted net-small" }, `On ${scope.host}, cluster ${scope.context}`);
+    this.showOutcome(el("p", { className: "muted" }, `${q.button}: ${o.name}…`), on);
+    this.refreshButtons();
+    let ok = false;
+    try {
+      const r = await serverKubeChange(scope, object, c);
+      ok = r.ok;
+      this.showOutcome(resultBox(r), on);
+    } catch (err) {
+      this.showOutcome(el("p", { className: "srv-problem" }, errorText(err)), el("code", { className: "srv-command small" }, command), on);
+    } finally {
+      this.changing = false;
+    }
+    this.refreshButtons();
+    const now = this.scope();
+    if (now?.host === scope.host && now.context === scope.context && now.sudo === scope.sudo) void this.follow(ok ? FOLLOW_TIMES : 1);
+  }
+
+  private refreshButtons() {
+    for (const b of this.detail.querySelectorAll<HTMLButtonElement>(".srv-buttons > .srv-action")) b.disabled = this.changing;
+  }
+
+  /** Reads the lists again a few times without clearing them, to follow a change. */
+  private async follow(times: number) {
+    const gen = this.gen;
+    for (let i = 0; i < times; i++) {
+      if (i) await new Promise((r) => window.setTimeout(r, FOLLOW_MS));
+      const scope = this.scope();
+      if (gen !== this.gen || !scope || !this.root.isConnected || document.visibilityState !== "visible") return;
+      const [w, p] = await Promise.allSettled([serverKubeWorkloads(scope, this.namespace), serverKubePods(scope, this.namespace)]);
+      if (gen !== this.gen) return;
+      if (w.status === "fulfilled") this.workloads = w.value;
+      if (p.status === "fulfilled") this.pods = p.value;
+      if (this.view === "events") continue;
+      this.keepFocus(() => {
+        this.renderNotes();
+        this.renderList();
+        // An open pod keeps its logs on screen; reading them again is a new read of the cluster.
+        const open = this.view === "pods" && this.pods?.items.find((x) => podKey(x) === this.pod);
+        if (!open) this.renderDetail();
+        else this.detail.querySelector(".srv-buttons")?.replaceWith(...this.podButtons(open));
+      });
+    }
+  }
+
+  /** Draws again without losing the row or button that has the keyboard. */
+  private keepFocus(draw: () => void) {
+    const at = document.activeElement as HTMLElement | null;
+    const [key, role] = this.root.contains(at) ? [at?.dataset.key, at?.dataset.role] : [];
+    draw();
+    const again = key ? `[data-key="${CSS.escape(key)}"]` : role ? `[data-role="${CSS.escape(role)}"]` : null;
+    if (again && !this.root.contains(document.activeElement)) this.root.querySelector<HTMLElement>(again)?.focus();
+  }
+
+  private async forward(kind: "Pod" | "Deployment" | "StatefulSet", o: Workload | Pod, ports: number[]) {
+    const scope = this.scope();
+    if (!scope) return;
+    const { host, tool, context, sudo } = scope;
+    const id = await openForwardDialog(host, { tool, context, namespace: o.namespace, kind, name: o.name, sudo }, ports);
+    if (id) this.watchForward(id);
+  }
+
+  /** Shows how a port-forward started here is doing, until it is put away. */
+  private watchForward(id: string) {
+    let drawn = "";
+    const draw = (t: TunnelEntry) => {
+      const { phase, message } = t.status;
+      const text = JSON.stringify([phase, message]);
+      if (text === drawn) return;
+      drawn = text;
+      const address = `localhost:${t.bindPort}`;
+      const button = (label: string, run: () => void) => {
+        const b = el("button", { type: "button", className: "srv-action" }, label);
+        b.onclick = run;
+        return b;
+      };
+      const live = phase === "running" || phase === "connecting" || phase === "reconnecting";
+      const head = phase === "running" ? `${address} reaches port ${t.targetPort} of ${t.kube?.name}.` : phase === "failed" ? "The port-forward stopped." : phase === "stopped" ? "Port-forward stopped." : `Opening ${address}…`;
+      this.showOutcome(
+        el(
+          "div",
+          { className: `net-result ${phase === "failed" ? "bad" : phase === "running" ? "good" : ""} srv-result`, role: "status" },
+          el("p", { className: "net-headline" }, head),
+          el("code", { className: "srv-command small" }, t.summary),
+          ...(message ? [el("p", { className: "net-small" }, message)] : []),
+          el(
+            "div",
+            { className: "srv-buttons" },
+            ...(phase === "running" ? [button("Copy address", () => void copyText(address))] : []),
+            ...(live ? [button("Stop", () => void tunnelStop(id))] : []),
+            button("Open Tunnels", () => this.showTunnels?.()),
+          ),
+        ),
+      );
+    };
+    const look = async () => {
+      const mine = this.forwardTimer;
+      const t = await tunnelsList().then((r) => r.tunnels.find((x) => x.id === id), () => undefined);
+      // Put away, or replaced by something newer, while it was asked.
+      if (mine !== this.forwardTimer) return;
+      if (!t) return this.showOutcome();
+      draw(t);
+      if (t.status.phase !== "stopped" && t.status.phase !== "failed") this.forwardTimer = window.setTimeout(() => void look(), FORWARD_MS);
+    };
+    this.showOutcome(el("p", { className: "muted" }, "Starting the port-forward…"));
+    this.forwardTimer = window.setTimeout(() => void look(), 200);
   }
 
   private containerRow(c: PodContainer): HTMLElement {
@@ -623,6 +842,7 @@ export class KubernetesPane {
     const events = el("div", { className: "srv-kube-events" }, el("p", { className: "muted srv-why" }, "Reading events…"));
     this.detail.replaceChildren(
       this.heading(p.name, `Pod in ${p.namespace}`, podState(p)),
+      ...this.podButtons(p),
       this.factList(podFacts(p)),
       el("div", { className: "srv-logs-head" }, el("h3", {}, "Containers")),
       el("div", { className: "srv-kube-containers" }, ...p.containers.map((c) => this.containerRow(c))),

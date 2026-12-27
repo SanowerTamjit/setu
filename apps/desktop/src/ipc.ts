@@ -715,7 +715,7 @@ export const promptDetect = () => transport().call<DetectedPrompt[]>("prompt_det
 
 // ---- Tunnels (src-tauri/src/tunnels.rs, crates/setu-ssh/src/tunnel.rs) ----
 
-export type TunnelKind = "local" | "remote" | "dynamic";
+export type TunnelKind = "local" | "remote" | "dynamic" | "kubernetes";
 export type TunnelPhase = "stopped" | "connecting" | "running" | "reconnecting" | "failed";
 
 export interface TunnelStatus {
@@ -740,11 +740,23 @@ export interface Tunnel {
   targetHost?: string | null;
   targetPort?: number | null;
   autoStart: boolean;
+  /** Where a Kubernetes tunnel goes (only that kind has it). */
+  kube?: KubeTarget | null;
+}
+
+/** A pod or workload a tunnel reaches, and the kubectl on its host that gets there. */
+export interface KubeTarget {
+  tool: KubeTool;
+  context: string;
+  namespace: string;
+  kind: "Pod" | "Deployment" | "StatefulSet";
+  name: string;
+  sudo: boolean;
 }
 
 export interface TunnelEntry extends Tunnel {
   status: TunnelStatus;
-  /** `-L 5433:127.0.0.1:5432`, as OpenSSH writes it. */
+  /** `-L 5433:127.0.0.1:5432`, as OpenSSH writes it, or the same as a `kubectl port-forward`. */
   summary: string;
   /** Listens on more than loopback. */
   shared: boolean;
@@ -1111,6 +1123,8 @@ export interface PodContainer {
   since: string | null;
   exitCode: number | null;
   reason: string | null;
+  /** The TCP ports it says it listens on. */
+  ports: number[];
 }
 
 export interface Pod {
@@ -1148,8 +1162,7 @@ export interface KubeScope {
   sudo: boolean;
 }
 
-// Kubernetes, read-only: nothing below changes a cluster. A namespace of
-// null means all of them.
+// Kubernetes reads. A namespace of null means all of them.
 export const serverKubeContexts = (host: string, sudo: boolean) => transport().call<KubeContexts>("server_kube_contexts", { host, sudo });
 export const serverKubeNamespaces = (scope: KubeScope) => transport().call<KubeList<KubeNamespace>>("server_kube_namespaces", { ...scope });
 export const serverKubeWorkloads = (scope: KubeScope, namespace: string | null) =>
@@ -1163,6 +1176,30 @@ export interface KubeLogs extends ServiceLogs {
 }
 export const serverKubeLogs = (scope: KubeScope, namespace: string, pod: string, container: string, lines: number, previous: boolean) =>
   transport().call<KubeLogs>("server_kube_logs", { ...scope, namespace, pod, container, lines, previous });
+
+/** A change to one workload or pod. `from` is the number of pods on screen: the scale is refused when it is not that any more. */
+export type KubeChange = { action: "restart" } | { action: "scale"; from: number; to: number } | { action: "delete" };
+export interface KubeObject {
+  kind: WorkloadKind | "Pod";
+  namespace: string;
+  name: string;
+}
+const changeArgs = (scope: KubeScope, o: KubeObject, c: KubeChange) => ({
+  tool: scope.tool,
+  context: scope.context,
+  sudo: scope.sudo,
+  action: c.action,
+  kind: o.kind,
+  namespace: o.namespace,
+  name: o.name,
+  from: c.action === "scale" ? c.from : null,
+  to: c.action === "scale" ? c.to : null,
+});
+/** The exact command a change would run; nothing runs. */
+export const serverKubeChangeCommand = (scope: KubeScope, o: KubeObject, c: KubeChange) => transport().call<string>("server_kube_change_command", changeArgs(scope, o, c));
+export const serverKubeChange = (scope: KubeScope, o: KubeObject, c: KubeChange) => transport().call<ActionResult>("server_kube_change", { host: scope.host, ...changeArgs(scope, o, c) });
+/** The command a Kubernetes tunnel would run on its host; nothing runs. */
+export const serverKubeForwardCommand = (target: KubeTarget, port: number) => transport().call<string>("server_kube_forward_command", { target, port });
 
 export type ImageAction = "remove" | "prune-dangling";
 
