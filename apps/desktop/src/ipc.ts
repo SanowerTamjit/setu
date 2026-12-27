@@ -751,7 +751,7 @@ export interface KubeTarget {
   namespace: string;
   kind: "Pod" | "Deployment" | "StatefulSet";
   name: string;
-  sudo: boolean;
+  sudo?: boolean;
 }
 
 export interface TunnelEntry extends Tunnel {

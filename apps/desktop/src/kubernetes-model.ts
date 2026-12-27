@@ -257,7 +257,7 @@ export function forwardPorts(pods: Pod[]): number[] {
 }
 
 const sameTarget = (a: KubeTarget | null | undefined, b: KubeTarget) =>
-  !!a && a.tool === b.tool && a.context === b.context && a.namespace === b.namespace && a.kind === b.kind && a.name === b.name && a.sudo === b.sudo;
+  !!a && a.tool === b.tool && a.context === b.context && a.namespace === b.namespace && a.kind === b.kind && a.name === b.name && !!a.sudo === !!b.sudo;
 
 /** What the forward dialog starts from for a pod's port: the tunnel already saved for it, else a free port and a name. */
 export function forwardStart(tunnels: TunnelEntry[], host: string, target: KubeTarget, port: number): { saved?: TunnelEntry; port: number; name: string } {

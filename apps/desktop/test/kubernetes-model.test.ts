@@ -258,6 +258,9 @@ describe("changes", () => {
     const saved = [entry("mine", 9000, 80), entry("db", 5432, 5432, { kind: "local", kube: null }), entry("far", 8443, 1, { kind: "remote", kube: null })];
     const at80 = forwardStart(saved, "bastion", web, 80);
     expect([at80.saved?.id, at80.port, at80.name]).toEqual(["mine", 9000, "mine"]);
+    // Rust leaves `sudo` out when it is off.
+    const { sudo: _, ...bare } = web;
+    expect(forwardStart([entry("mine", 9000, 80, { kube: bare })], "bastion", web, 80).saved?.id).toBe("mine");
     // Another port of the same workload is a tunnel of its own, beside the first.
     expect(forwardStart([entry("mine", 8080, 80)], "bastion", web, 8080)).toEqual({ saved: undefined, port: 8081, name: "web (shop)" });
     expect(forwardStart(saved, "bastion", web, 5432).port).toBe(5433);

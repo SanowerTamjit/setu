@@ -95,7 +95,7 @@ target_port = 80
 tool = "kubectl"          # or k3s
 context = "prod"
 namespace = "shop"
-kind = "deployment"       # deployment, statefulset or pod
+kind = "Deployment"       # Deployment, StatefulSet or Pod
 name = "web"
 ```
 
