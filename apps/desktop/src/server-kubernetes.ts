@@ -649,6 +649,11 @@ export class KubernetesPane {
     ]);
   }
 
+  /** The part of an open pod that a change can alter. */
+  private podTop(p: Pod): HTMLElement[] {
+    return [this.heading(p.name, `Pod in ${p.namespace}`, podState(p)), ...this.podButtons(p)];
+  }
+
   private podButtons(p: Pod): HTMLElement[] {
     return this.buttonRow([
       ...(p.status === "Running" && this.canForward() ? [this.action("Forward a port…", false, () => void this.forward("Pod", p, forwardPorts([p])))] : []),
@@ -729,10 +734,12 @@ export class KubernetesPane {
       this.keepFocus(() => {
         this.renderNotes();
         this.renderList();
-        // An open pod keeps its logs on screen; reading them again is a new read of the cluster.
-        const open = this.view === "pods" && this.pods?.items.find((x) => podKey(x) === this.pod);
-        if (!open) this.renderDetail();
-        else this.detail.querySelector(".srv-buttons")?.replaceWith(...this.podButtons(open));
+        // An open pod keeps its logs on screen: reading them again is a new read of the cluster.
+        // One made anew under the same name (a StatefulSet's) is another pod.
+        const open = this.view === "pods" ? this.pods?.items.find((x) => podKey(x) === this.pod) : undefined;
+        const top = this.detail.querySelector<HTMLElement>(".srv-kube-top");
+        if (open && top && top.dataset.created === (open.created ?? "")) top.replaceChildren(...this.podTop(open));
+        else this.renderDetail();
       });
     }
   }
@@ -839,10 +846,11 @@ export class KubernetesPane {
       this.lines = Number(lines.value);
       read();
     };
+    const top = el("div", { className: "srv-kube-top" }, ...this.podTop(p));
+    top.dataset.created = p.created ?? "";
     const events = el("div", { className: "srv-kube-events" }, el("p", { className: "muted srv-why" }, "Reading events…"));
     this.detail.replaceChildren(
-      this.heading(p.name, `Pod in ${p.namespace}`, podState(p)),
-      ...this.podButtons(p),
+      top,
       this.factList(podFacts(p)),
       el("div", { className: "srv-logs-head" }, el("h3", {}, "Containers")),
       el("div", { className: "srv-kube-containers" }, ...p.containers.map((c) => this.containerRow(c))),

@@ -8458,6 +8458,12 @@ button.with-icon {
   height: 260px;
 }
 
+.srv-kube-top {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .srv-kube-outcome {
   display: flex;
   align-items: flex-start;
