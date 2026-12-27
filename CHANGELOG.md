@@ -8,7 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- **Kubernetes, read-only** (beta). A new **Kubernetes** tab in the Server view shows the clusters a saved host can reach with `kubectl` or k3s: workloads and how many pods are ready, pods with their containers, logs (also from before the last restart) and events. Cluster credentials stay on that host, and Setu never reads Secrets, ConfigMaps or a container's environment. Nothing in the tab can change a cluster. See `docs/user/server-management.md`.
+- **Kubernetes, read-only** (beta). A new **Kubernetes** tab in the Server view shows the clusters a saved host can reach with `kubectl` or k3s: workloads and how many pods are ready, pods with their containers, logs (also from before the last restart) and events. Cluster credentials stay on that host, and Setu never reads Secrets, ConfigMaps or a container's environment. It is read-only unless you turn on the next item. See `docs/user/server-management.md`.
+- **Kubernetes changes and port-forward** (experimental, off by default: Settings → Features). Restart or scale a workload, delete a pod, and open a pod's port on this computer, all from the Kubernetes tab. Each shows the exact `kubectl` command and asks first; scaling is refused if the number of pods changed since you looked, and nothing is ever force-deleted. A port-forward is saved with your other tunnels: it starts, stops and reconnects from the Tunnels view, and only this computer can use it. An older Setu cannot read a tunnels file that holds one; it says so and leaves the file alone. See `docs/user/server-management.md` and `docs/user/tunnels.md`.
 
 ## [0.2.2] - 2026-12-22
 

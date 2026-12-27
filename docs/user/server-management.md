@@ -105,7 +105,7 @@ If your user may not talk to Docker, Setu says so: turn on **Use sudo** (`sudo -
 
 ## Kubernetes
 
-The **Kubernetes** tab shows the clusters this host can reach with `kubectl`: pick a control-plane node, or the bastion you normally run `kubectl` on. It is **read-only**: nothing in this tab can change a cluster.
+The **Kubernetes** tab shows the clusters this host can reach with `kubectl`: pick a control-plane node, or the bastion you normally run `kubectl` on. It is **read-only** unless you turn on [changes and port-forward](#changing-a-workload-and-forwarding-a-port).
 
 Your cluster credentials stay on that host. Setu runs the `kubectl` already there (or `k3s kubectl`), copies no kubeconfig to this computer and installs nothing.
 
@@ -126,6 +126,31 @@ Pick a pod to see its containers, its newest log lines and its events. The logs 
 Setu never reads Secrets, ConfigMaps, annotations, or a container's environment, command or arguments. Logs and events are shown as your applications wrote them, so they can hold whatever was printed there; Setu does not save them.
 
 If something may not be read, Setu says what, next to the rest. If the kubeconfig belongs to root (as on a k3s server), turn on **Use sudo**: `kubectl` then uses root's login to the cluster, which is often a full administrator, so prefer a kubeconfig of your own with read-only rights. `KUBECONFIG` set only in your shell's profile is not seen here, because Setu does not start a login shell; put the file at `~/.kube/config`.
+
+### Changing a workload and forwarding a port
+
+This part is experimental and **off by default**. Turn on **Kubernetes changes and port-forward** in Settings → Features; the tab then says *Changes ask first* in place of *Read-only*, and buttons appear on a workload and on a pod.
+
+![A Deployment with its Restart, Scale and Forward a port buttons](images/server-kubernetes-changes.png)
+
+| Button | On | What it runs |
+|---|---|---|
+| **Restart** | Deployment, StatefulSet, DaemonSet | `kubectl rollout restart`: the pods are replaced a few at a time, following the workload's own update settings |
+| **Scale…** | Deployment, StatefulSet | `kubectl scale`, to between 0 and 1000 pods. Scaling to 0 stops the app, and Setu says so |
+| **Delete pod** | Pod | `kubectl delete pod`, never forced. A pod that belongs to a workload is made again; Setu warns when a pod belongs to nothing and will be gone for good |
+| **Forward a port…** | Deployment, StatefulSet, pod | `kubectl port-forward`: opens a port of the pod on this computer |
+
+Every change shows the exact command, with the cluster and namespace in it, and runs only after you agree. Then the tab follows the workload until its pods are ready.
+
+![Scaling a Deployment: what will happen and the exact command](images/server-kubernetes-scale.png)
+
+If an autoscaler or a colleague changed the number of pods after you opened the tab, scaling is refused; press ↻ and look again. If a change takes too long to answer, Setu says it may still have gone through: read the workload again before you repeat it. What you may change is decided by your login to the cluster, and a refusal is shown as the cluster wrote it.
+
+**Forward a port…** suggests the ports the pod says it listens on and a free port on this computer.
+
+![Forwarding port 80 of a Deployment to port 8080 on this computer](images/server-kubernetes-forward.png)
+
+Setu runs `kubectl port-forward` on the host and carries its port here through SSH, so the cluster login still never leaves the host. While it runs, any program on this computer can reach the pod at `localhost:8080`, and so can anyone logged in to that host, on the port `kubectl` opened there. The forward is saved in [Tunnels](tunnels.md#kubernetes-port-forwards), where you stop, start, edit or delete it.
 
 ## Processes
 
@@ -172,5 +197,5 @@ Keys are read and written over SFTP as the login user. **Use sudo** does not app
 ## Good to know
 
 - Logins work like tunnels and monitoring: the key, agent or saved password is used without asking, and the server's host key must already be trusted (connect once from **Hosts**). Setu keeps the connection for five minutes so moving between services is quick.
-- A build of Setu for an organization may refuse some changes by policy, and may record each change (who, which command, where, when and whether it worked; never the output). It may also refuse reads from a Kubernetes cluster, and record who opened one or read logs there.
+- A build of Setu for an organization may refuse some changes by policy, and may record each change (who, which command, where, when and whether it worked; never the output). It may also refuse reads, changes and port-forwards on a Kubernetes cluster, and record who opened a cluster, read logs, changed something or forwarded a port there.
 - Services need systemd, containers need Docker or Podman, and the Kubernetes tab needs `kubectl` or k3s. On a server without them, Setu says so.
