@@ -1,10 +1,14 @@
-//! Kubernetes, read-only: the clusters a server's `kubectl` knows, their
-//! workloads, pods and events, and one container's newest log lines.
+//! Kubernetes: the clusters a server's `kubectl` knows, their workloads,
+//! pods and events, one container's newest log lines, a few changes to one
+//! object at a time, and a port-forward to one.
 //!
 //! Everything goes through the `kubectl` (or `k3s kubectl`) already on the
-//! server, so the cluster's credentials never leave it. The only verbs in
-//! this module are `get`, `logs` and `config view`, over a fixed list of
-//! resource types that leaves out Secrets and ConfigMaps. Each `get` has a
+//! server, so the cluster's credentials never leave it. Reads use only the
+//! verbs `get`, `logs` and `config view`, over a fixed list of resource
+//! types that leaves out Secrets and ConfigMaps. Changes are
+//! `rollout restart`, `scale` and `delete` of one pod ([`change_command`]):
+//! never forced, never by selector. [`forward_command`] listens on the
+//! server's loopback only. Each `get` has a
 //! fixed `go-template` naming the fields Setu shows: a container's
 //! environment, command and arguments, and every annotation, are **never**
 //! read, because they often hold passwords.
@@ -17,6 +21,7 @@
 //! (`printf "%q"`), so a line break inside it cannot pass for a new row.
 
 use crate::containers::{sudo, LOG_LINES, MAX_LOG_OUTPUT};
+use crate::services::{ActionResult, MAX_ACTION_OUTPUT};
 use crate::{field, plain_text, tail};
 use serde::Serialize;
 
@@ -26,6 +31,10 @@ pub const MAX_LIST_OUTPUT: usize = 2 * 1024 * 1024;
 pub const MAX_ROWS: usize = 2000;
 /// Most containers kept for one pod.
 const MAX_POD_CONTAINERS: usize = 100;
+/// Most ports kept for one container.
+const MAX_PORTS: usize = 20;
+/// Most pods Setu scales to: a typing slip should not ask for more.
+pub const MAX_REPLICAS: u32 = 1000;
 const MAX_NAME: usize = 253;
 const MAX_IMAGE: usize = 300;
 const MAX_REASON: usize = 100;
@@ -73,7 +82,7 @@ macro_rules! container_status {
 }
 
 /// A `P` row for each pod, then an `S` row for each container it should
-/// have (its name and image only) and a `C` row for each one with a status.
+/// have (its name, image and port numbers only) and a `C` row for each one with a status.
 const PODS: &str = concat!(
     r#"{{$t:="\t"}}{{range .items}}P{{$t}}{{.metadata.namespace}}{{$t}}{{.metadata.name}}{{$t}}{{.status.phase}}"#,
     r#"{{$t}}{{with .metadata.deletionTimestamp}}{{.}}{{end}}"#,
@@ -84,8 +93,8 @@ const PODS: &str = concat!(
     r#"{{$t}}{{with .metadata.labels}}{{with index . "pod-template-hash"}}{{.}}{{end}}{{end}}"#,
     r#"{{$t}}{{range .status.conditions}}{{if eq .type "Initialized"}}{{if eq .status "True"}}yes{{end}}{{end}}{{end}}"#,
     r#"{{$t}}{{with .status.reason}}{{printf "%q" .}}{{end}}{{"\n"}}"#,
-    r#"{{range .spec.initContainers}}{{$k:="init"}}{{with .restartPolicy}}{{if eq . "Always"}}{{$k = "sidecar"}}{{end}}{{end}}S{{$t}}{{$k}}{{$t}}{{.name}}{{$t}}{{printf "%q" .image}}{{"\n"}}{{end}}"#,
-    r#"{{range .spec.containers}}S{{$t}}main{{$t}}{{.name}}{{$t}}{{printf "%q" .image}}{{"\n"}}{{end}}"#,
+    r#"{{range .spec.initContainers}}{{$k:="init"}}{{with .restartPolicy}}{{if eq . "Always"}}{{$k = "sidecar"}}{{end}}{{end}}S{{$t}}{{$k}}{{$t}}{{.name}}{{$t}}{{printf "%q" .image}}{{$t}}{{range .ports}}{{.containerPort}}/{{.protocol}} {{end}}{{"\n"}}{{end}}"#,
+    r#"{{range .spec.containers}}S{{$t}}main{{$t}}{{.name}}{{$t}}{{printf "%q" .image}}{{$t}}{{range .ports}}{{.containerPort}}/{{.protocol}} {{end}}{{"\n"}}{{end}}"#,
     r#"{{range .status.initContainerStatuses}}"#,
     container_status!(),
     r#"{{end}}{{range .status.containerStatuses}}"#,
@@ -287,6 +296,247 @@ pub fn logs_command(
         if previous { " --previous" } else { "" },
         check_object(pod)?
     )))
+}
+
+/// What a change or a port-forward is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Deployment,
+    StatefulSet,
+    DaemonSet,
+    Pod,
+}
+
+/// One object of a cluster, by kind, namespace and checked name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Object {
+    kind: Kind,
+    namespace: String,
+    name: String,
+}
+
+impl Object {
+    /// `kind` as the cluster writes it, like `StatefulSet`.
+    pub fn new(kind: &str, namespace: &str, name: &str) -> Result<Self, String> {
+        Ok(Self {
+            kind: match kind {
+                "Deployment" => Kind::Deployment,
+                "StatefulSet" => Kind::StatefulSet,
+                "DaemonSet" => Kind::DaemonSet,
+                "Pod" => Kind::Pod,
+                _ => return Err(format!("Setu cannot change a {:?}", field(kind, 40))),
+            },
+            namespace: check_namespace(namespace)?.to_string(),
+            name: check_object(name)?.to_string(),
+        })
+    }
+
+    /// `--namespace=shop` and `deployment/web`.
+    fn words(&self) -> (String, String) {
+        let kind = match self.kind {
+            Kind::Deployment => "deployment",
+            Kind::StatefulSet => "statefulset",
+            Kind::DaemonSet => "daemonset",
+            Kind::Pod => "pod",
+        };
+        (
+            format!("--namespace={}", self.namespace),
+            format!("{kind}/{}", self.name),
+        )
+    }
+}
+
+/// A change to one object.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Change {
+    /// Replaces a workload's pods, a few at a time.
+    Restart,
+    /// `from` is the count the person saw: kubectl refuses when it is not
+    /// the count any more.
+    Scale { from: u32, to: u32 },
+    /// Deletes a pod, giving it its usual time to stop.
+    Delete,
+}
+
+impl Change {
+    pub fn parse(action: &str, from: Option<u32>, to: Option<u32>) -> Result<Self, String> {
+        match (action, from, to) {
+            ("restart", None, None) => Ok(Change::Restart),
+            ("delete", None, None) => Ok(Change::Delete),
+            ("scale", Some(from), Some(to)) if from == to => {
+                Err(format!("It is already set to {to}."))
+            }
+            ("scale", Some(_), Some(to)) if to > MAX_REPLICAS => {
+                Err(format!("Setu scales to {MAX_REPLICAS} pods at most."))
+            }
+            ("scale", Some(from), Some(to)) => Ok(Change::Scale { from, to }),
+            _ => Err(format!(
+                "{:?} is not a change Setu can make",
+                field(action, 20)
+            )),
+        }
+    }
+}
+
+/// The command for a change, or why it does not fit the object.
+pub fn change_command(scope: &Scope, object: &Object, change: Change) -> Result<String, String> {
+    let (namespace, target) = object.words();
+    let verb = match (change, object.kind) {
+        (Change::Restart, Kind::Deployment | Kind::StatefulSet | Kind::DaemonSet) => {
+            format!("rollout restart {namespace}")
+        }
+        (Change::Scale { from, to }, Kind::Deployment | Kind::StatefulSet) => {
+            format!("scale {namespace} --current-replicas={from} --replicas={to}")
+        }
+        // Without waiting: a pod may take minutes to stop.
+        (Change::Delete, Kind::Pod) => format!("delete {namespace} --wait=false"),
+        _ => return Err(format!("Setu cannot do that to {target}")),
+    };
+    Ok(scope.command(&format!("{verb} {target}")))
+}
+
+/// Forwards `port` of a pod (or of one pod of a workload) to a free port on
+/// the server's loopback, until the command ends. Run it in a PTY: without
+/// one it stays behind when the connection closes.
+pub fn forward_command(scope: &Scope, object: &Object, port: u16) -> Result<String, String> {
+    let (namespace, target) = object.words();
+    if object.kind == Kind::DaemonSet {
+        return Err("Pick one pod of a DaemonSet to forward to: each runs on its own node.".into());
+    }
+    if port == 0 {
+        return Err("The pod's port must be from 1 to 65535.".into());
+    }
+    Ok(scope.command(&format!(
+        "port-forward --address=127.0.0.1 --pod-running-timeout=20s {namespace} {target} :{port}"
+    )))
+}
+
+/// The port on the server's loopback that kubectl forwards to the pod's
+/// `port`, once it said so in a whole line.
+pub fn forwarded_port(output: &str, port: u16) -> Option<u16> {
+    output
+        .split_inclusive('\n')
+        .filter(|l| l.ends_with('\n'))
+        .find_map(|l| {
+            let (from, to) = l
+                .trim_end()
+                .strip_prefix("Forwarding from 127.0.0.1:")?
+                .split_once(" -> ")?;
+            let from = from.parse::<u16>().ok()?;
+            (from != 0 && to == port.to_string()).then_some(from)
+        })
+}
+
+/// Builds the result of a change from what the server sent back.
+pub fn change_result(
+    command: &str,
+    output: &str,
+    code: Option<u32>,
+    use_sudo: bool,
+) -> ActionResult {
+    let (output, _) = tail(plain_text(output).trim(), MAX_ACTION_OUTPUT);
+    let ok = code == Some(0);
+    let hint = if ok {
+        None
+    } else if no_answer(&output, code) {
+        Some("The answer never came. The change may still have gone through: read again before you try once more.".into())
+    } else if output.contains("Expected replicas to be ") {
+        Some("The number of pods changed since it was read (an autoscaler, or somebody else). Nothing was scaled: read again and start from the new number.".into())
+    } else if is_forbidden(&output) {
+        let what = refused(&output);
+        Some(if what.is_empty() {
+            "This cluster login may not change that.".into()
+        } else {
+            format!(
+                "This cluster login may not change that ({}).",
+                what.join(", ")
+            )
+        })
+    } else {
+        explain(&output, use_sudo)
+    };
+    ActionResult {
+        command: shown(command),
+        ok,
+        code,
+        output,
+        hint,
+    }
+}
+
+/// Whether a failed change may have been made all the same: the connection
+/// to the server, or kubectl's to the cluster, ended before the answer.
+pub fn may_have_happened(r: &ActionResult) -> bool {
+    !r.ok && no_answer(&r.output, r.code)
+}
+
+fn no_answer(output: &str, code: Option<u32>) -> bool {
+    let lower = output.to_ascii_lowercase();
+    code.is_none()
+        || [
+            "(timeout)",
+            "client.timeout exceeded",
+            "deadline exceeded",
+            "unexpected eof",
+            "connection reset",
+        ]
+        .iter()
+        .any(|w| lower.contains(w))
+}
+
+/// Why a port-forward ended or did not start.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ForwardProblem {
+    pub message: String,
+    /// Trying again will not help until somebody changes something.
+    pub lasting: bool,
+}
+
+/// Reads why [`forward_command`] ended from what it printed.
+pub fn forward_problem(output: &str, port: u16, use_sudo: bool) -> ForwardProblem {
+    let temporary = |message: String| ForwardProblem {
+        message,
+        lasting: false,
+    };
+    let lower = output.to_ascii_lowercase();
+    if lower.contains("error occurred forwarding") || lower.contains("lost connection to pod") {
+        return temporary(if lower.contains("connection refused") {
+            format!("Nothing in the pod listens on port {port}")
+        } else {
+            "The connection to the pod was lost: it stopped or was replaced".into()
+        });
+    }
+    if lower.contains("pod is not running") {
+        return temporary("The pod is not running".into());
+    }
+    if lower.contains("timed out waiting") {
+        return temporary("No pod of it was running within 20 seconds".into());
+    }
+    if is_forbidden(output) {
+        return ForwardProblem {
+            message: "This cluster login may not forward ports here.".into(),
+            lasting: true,
+        };
+    }
+    let said: String = output
+        .lines()
+        .filter(|l| !is_noise(l) && !l.starts_with("Forwarding from "))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let known = explain(output, use_sudo);
+    // Only what is known to need somebody lasts: a cluster that restarts says
+    // many things, and the tunnel gives up by itself in the end.
+    let lasting = known
+        .as_ref()
+        .is_some_and(|m| !m.contains("could not reach the cluster"));
+    let message = known.unwrap_or_else(|| {
+        if said.trim().is_empty() {
+            "kubectl port-forward ended without saying why".into()
+        } else {
+            format!("kubectl port-forward ended: {}", field(&said, 300))
+        }
+    });
+    ForwardProblem { message, lasting }
 }
 
 /// The command without the environment prefix and `2>&1`: what the command
@@ -672,6 +922,8 @@ pub struct PodContainer {
     pub since: Option<String>,
     pub exit_code: Option<i64>,
     pub reason: Option<String>,
+    /// The TCP ports it says it listens on.
+    pub ports: Vec<u16>,
     #[serde(skip)]
     started: bool,
 }
@@ -693,6 +945,19 @@ pub struct Pod {
     pub owner_kind: Option<String>,
     pub owner_name: Option<String>,
     pub containers: Vec<PodContainer>,
+}
+
+/// The TCP ports in `80/TCP 53/UDP `, each once.
+fn tcp_ports(s: &str) -> Vec<u16> {
+    let mut found = Vec::new();
+    for p in s.split(' ').filter_map(|p| p.strip_suffix("/TCP")) {
+        if let Ok(p @ 1..) = p.parse::<u16>() {
+            if !found.contains(&p) && found.len() < MAX_PORTS {
+                found.push(p);
+            }
+        }
+    }
+    found
 }
 
 /// Why a container is not simply running: its reason, else its exit code.
@@ -809,7 +1074,7 @@ pub fn parse_pods(
                     initialized: *initialized == "yes",
                 });
             }
-            ["S", kind @ ("main" | "init" | "sidecar"), name, image] if open => {
+            ["S", kind @ ("main" | "init" | "sidecar"), name, image, ports] if open => {
                 if let (Some(raw), Ok(name)) = (all.last_mut(), check_object(name)) {
                     if raw.pod.containers.len() < MAX_POD_CONTAINERS {
                         raw.pod.containers.push(PodContainer {
@@ -822,6 +1087,7 @@ pub fn parse_pods(
                             since: None,
                             exit_code: None,
                             reason: None,
+                            ports: tcp_ports(ports),
                             started: false,
                         });
                     }
@@ -1351,7 +1617,7 @@ mod tests {
     fn a_running_pod_is_read() {
         let p = pod(
             &head("Running", "", ""),
-            &format!("S\tinit\tprep\t\"busybox:1\"\nS\tmain\tweb\t\"nginx:1.27\"\nS\tmain\tside\t\"busybox:1\"\nC\tprep\ttrue\t0\t\tterminated\t{T}\t0\t\"Completed\"\nC\tweb\ttrue\t2\tstarted\trunning\t{T}\t\t\nC\tside\tfalse\t1\tstarted\trunning\t{T}\t\t\n"),
+            &format!("S\tinit\tprep\t\"busybox:1\"\t\nS\tmain\tweb\t\"nginx:1.27\"\t\nS\tmain\tside\t\"busybox:1\"\t\nC\tprep\ttrue\t0\t\tterminated\t{T}\t0\t\"Completed\"\nC\tweb\ttrue\t2\tstarted\trunning\t{T}\t\t\nC\tside\tfalse\t1\tstarted\trunning\t{T}\t\t\n"),
         );
         assert_eq!(
             (p.namespace.as_str(), p.name.as_str()),
@@ -1375,7 +1641,7 @@ mod tests {
 
     #[test]
     fn pod_status_uses_the_words_kubectl_uses() {
-        let main = "S\tmain\tweb\t\"i\"\n";
+        let main = "S\tmain\tweb\t\"i\"\t\n";
         let st = |h: String, m: &str| pod(&h, m).status;
         assert_eq!(st(head("Pending", "", ""), main), "Pending");
         assert_eq!(
@@ -1401,7 +1667,7 @@ mod tests {
             ),
             "Completed"
         );
-        let two = "S\tinit\ta\t\"i\"\nS\tinit\tb\t\"i\"\nS\tmain\tweb\t\"i\"\n";
+        let two = "S\tinit\ta\t\"i\"\t\nS\tinit\tb\t\"i\"\t\nS\tmain\tweb\t\"i\"\t\n";
         assert_eq!(
             st(head("Pending", "", ""), &format!("{two}C\ta\ttrue\t0\t\tterminated\t{T}\t0\t\"Completed\"\nC\tb\tfalse\t0\t\trunning\t{T}\t\t\nC\tweb\tfalse\t0\t\twaiting\t\t\t\"PodInitializing\"\n")),
             "Init:1/2"
@@ -1412,7 +1678,7 @@ mod tests {
         );
         // Once the init containers have run, a crashing sidecar no longer
         // makes the pod "Init:…"; before that it does.
-        let crash = "S\tsidecar\tlog\t\"i\"\nS\tinit\tprep\t\"i\"\nS\tmain\tweb\t\"i\"\nC\tlog\tfalse\t4\t\twaiting\t\t\t\"CrashLoopBackOff\"\nC\tprep\ttrue\t2\t\tterminated\t\t0\t\"Completed\"\nC\tweb\ttrue\t1\tstarted\trunning\t\t\t\n";
+        let crash = "S\tsidecar\tlog\t\"i\"\t\nS\tinit\tprep\t\"i\"\t\nS\tmain\tweb\t\"i\"\t\nC\tlog\tfalse\t4\t\twaiting\t\t\t\"CrashLoopBackOff\"\nC\tprep\ttrue\t2\t\tterminated\t\t0\t\"Completed\"\nC\tweb\ttrue\t1\tstarted\trunning\t\t\t\n";
         let p = pod(&head_ready("Running"), crash);
         assert_eq!((p.status.as_str(), p.ready, p.total), ("Running", 1, 2));
         // Restarts of an init container that is done are not counted.
@@ -1424,7 +1690,7 @@ mod tests {
         );
         // A sidecar keeps running; it does not hold the pod in Init, and it
         // counts as one of the pod's containers, as kubectl counts it.
-        let side = "S\tsidecar\tlog\t\"i\"\nS\tmain\tweb\t\"i\"\n";
+        let side = "S\tsidecar\tlog\t\"i\"\t\nS\tmain\tweb\t\"i\"\t\n";
         let p = pod(&head("Running", "", ""), &format!("{side}C\tlog\ttrue\t0\tstarted\trunning\t{T}\t\t\nC\tweb\ttrue\t0\tstarted\trunning\t{T}\t\t\n"));
         assert_eq!((p.status.as_str(), p.ready, p.total), ("Running", 2, 2));
     }
@@ -1651,5 +1917,278 @@ W\tSecret\tshop\tnope\t{T}\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n"
             false
         )
         .is_ok());
+    }
+
+    fn object(kind: &str, name: &str) -> Object {
+        Object::new(kind, "shop", name).unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    #[test]
+    fn changes_are_exact_commands() {
+        let run = |kind: &str, change: Change| {
+            change_command(&scope(), &object(kind, "web"), change)
+                .map(|c| policy_text(&c).to_string())
+        };
+        let start = "kubectl --context=prod --request-timeout=20s";
+        assert_eq!(
+            run("Deployment", Change::Restart),
+            Ok(format!(
+                "{start} rollout restart --namespace=shop deployment/web"
+            ))
+        );
+        assert_eq!(
+            run("StatefulSet", Change::Scale { from: 3, to: 0 }),
+            Ok(format!(
+                "{start} scale --namespace=shop --current-replicas=3 --replicas=0 statefulset/web"
+            ))
+        );
+        assert_eq!(
+            run("Pod", Change::Delete),
+            Ok(format!(
+                "{start} delete --namespace=shop --wait=false pod/web"
+            ))
+        );
+        let root = Scope::new(Tool::K3s, "default", true).unwrap_or_else(|e| panic!("{e}"));
+        let c = change_command(&root, &object("DaemonSet", "agent"), Change::Restart);
+        assert_eq!(
+            c.as_deref().map(shown),
+            Ok("sudo -n k3s kubectl --context=default --request-timeout=20s rollout restart --namespace=shop daemonset/agent".into())
+        );
+    }
+
+    #[test]
+    fn only_changes_that_fit_the_object_are_built() {
+        let scale = Change::Scale { from: 1, to: 2 };
+        for (kind, change) in [
+            ("DaemonSet", scale),
+            ("Pod", scale),
+            ("Pod", Change::Restart),
+            ("Deployment", Change::Delete),
+            ("StatefulSet", Change::Delete),
+            ("DaemonSet", Change::Delete),
+        ] {
+            assert!(
+                change_command(&scope(), &object(kind, "web"), change).is_err(),
+                "{kind} {change:?}"
+            );
+        }
+        for kind in ["Job", "Namespace", "deployment", "pods", "", "Pod,Secret"] {
+            assert!(Object::new(kind, "shop", "web").is_err(), "{kind}");
+        }
+        for name in [
+            "", "-n", "a b", "web;id", "$(id)", "--all", "web/x", "a'b", "a\nb",
+        ] {
+            assert!(Object::new("Pod", "shop", name).is_err(), "{name:?}");
+            assert!(Object::new("Pod", name, "web").is_err(), "{name:?}");
+        }
+    }
+
+    #[test]
+    fn a_change_is_read_from_the_window_strictly() {
+        assert_eq!(Change::parse("restart", None, None), Ok(Change::Restart));
+        assert_eq!(Change::parse("delete", None, None), Ok(Change::Delete));
+        assert_eq!(
+            Change::parse("scale", Some(3), Some(5)),
+            Ok(Change::Scale { from: 3, to: 5 })
+        );
+        assert!(Change::parse("scale", None, Some(5)).is_err());
+        assert!(Change::parse("scale", Some(3), None).is_err());
+        assert!(Change::parse("scale", Some(3), Some(3)).is_err());
+        assert!(Change::parse("scale", Some(3), Some(MAX_REPLICAS)).is_ok());
+        assert!(Change::parse("scale", Some(3), Some(MAX_REPLICAS + 1)).is_err());
+        assert!(Change::parse("drain", None, None).is_err());
+    }
+
+    #[test]
+    fn changes_are_never_forced_or_wide() {
+        let s = scope();
+        let mut all = Vec::new();
+        for kind in ["Deployment", "StatefulSet", "DaemonSet", "Pod"] {
+            let o = object(kind, "web");
+            for change in [
+                Change::Restart,
+                Change::Scale { from: 1, to: 0 },
+                Change::Delete,
+            ] {
+                all.extend(change_command(&s, &o, change));
+            }
+            all.extend(forward_command(&s, &o, 80));
+        }
+        assert_eq!(all.len(), 9);
+        for cmd in all {
+            assert!(cmd.starts_with("export LC_ALL=C; kubectl --context=prod "));
+            for word in [
+                "--force",
+                "--all",
+                "grace-period",
+                "selector",
+                " -l",
+                "0.0.0.0",
+                "--now",
+                "--cascade",
+                " -A",
+            ] {
+                assert!(!cmd.contains(word), "{word} in {cmd}");
+            }
+            assert_eq!(cmd.matches('/').count(), 1, "one object: {cmd}");
+        }
+    }
+
+    #[test]
+    fn a_forward_listens_on_the_hosts_loopback_only() {
+        assert_eq!(
+            forward_command(&scope(), &object("Deployment", "web"), 8080)
+                .as_deref()
+                .map(shown),
+            Ok("kubectl --context=prod --request-timeout=20s port-forward --address=127.0.0.1 --pod-running-timeout=20s --namespace=shop deployment/web :8080".into())
+        );
+        assert!(forward_command(&scope(), &object("Pod", "web-1"), 0).is_err());
+        assert!(forward_command(&scope(), &object("DaemonSet", "agent"), 80).is_err());
+    }
+
+    #[test]
+    fn the_forwarded_port_is_read_from_a_whole_true_line() {
+        let ok = "Forwarding from 127.0.0.1:43211 -> 80\r\n";
+        assert_eq!(forwarded_port(ok, 80), Some(43211));
+        assert_eq!(
+            forwarded_port(&format!("Warning: old\r\n{ok}"), 80),
+            Some(43211)
+        );
+        for not in [
+            // Still arriving.
+            "Forwarding from 127.0.0.1:432",
+            "Forwarding from 127.0.0.1:43211 -> 80",
+            "Forwarding from 127.0.0.1:43211 -> 8080\r\n",
+            "Forwarding from 10.0.0.9:43211 -> 80\r\n",
+            "Forwarding from [::1]:43211 -> 80\r\n",
+            "Forwarding from 127.0.0.1:0 -> 80\r\n",
+            "Forwarding from 127.0.0.1:99999 -> 80\r\n",
+            "x Forwarding from 127.0.0.1:43211 -> 80\r\n",
+            "",
+        ] {
+            assert_eq!(forwarded_port(not, 80), None, "{not:?}");
+        }
+    }
+
+    #[test]
+    fn failed_changes_are_explained() {
+        let command = change_command(
+            &scope(),
+            &object("Deployment", "web"),
+            Change::Scale { from: 7, to: 4 },
+        )
+        .unwrap_or_default();
+        let done = change_result(&command, "deployment.apps/web scaled\n", Some(0), false);
+        assert!(done.ok && done.hint.is_none());
+        assert_eq!(done.output, "deployment.apps/web scaled");
+        assert!(done.command.starts_with("kubectl --context=prod"));
+        let hint = |out: &str| {
+            let r = change_result(&command, out, Some(1), false);
+            assert!(!r.ok);
+            r.hint.unwrap_or_default()
+        };
+        let moved = hint("error: Expected replicas to be 7, was 3\n");
+        assert!(moved.contains("changed since"), "{moved}");
+        let no = hint("Error from server (Forbidden): deployments.apps \"web\" is forbidden: User \"dev\" cannot patch resource \"deployments/scale\" in API group \"apps\" in the namespace \"shop\"\n");
+        assert_eq!(
+            no,
+            "This cluster login may not change that (deployments/scale)."
+        );
+        assert!(hint("Error from server (NotFound): pods \"x\" not found").contains("is gone"));
+        // No answer at all is not a success.
+        assert!(!change_result(&command, "", None, false).ok);
+    }
+
+    #[test]
+    fn a_forward_that_ended_says_why_and_whether_to_try_again() {
+        let p = |out: &str| forward_problem(out, 8443, false);
+        let refused = p("Forwarding from 127.0.0.1:39525 -> 8443\r\nHandling connection for 39525\r\nE1227 09:38:10.069950   27365 portforward.go:413] \"Unhandled Error\" err=<\r\n\tan error occurred forwarding 39525 -> 8443: error forwarding port 8443 to pod 6b: socat E connect(5, AF=2 127.0.0.1:8443, 16): Connection refused\r\n >\r\nerror: lost connection to pod\r\n");
+        assert!(
+            refused.message.contains("listens on port 8443"),
+            "{}",
+            refused.message
+        );
+        assert!(!refused.lasting);
+        let lost = p("Forwarding from 127.0.0.1:1 -> 8443\r\nE1227 09:38:18.193679   27475 portforward.go:413] \"Unhandled Error\" err=\"an error occurred forwarding: container not running (9f)\"\r\nerror: lost connection to pod\r\n");
+        assert!(
+            lost.message.contains("stopped or was replaced"),
+            "{}",
+            lost.message
+        );
+        assert!(!lost.lasting);
+        let none = p("error: timed out waiting for the condition\r\n");
+        assert!(
+            none.message.contains("No pod of it was running"),
+            "{}",
+            none.message
+        );
+        assert!(!none.lasting);
+        let no = p("Error from server (Forbidden): pods \"web-1\" is forbidden: User \"dev\" cannot create resource \"pods/portforward\" in API group \"\" in the namespace \"shop\"\r\n");
+        assert_eq!(no.message, "This cluster login may not forward ports here.");
+        assert!(no.lasting);
+        assert!(p("Error from server (NotFound): pods \"web-1\" not found\r\n").lasting);
+        assert!(p("sudo: a password is required\r\n").lasting);
+        let down = p("The connection to the server 10.0.0.1:6443 was refused - did you specify the right host or port?\r\n");
+        assert!(
+            down.message.contains("could not reach the cluster") && !down.lasting,
+            "{}",
+            down.message
+        );
+        // The API server restarting says many things; none of them lasts.
+        for busy in [
+            "Error from server (ServiceUnavailable): the server is currently unable to handle the request",
+            "Error from server (InternalError): an error on the server",
+            "error: \u{1b}[33;1mWarning:\u{1b}[0m something new",
+        ] {
+            assert!(!p(&format!("{busy}\r\n")).lasting, "{busy}");
+        }
+        let asleep = p(
+            "error: unable to forward port because pod is not running. Current status=Pending\r\n",
+        );
+        assert!(
+            asleep.message.contains("is not running") && !asleep.lasting,
+            "{}",
+            asleep.message
+        );
+        // Dropped without a word, and escapes in an unknown error.
+        assert!(!p("").lasting && !p("").message.is_empty());
+        assert!(!p("error: \u{1b}[31modd\r\n").message.contains('\u{1b}'));
+    }
+
+    #[test]
+    fn a_change_without_a_clear_answer_says_it_may_have_happened() {
+        let r = |out: &str, code| change_result("kubectl x", out, code, false);
+        let cut = r("", None);
+        assert!(!cut.ok && may_have_happened(&cut));
+        let hint = cut.hint.unwrap_or_default();
+        assert!(hint.contains("may still have gone through"), "{hint}");
+        for late in [
+            "Error from server (Timeout): the server was unable to return a response in the time allotted",
+            "Unable to connect to the server: net/http: request canceled (Client.Timeout exceeded while awaiting headers)",
+            "Error: context deadline exceeded",
+            "Unable to connect to the server: unexpected EOF",
+        ] {
+            let late = r(late, Some(1));
+            assert!(may_have_happened(&late), "{}", late.output);
+            assert!(late.hint.unwrap_or_default().contains("may still have"));
+        }
+        assert!(!may_have_happened(&r(
+            "deployment.apps/web restarted",
+            Some(0)
+        )));
+        assert!(!may_have_happened(&r("error: no", Some(1))));
+        assert!(!may_have_happened(&r(
+            "The connection to the server 10.0.0.1:6443 was refused",
+            Some(1)
+        )));
+    }
+
+    #[test]
+    fn container_ports_are_read_as_numbers() {
+        let p = pod(
+            &head_ready("Running"),
+            "S\tmain\tweb\t\"nginx\"\t80/TCP 53/UDP 8443/TCP 80/TCP 0/TCP x/TCP 70000/TCP \n",
+        );
+        assert_eq!(p.containers[0].ports, [80, 8443]);
     }
 }

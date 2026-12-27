@@ -8,12 +8,15 @@
 //! id = "db-admin"
 //! name = "Postgres on db-01"
 //! host = "db-01"            # a saved host's name
-//! kind = "local"            # local (-L), remote (-R) or dynamic (-D, SOCKS5)
+//! kind = "local"            # local (-L), remote (-R), dynamic (-D, SOCKS5) or kubernetes
 //! bind_port = 5433          # listen here on this computer
 //! target_host = "127.0.0.1" # as seen from the server
 //! target_port = 5432
 //! auto_start = true
 //! ```
+//!
+//! A `kubernetes` tunnel has a `[tunnel.kube]` table ([`KubeTarget`])
+//! instead of a `target_host`, and listens on loopback only.
 //!
 //! Nothing secret is stored: a tunnel logs in the way its saved host does.
 //! `bind_address` defaults to loopback, so only this computer can use a
@@ -44,6 +47,55 @@ pub enum TunnelKind {
     Remote,
     /// `ssh -D`: a SOCKS5 proxy here; apps choose where to go through the server.
     Dynamic,
+    /// `kubectl port-forward` on the server, and `ssh -L` to it: a port here
+    /// reaches a port of a pod.
+    Kubernetes,
+}
+
+/// What a Kubernetes tunnel reaches, and through which `kubectl`. Names
+/// only: the cluster's credentials stay on the server.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KubeTarget {
+    /// `kubectl` or `k3s`.
+    pub tool: String,
+    /// The context in the server's kubeconfig.
+    pub context: String,
+    pub namespace: String,
+    /// `Pod`, `Deployment` or `StatefulSet`.
+    pub kind: String,
+    pub name: String,
+    /// Run kubectl with `sudo -n`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sudo: bool,
+}
+
+impl KubeTarget {
+    fn validate(&self) -> Result<(), String> {
+        // Nothing a shell treats specially, and no leading `-`. The command
+        // builder (setu_server::kubernetes) checks each name again.
+        let plain = |s: &str, extra: &str| {
+            s.len() <= 253
+                && s.starts_with(|c: char| c.is_ascii_alphanumeric())
+                && s.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || extra.contains(c))
+        };
+        if !matches!(self.tool.as_str(), "kubectl" | "k3s") {
+            return Err(format!("{:?} is not a Kubernetes tool", self.tool));
+        }
+        if !matches!(self.kind.as_str(), "Pod" | "Deployment" | "StatefulSet") {
+            return Err(format!("a tunnel cannot go to a {:?}", self.kind));
+        }
+        if !plain(&self.context, "._:/@-") {
+            return Err(format!("{:?} is not a context name", self.context));
+        }
+        if !plain(&self.namespace, "-") {
+            return Err(format!("{:?} is not a namespace name", self.namespace));
+        }
+        if !plain(&self.name, "-.") {
+            return Err(format!("{:?} is not a Kubernetes name", self.name));
+        }
+        Ok(())
+    }
 }
 
 fn loopback() -> String {
@@ -76,6 +128,10 @@ pub struct Tunnel {
     /// Start when Setu opens.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub auto_start: bool,
+    /// The pod or workload a Kubernetes tunnel goes to (only that kind).
+    /// Last, because TOML writes it as a table of its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kube: Option<KubeTarget>,
 }
 
 impl Tunnel {
@@ -112,7 +168,31 @@ impl Tunnel {
                 "tunnel {name:?} needs a port to listen on (1-65535)"
             ));
         }
+        if self.kube.is_some() != (self.kind == TunnelKind::Kubernetes) {
+            return Err(format!(
+                "tunnel {name:?} must name a pod or workload if it is a Kubernetes tunnel, and only then"
+            ));
+        }
         match self.kind {
+            TunnelKind::Kubernetes => {
+                if let Some(kube) = &self.kube {
+                    kube.validate()
+                        .map_err(|e| format!("tunnel {name:?}: {e}"))?;
+                }
+                if self.is_shared() {
+                    return Err(format!(
+                        "tunnel {name:?} goes into a cluster, so it may listen on this computer only (127.0.0.1)"
+                    ));
+                }
+                if self.target_host.is_some() {
+                    return Err(format!(
+                        "tunnel {name:?} goes to a pod, so it has no destination host"
+                    ));
+                }
+                if !self.target_port.is_some_and(|p| p != 0) {
+                    return Err(format!("tunnel {name:?} needs the pod's port"));
+                }
+            }
             TunnelKind::Dynamic => {
                 if self.target_host.is_some() || self.target_port.is_some() {
                     return Err(format!(
@@ -134,7 +214,8 @@ impl Tunnel {
         Ok(())
     }
 
-    /// `-L 5433:127.0.0.1:5432` and the like, as OpenSSH would write it.
+    /// `-L 5433:127.0.0.1:5432` and the like, as OpenSSH would write it, or
+    /// the `kubectl port-forward` that does the same from the server.
     pub fn summary(&self) -> String {
         let bind = if self.is_shared() {
             format!("{}:{}", self.bind_address, self.bind_port)
@@ -152,6 +233,22 @@ impl Tunnel {
             TunnelKind::Local => format!("-L {bind}:{}", target()),
             TunnelKind::Remote => format!("-R {bind}:{}", target()),
             TunnelKind::Dynamic => format!("-D {bind}"),
+            TunnelKind::Kubernetes => self.kube.as_ref().map_or_else(String::new, |k| {
+                format!(
+                    "{}{} --context={} port-forward --namespace={} {}/{} {bind}:{}",
+                    if k.sudo { "sudo -n " } else { "" },
+                    if k.tool == "k3s" {
+                        "k3s kubectl"
+                    } else {
+                        "kubectl"
+                    },
+                    k.context,
+                    k.namespace,
+                    k.kind.to_ascii_lowercase(),
+                    k.name,
+                    self.target_port.unwrap_or(0)
+                )
+            }),
         }
     }
 }
@@ -371,7 +468,80 @@ mod tests {
             target_host: Some("127.0.0.1".into()),
             target_port: Some(5432),
             auto_start: false,
+            kube: None,
         }
+    }
+
+    fn kube(id: &str, port: u16) -> Tunnel {
+        Tunnel {
+            kind: TunnelKind::Kubernetes,
+            target_host: None,
+            target_port: Some(80),
+            kube: Some(KubeTarget {
+                tool: "kubectl".into(),
+                context: "arn:aws:eks:eu-1:12:cluster/prod".into(),
+                namespace: "shop".into(),
+                kind: "Deployment".into(),
+                name: "web".into(),
+                sudo: false,
+            }),
+            ..local(id, port)
+        }
+    }
+
+    #[test]
+    fn a_kubernetes_tunnel_is_saved_and_read_back() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let store = TunnelStore::in_dir(dir.path());
+        let mut list = TunnelList::default();
+        list.upsert(kube("web", 8080)).expect("add");
+        // A plain one after it: the target's table must not swallow it.
+        list.upsert(local("db", 5433)).expect("add");
+        store.save(&list).expect("save");
+        assert_eq!(store.load().expect("load").tunnels, list.tunnels);
+        let text = std::fs::read_to_string(store.path()).expect("read");
+        assert!(text.contains("kind = \"kubernetes\""), "{text}");
+        assert!(!text.contains("sudo"), "off is the default: {text}");
+        assert_eq!(
+            kube("web", 8080).summary(),
+            "kubectl --context=arn:aws:eks:eu-1:12:cluster/prod port-forward --namespace=shop deployment/web 8080:80"
+        );
+        let mut root = kube("web", 8080);
+        if let Some(k) = root.kube.as_mut() {
+            k.tool = "k3s".into();
+            k.sudo = true;
+        }
+        assert!(root.summary().starts_with("sudo -n k3s kubectl --context="));
+    }
+
+    #[test]
+    fn a_kubernetes_tunnel_with_odd_values_is_refused() {
+        let check = |f: &dyn Fn(&mut Tunnel)| {
+            let mut t = kube("x", 8080);
+            f(&mut t);
+            t.validate()
+        };
+        let target = |f: &dyn Fn(&mut KubeTarget)| check(&|t| t.kube.iter_mut().for_each(f));
+        assert_eq!(check(&|_| {}), Ok(()));
+        assert!(check(&|t| t.kube = None).is_err());
+        assert!(check(&|t| t.target_port = None).is_err());
+        assert!(check(&|t| t.target_port = Some(0)).is_err());
+        assert!(check(&|t| t.target_host = Some("127.0.0.1".into())).is_err());
+        // Never open to the network, not even from a hand-edited file.
+        assert!(check(&|t| t.bind_address = "0.0.0.0".into()).is_err());
+        assert!(check(&|t| t.bind_address = "192.168.1.5".into()).is_err());
+        assert!(check(&|t| t.kind = TunnelKind::Local).is_err());
+        for bad in ["", "-x", "a b", "a;id", "$(id)", "a'b", "a\nb"] {
+            assert!(target(&|k| k.context = bad.into()).is_err(), "{bad:?}");
+            assert!(target(&|k| k.namespace = bad.into()).is_err(), "{bad:?}");
+            assert!(target(&|k| k.name = bad.into()).is_err(), "{bad:?}");
+            assert!(target(&|k| k.tool = bad.into()).is_err(), "{bad:?}");
+            assert!(target(&|k| k.kind = bad.into()).is_err(), "{bad:?}");
+        }
+        // A plain tunnel names no cluster.
+        let mut plain = local("y", 1);
+        plain.kube = kube("x", 1).kube;
+        assert!(plain.validate().is_err());
     }
 
     #[test]

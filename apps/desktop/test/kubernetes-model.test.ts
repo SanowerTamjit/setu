@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { KubeEvent, Pod, PodContainer, Workload } from "../src/ipc";
-import { ageText, containerText, defaultContainer, filterPods, filterWorkloads, groupWorkloads, listStatus, podCounts, podFacts, podState, podsOf, sortEvents, startNamespace, workloadCounts, workloadFacts, workloadState } from "../src/kubernetes-model";
+import type { KubeEvent, KubeTarget, Pod, PodContainer, TunnelEntry, Workload } from "../src/ipc";
+import { ageText, changeConfirm, containerText, defaultContainer, filterPods, filterWorkloads, forwardPorts, forwardStart, freeLocalPort, groupWorkloads, listStatus, podCounts, podFacts, podState, podsOf, readReplicas, sortEvents, startNamespace, workloadActions, workloadCounts, workloadFacts, workloadState } from "../src/kubernetes-model";
 
 const T0 = "2026-12-23T10:00:00Z";
 const NOW = Date.parse("2026-12-23T13:05:00Z");
 
-const ct = (over: Partial<PodContainer> = {}): PodContainer => ({ name: "web", image: "nginx:1.27", kind: "main", ready: true, restarts: 0, state: "running", since: T0, exitCode: null, reason: null, ...over });
+const ct = (over: Partial<PodContainer> = {}): PodContainer => ({ name: "web", image: "nginx:1.27", kind: "main", ready: true, restarts: 0, state: "running", since: T0, exitCode: null, reason: null, ports: [], ...over });
 const pod = (over: Partial<Pod> = {}): Pod => ({
   namespace: "shop",
   name: "web-5d9-x1",
@@ -193,5 +193,82 @@ describe("words", () => {
     const e = (reason: string, warning: boolean, last: string | null): KubeEvent => ({ namespace: "shop", warning, object: "Pod/x", count: 1, last, reason, message: "" });
     const list = [e("old", false, T0), e("new", false, "2026-12-23T12:00:00Z"), e("warn", true, T0), e("none", true, null)];
     expect(sortEvents(list).map((x) => x.reason)).toEqual(["warn", "none", "new", "old"]);
+  });
+});
+
+describe("changes", () => {
+  const at = { host: "bastion", context: "prod" };
+
+  it("offers what fits the kind", () => {
+    expect(workloadActions(wl())).toEqual({ restart: true, scale: true, forward: true });
+    expect(workloadActions(wl({ kind: "StatefulSet" }))).toEqual({ restart: true, scale: true, forward: true });
+    expect(workloadActions(wl({ kind: "DaemonSet" }))).toEqual({ restart: true, scale: false, forward: false });
+    expect(workloadActions(wl({ kind: "Job" }))).toEqual({ restart: false, scale: false, forward: false });
+    // Nothing to restart or reach at 0, but it can be scaled up.
+    expect(workloadActions(wl({ wanted: 0 }))).toEqual({ restart: false, scale: true, forward: false });
+  });
+
+  it("says where a change happens", () => {
+    for (const c of [{ action: "restart" }, { action: "scale", from: 3, to: 5 }] as const) {
+      const q = changeConfirm(c, wl(), at);
+      expect(q.what).toContain("shop");
+      expect(q.what).toContain("prod");
+    }
+    expect(changeConfirm({ action: "scale", from: 3, to: 5 }, wl(), at)).toMatchObject({ title: "Scale web to 5?", button: "Scale to 5", danger: false });
+  });
+
+  it("warns before an outage", () => {
+    const zero = changeConfirm({ action: "scale", from: 3, to: 0 }, wl(), at);
+    expect(zero.danger).toBe(true);
+    expect(zero.warning).toContain("stops completely");
+    expect(changeConfirm({ action: "restart" }, wl({ kind: "StatefulSet", wanted: 1 }), at).warning).toContain("unavailable");
+    expect(changeConfirm({ action: "restart" }, wl(), at).warning).toBeNull();
+  });
+
+  it("says whether a deleted pod comes back", () => {
+    const back = changeConfirm({ action: "delete" }, pod(), at);
+    expect(back.what).toContain("Deployment web makes a new one");
+    expect(back.warning).toBeNull();
+    expect(back.danger).toBe(true);
+    const gone = changeConfirm({ action: "delete" }, pod({ ownerKind: null, ownerName: null }), at);
+    expect(gone.warning).toContain("gone for good");
+  });
+
+  it("reads a number of pods strictly", () => {
+    expect(readReplicas(" 5 ", 3)).toEqual({ to: 5 });
+    expect(readReplicas("0", 3)).toEqual({ to: 0 });
+    for (const bad of ["", "-1", "1.5", "1e3", "abc", "1001", "3"]) expect(readReplicas(bad, 3)).toHaveProperty("error");
+  });
+
+  it("suggests ports to forward", () => {
+    const two = [pod({ containers: [ct({ ports: [8443, 80] }), ct({ kind: "init", ports: [1] })] }), pod({ name: "b", containers: [ct({ ports: [80] })] })];
+    expect(forwardPorts(two)).toEqual([8443, 80]);
+    expect(forwardPorts([])).toEqual([]);
+    expect(freeLocalPort(6379, [])).toBe(6379);
+    // Low ports need administrator rights, so 80 becomes 8080.
+    expect(freeLocalPort(80, [])).toBe(8080);
+    expect(freeLocalPort(80, [8080, 8081])).toBe(8082);
+    expect(freeLocalPort(65535, [65535])).toBe(1024);
+  });
+
+  it("starts a forward from the tunnel saved for that port", () => {
+    const web: KubeTarget = { tool: "kubectl", context: "prod", namespace: "shop", kind: "Deployment", name: "web", sudo: false };
+    const entry = (id: string, bindPort: number, targetPort: number, over: Partial<TunnelEntry> = {}) =>
+      ({ id, name: id, host: "bastion", kind: "kubernetes", bindAddress: "127.0.0.1", bindPort, targetPort, kube: web, ...over }) as TunnelEntry;
+    const saved = [entry("mine", 9000, 80), entry("db", 5432, 5432, { kind: "local", kube: null }), entry("far", 8443, 1, { kind: "remote", kube: null })];
+    const at80 = forwardStart(saved, "bastion", web, 80);
+    expect([at80.saved?.id, at80.port, at80.name]).toEqual(["mine", 9000, "mine"]);
+    // Rust leaves `sudo` out when it is off.
+    const { sudo: _, ...bare } = web;
+    expect(forwardStart([entry("mine", 9000, 80, { kube: bare })], "bastion", web, 80).saved?.id).toBe("mine");
+    // Another port of the same workload is a tunnel of its own, beside the first.
+    expect(forwardStart([entry("mine", 8080, 80)], "bastion", web, 8080)).toEqual({ saved: undefined, port: 8081, name: "web (shop)" });
+    expect(forwardStart(saved, "bastion", web, 5432).port).toBe(5433);
+    // A remote tunnel listens on the server.
+    expect(forwardStart(saved, "bastion", web, 8443).port).toBe(8443);
+    // The same name through another host, cluster or login is not the same.
+    expect(forwardStart(saved, "other", web, 80).saved).toBeUndefined();
+    expect(forwardStart(saved, "bastion", { ...web, sudo: true }, 80).saved).toBeUndefined();
+    expect(forwardStart(saved, "bastion", { ...web, context: "test" }, 80).saved).toBeUndefined();
   });
 });

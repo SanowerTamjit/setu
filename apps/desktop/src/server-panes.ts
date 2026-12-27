@@ -17,7 +17,7 @@ export function resultBox(r: ActionResult): HTMLElement {
   return el(
     "div",
     { className: `net-result ${r.ok ? "good" : "bad"} srv-result`, role: "status" },
-    el("p", { className: "net-headline" }, r.ok ? "Done." : `It did not work${r.code !== null ? ` (exit code ${r.code})` : ""}.`),
+    el("p", { className: "net-headline" }, r.ok ? "Done." : r.code !== null ? `It did not work (exit code ${r.code}).` : "It ended without an answer."),
     el("code", { className: "srv-command small" }, r.command),
     ...(r.hint ? [el("p", { className: "net-small" }, r.hint)] : []),
     ...(r.output ? [el("pre", { className: "net-lines" }, r.output)] : []),

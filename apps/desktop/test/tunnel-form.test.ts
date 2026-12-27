@@ -92,3 +92,25 @@ describe("words for a tunnel", () => {
     expect(readForm(formFor(t, "x"))).toEqual({ tunnel: t });
   });
 });
+
+describe("a Kubernetes tunnel", () => {
+  const kube = { tool: "kubectl", context: "prod", namespace: "shop", kind: "Deployment", name: "web", sudo: false } as const;
+  const kubeForm = (over: Partial<TunnelForm> = {}) => form({ kind: "kubernetes", bindPort: "8080", targetPort: "80", targetHost: "", kube, ...over });
+
+  it("keeps its target and never listens on the network", () => {
+    const r = readForm(kubeForm({ shared: true }));
+    expect(r).toMatchObject({ tunnel: { kind: "kubernetes", bindAddress: "127.0.0.1", bindPort: 8080, targetPort: 80, kube } });
+    expect("tunnel" in r && r.tunnel.targetHost).toBeUndefined();
+  });
+
+  it("explains a missing port", () => {
+    expect(readForm(kubeForm({ targetPort: "x" }))).toEqual({ error: "The pod's port must be a number from 1 to 65535." });
+  });
+
+  it("goes through an edit unchanged, and says how to use it", () => {
+    const r = readForm(kubeForm());
+    if (!("tunnel" in r)) throw new Error("no tunnel");
+    expect(readForm(formFor(r.tunnel, "other"))).toEqual(r);
+    expect(usage(r.tunnel)).toBe("Connect to localhost:8080 to reach port 80 of deployment web (namespace shop, cluster prod) through db-01.");
+  });
+});

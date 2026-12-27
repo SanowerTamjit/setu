@@ -5,20 +5,28 @@
 //! from disk and checked again here, and its host must be a saved host.
 //! Like workflow runs, tunnels never prompt: host keys must already be
 //! trusted, and passwords or passphrases come from the vault only.
+//!
+//! A Kubernetes tunnel also runs `kubectl port-forward` on its host
+//! ([`crate::kube_forward`]) and forwards to the loopback port that opens.
+//! Its command is built from checked names and the command policy is asked
+//! at every start and reconnect.
 
 use crate::hosts::Hosts;
+use crate::kube_forward::KubeForward;
+use crate::kubernetes::{allowed, tunnel_command};
 use crate::ssh::{check_access, connect_client, ConnectFailure, ConnectRequest, Login};
 use crate::vault::VaultState;
 use serde::{Deserialize, Serialize};
 use setu_core::extend::{AuditAction, AuditEvent, AuditOutcome, Extensions};
 use setu_core::paths::{self, Os, ProcessEnv};
-use setu_hosts::tunnels::{Tunnel, TunnelKind, TunnelList, TunnelStore};
+use setu_hosts::tunnels::{KubeTarget, Tunnel, TunnelKind, TunnelList, TunnelStore};
 use setu_hosts::Host;
 use setu_ssh::tunnel::{Forwarding, TunnelStats};
 use setu_ssh::SshClient;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
+use tauri::async_runtime::JoinHandle;
 use tauri::State;
 use tokio::sync::watch;
 
@@ -28,6 +36,15 @@ const MAX_BACKOFF: Duration = Duration::from_secs(30);
 const MAX_RECONNECTS: u32 = 30;
 /// How often a running tunnel checks that its connection is still up.
 const WATCH_EVERY: Duration = Duration::from_millis(500);
+
+/// A port-forward that ran at least this long was a working one. kubectl ends
+/// when the pod refuses a connection, so one that keeps ending sooner must
+/// not start the pauses over.
+const STEADY: Duration = Duration::from_secs(10);
+
+/// How long a tunnel started again waits for its last run to let go of the
+/// port.
+const LET_GO: Duration = Duration::from_secs(5);
 
 /// Where a tunnel is in its life.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -77,6 +94,8 @@ impl TunnelStatus {
 struct Running {
     stop: watch::Sender<bool>,
     shared: Arc<Shared>,
+    /// The supervisor; none for a tunnel that could not even be started.
+    task: Option<JoinHandle<()>>,
 }
 
 #[derive(Default)]
@@ -113,6 +132,8 @@ impl Shared {
 pub struct Tunnels {
     store: Result<TunnelStore, String>,
     running: Mutex<HashMap<String, Running>>,
+    /// Stopped tunnels that may still hold their port.
+    ending: Mutex<HashMap<String, JoinHandle<()>>>,
     /// Serialises read-modify-write of the file.
     file: Mutex<()>,
 }
@@ -135,6 +156,7 @@ impl Tunnels {
         Tunnels {
             store,
             running: Mutex::new(HashMap::new()),
+            ending: Mutex::new(HashMap::new()),
             file: Mutex::new(()),
         }
     }
@@ -186,6 +208,9 @@ impl Tunnels {
     fn stop(&self, id: &str) {
         if let Some(running) = self.running.lock().ok().and_then(|mut r| r.remove(id)) {
             let _ = running.stop.send(true);
+            if let (Some(task), Ok(mut ending)) = (running.task, self.ending.lock()) {
+                ending.insert(id.to_string(), task);
+            }
         }
     }
 
@@ -224,9 +249,19 @@ impl Tunnels {
             shared: Arc::clone(&shared),
             stopped,
         };
-        tauri::async_runtime::spawn(supervisor.run());
+        // One that failed is still listed; one that was stopped may not have
+        // let go of its port yet.
+        self.stop(id);
+        let last = self.ending.lock().ok().and_then(|mut e| e.remove(id));
+        let task = tauri::async_runtime::spawn(async move {
+            if let Some(last) = last {
+                let _ = tokio::time::timeout(LET_GO, last).await;
+            }
+            supervisor.run().await;
+        });
+        let task = Some(task);
         let mut running = self.running.lock().map_err(|_| "tunnels lock poisoned")?;
-        if let Some(old) = running.insert(id.to_string(), Running { stop, shared }) {
+        if let Some(old) = running.insert(id.to_string(), Running { stop, shared, task }) {
             let _ = old.stop.send(true);
         }
         Ok(())
@@ -252,7 +287,8 @@ impl Tunnels {
         });
         let (stop, _) = watch::channel(true);
         if let Ok(mut running) = self.running.lock() {
-            running.insert(id.to_string(), Running { stop, shared });
+            let task = None;
+            running.insert(id.to_string(), Running { stop, shared, task });
         }
     }
 }
@@ -275,41 +311,93 @@ enum Attempt {
     Retry(String),
 }
 
+/// A running tunnel's parts.
+struct Carrier {
+    client: Arc<SshClient>,
+    forwarding: Forwarding,
+    /// The far end of a Kubernetes tunnel.
+    kubectl: Option<KubeForward>,
+}
+
+/// How a running tunnel ended.
+enum Ended {
+    Stopped,
+    /// With what to say while reconnecting.
+    Dropped(String),
+}
+
+/// The tries that count after a tunnel ran for `lived` and dropped.
+fn tries_after(tries: u32, kind: TunnelKind, lived: Duration) -> u32 {
+    if kind == TunnelKind::Kubernetes && lived < STEADY {
+        tries
+    } else {
+        0
+    }
+}
+
 impl Supervisor {
     async fn run(mut self) {
         // Failed tries in a row, and drops since it was started.
         let mut tries = 0u32;
         let mut reconnects = 0u32;
         let mut ever_ran = false;
+        // Why a port-forward last ended: shown on while it runs again,
+        // since it is back within seconds.
+        let mut last_problem: Option<String> = None;
         loop {
             if *self.stopped.borrow() {
                 break;
             }
-            match self.connect_and_forward().await {
-                Ok((client, forwarding)) => {
+            // Stop does not wait for a login or for kubectl: dropping what was
+            // begun closes its connection, which ends kubectl too.
+            let mut stopped = self.stopped.clone();
+            let attempt = tokio::select! {
+                attempt = self.connect_and_forward() => attempt,
+                _ = stopped.wait_for(|s| *s) => {
+                    self.audit(AuditOutcome::Failed, "stopped before it opened");
+                    break;
+                }
+            };
+            match attempt {
+                Ok(mut carrier) => {
                     ever_ran = true;
-                    tries = 0;
-                    let listening = forwarding.listening().to_string();
+                    let started = Instant::now();
+                    let listening = carrier.forwarding.listening().to_string();
                     if let Ok(mut s) = self.shared.stats.lock() {
-                        *s = Some(Arc::clone(forwarding.stats()));
+                        *s = Some(Arc::clone(carrier.forwarding.stats()));
                     }
                     self.shared.set(|s| {
                         s.phase = Phase::Running;
-                        s.message = None;
+                        s.message = last_problem
+                            .as_ref()
+                            .map(|p| format!("Reconnected. Before that: {p}."));
                         s.listening = Some(listening);
                         s.reconnects = reconnects;
                     });
                     self.audit(AuditOutcome::Succeeded, "");
-                    let dropped = self.watch(&client).await;
-                    forwarding.stop().await;
-                    let _ = client.disconnect().await;
-                    if !dropped {
+                    let ended = self.watch(&mut carrier).await;
+                    // Stop listening first: once kubectl is gone its port
+                    // on the host is anybody's.
+                    carrier.forwarding.stop().await;
+                    if let Some(kubectl) = &carrier.kubectl {
+                        last_problem =
+                            (!carrier.client.is_closed()).then(|| plain(&kubectl.why().message));
+                        kubectl.close();
+                    }
+                    let _ = carrier.client.disconnect().await;
+                    let Ended::Dropped(message) = ended else {
                         break;
+                    };
+                    tries = tries_after(tries, self.tunnel.kind, started.elapsed());
+                    if tries >= MAX_RECONNECTS {
+                        self.audit(AuditOutcome::Failed, "kept ending");
+                        self.fail(message);
+                        return;
                     }
                     reconnects += 1;
                     self.shared.set(|s| {
                         s.phase = Phase::Reconnecting;
-                        s.message = Some("The connection dropped. Reconnecting…".into());
+                        s.message = Some(format!("{message} Reconnecting…"));
                         s.listening = None;
                     });
                 }
@@ -328,7 +416,7 @@ impl Supervisor {
                     }
                     self.shared.set(|s| {
                         s.phase = Phase::Reconnecting;
-                        s.message = Some(format!("{message}. Trying again…"));
+                        s.message = Some(format!("{}. Trying again…", plain(&message)));
                     });
                 }
             }
@@ -345,7 +433,20 @@ impl Supervisor {
         });
     }
 
-    async fn connect_and_forward(&self) -> Result<(Arc<SshClient>, Forwarding), Attempt> {
+    /// The `kubectl` command of a Kubernetes tunnel, if this is one and the
+    /// policy allows it.
+    fn kubectl_command(&self) -> Result<Option<(String, bool)>, Attempt> {
+        let Some(target) = &self.tunnel.kube else {
+            return Ok(None);
+        };
+        let port = self.tunnel.target_port.unwrap_or_default();
+        let command = tunnel_command(target, port).map_err(Attempt::GiveUp)?;
+        allowed(&self.extensions, &self.host.name, &command).map_err(Attempt::GiveUp)?;
+        Ok(Some((command, target.sudo)))
+    }
+
+    async fn connect_and_forward(&self) -> Result<Carrier, Attempt> {
+        let kubectl = self.kubectl_command()?;
         check_access(&self.extensions, Login::for_host(&self.host))
             .await
             .map_err(|e| Attempt::GiveUp(e.unattended_message()))?;
@@ -357,12 +458,35 @@ impl Supervisor {
             Err(e) => return Err(Attempt::GiveUp(e.unattended_message())),
         };
         let t = &self.tunnel;
+        let kubectl = match kubectl {
+            None => None,
+            Some((command, sudo)) => {
+                let port = t.target_port.unwrap_or_default();
+                match KubeForward::open(&client, &command, port, sudo).await {
+                    Ok(k) => Some(k),
+                    Err(p) => {
+                        let _ = client.disconnect().await;
+                        return Err(if p.lasting {
+                            Attempt::GiveUp(p.message)
+                        } else {
+                            Attempt::Retry(p.message)
+                        });
+                    }
+                }
+            }
+        };
         let target_host = t.target_host.as_deref().unwrap_or_default();
         let target_port = t.target_port.unwrap_or_default();
         let forwarding = match t.kind {
             TunnelKind::Local => {
                 client
                     .forward_local(&t.bind_address, t.bind_port, target_host, target_port)
+                    .await
+            }
+            TunnelKind::Kubernetes => {
+                let port = kubectl.as_ref().map_or(0, |k| k.port);
+                client
+                    .forward_local(&t.bind_address, t.bind_port, "127.0.0.1", port)
                     .await
             }
             TunnelKind::Dynamic => client.forward_dynamic(&t.bind_address, t.bind_port).await,
@@ -373,7 +497,11 @@ impl Supervisor {
             }
         };
         match forwarding {
-            Ok(f) => Ok((client, f)),
+            Ok(forwarding) => Ok(Carrier {
+                client,
+                forwarding,
+                kubectl,
+            }),
             Err(e) => {
                 let _ = client.disconnect().await;
                 // A port in use or a server that refuses forwarding will
@@ -383,17 +511,35 @@ impl Supervisor {
         }
     }
 
-    /// Waits until the connection drops (true) or the tunnel is stopped (false).
-    async fn watch(&mut self, client: &SshClient) -> bool {
+    /// Waits until the connection drops, the port-forward behind it ends, or
+    /// the tunnel is stopped.
+    async fn watch(&mut self, carrier: &mut Carrier) -> Ended {
+        let Carrier {
+            client, kubectl, ..
+        } = carrier;
         loop {
             if client.is_closed() {
-                return true;
+                return Ended::Dropped("The connection dropped.".into());
             }
+            let ended = async {
+                match kubectl.as_mut() {
+                    Some(k) => k.ended().await,
+                    None => std::future::pending().await,
+                }
+            };
             tokio::select! {
+                () = ended => {
+                    // The SSH connection dropping ends kubectl's channel too.
+                    let why = match kubectl {
+                        Some(k) if !client.is_closed() => plain(&k.why().message),
+                        _ => "The connection dropped".into(),
+                    };
+                    return Ended::Dropped(format!("{why}."));
+                }
                 _ = tokio::time::sleep(WATCH_EVERY) => {}
                 changed = self.stopped.changed() => {
                     if changed.is_err() || *self.stopped.borrow() {
-                        return false;
+                        return Ended::Stopped;
                     }
                 }
             }
@@ -437,6 +583,11 @@ impl Supervisor {
     }
 }
 
+/// A message without its full stop, to go on from.
+fn plain(message: &str) -> String {
+    message.trim_end_matches('.').to_string()
+}
+
 fn backoff(attempt: u32) -> Duration {
     let secs = 2u64.saturating_pow(attempt.clamp(1, 5));
     Duration::from_secs(secs).min(MAX_BACKOFF)
@@ -450,7 +601,8 @@ pub struct TunnelView {
     #[serde(flatten)]
     tunnel: TunnelOut,
     status: TunnelStatus,
-    /// `-L 5433:127.0.0.1:5432`, as OpenSSH writes it.
+    /// `-L 5433:127.0.0.1:5432`, as OpenSSH writes it, or the same as a
+    /// `kubectl port-forward`.
     summary: String,
     shared: bool,
 }
@@ -473,6 +625,9 @@ pub struct TunnelOut {
     target_port: Option<u16>,
     #[serde(default)]
     auto_start: bool,
+    /// Where a Kubernetes tunnel goes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    kube: Option<KubeTarget>,
 }
 
 impl From<Tunnel> for TunnelOut {
@@ -487,6 +642,7 @@ impl From<Tunnel> for TunnelOut {
             target_host: t.target_host,
             target_port: t.target_port,
             auto_start: t.auto_start,
+            kube: t.kube,
         }
     }
 }
@@ -551,6 +707,10 @@ fn save(state: &Tunnels, hosts: &Hosts, input: TunnelOut) -> Result<String, Stri
     if !known.hosts.iter().any(|h| h.name == input.host) {
         return Err(format!("{:?} is not a saved host", input.host));
     }
+    let kubernetes = input.kind == TunnelKind::Kubernetes;
+    if let (true, Some(target)) = (kubernetes, &input.kube) {
+        tunnel_command(target, input.target_port.unwrap_or_default())?;
+    }
     let mut id = String::new();
     state.change(|list| {
         id = if input.id.is_empty() {
@@ -568,13 +728,14 @@ fn save(state: &Tunnels, hosts: &Hosts, input: TunnelOut) -> Result<String, Stri
             kind: input.kind,
             bind_address: input.bind_address.trim().to_string(),
             bind_port: input.bind_port,
-            target_host: if dynamic {
+            target_host: if dynamic || kubernetes {
                 None
             } else {
                 input.target_host.as_deref().map(|h| h.trim().to_string())
             },
             target_port: if dynamic { None } else { input.target_port },
             auto_start: input.auto_start,
+            kube: if kubernetes { input.kube.clone() } else { None },
         })
     })?;
     Ok(id)
@@ -636,7 +797,54 @@ mod tests {
             target_host: Some(" 127.0.0.1 ".into()),
             target_port: Some(5432),
             auto_start: false,
+            kube: None,
         }
+    }
+
+    fn kube_input(name: &str) -> TunnelOut {
+        TunnelOut {
+            kind: TunnelKind::Kubernetes,
+            target_port: Some(80),
+            kube: Some(KubeTarget {
+                tool: "kubectl".into(),
+                context: "prod".into(),
+                namespace: "shop".into(),
+                kind: "Deployment".into(),
+                name: name.into(),
+                sudo: false,
+            }),
+            ..input("Shop", 8080)
+        }
+    }
+
+    #[test]
+    fn a_kubernetes_tunnel_is_checked_when_saved() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let (state, hosts) = (tunnels(dir.path()), hosts(dir.path()));
+        let id = save(&state, &hosts, kube_input("web")).expect("save");
+        let list = state.load().expect("load");
+        let saved = list.get(&id).expect("saved");
+        assert_eq!(saved.target_host, None);
+        assert_eq!(saved.target_port, Some(80));
+        // A name the cluster could not have.
+        assert!(save(&state, &hosts, kube_input("Web_1")).is_err());
+        // A plain tunnel drops a cluster that was sent along.
+        let mut plain = input("Plain", 9000);
+        plain.kube = kube_input("web").kube;
+        let id = save(&state, &hosts, plain).expect("save");
+        assert_eq!(
+            state.load().expect("load").get(&id).map(|t| t.kube.clone()),
+            Some(None)
+        );
+    }
+
+    #[test]
+    fn a_forward_that_keeps_ending_waits_longer_each_time() {
+        let (short, long) = (Duration::from_secs(3), Duration::from_secs(60));
+        assert_eq!(tries_after(4, TunnelKind::Kubernetes, short), 4);
+        assert_eq!(tries_after(4, TunnelKind::Kubernetes, long), 0);
+        // An SSH drop is not the app's doing: start over, as before.
+        assert_eq!(tries_after(4, TunnelKind::Local, short), 0);
     }
 
     #[test]
@@ -697,6 +905,48 @@ mod tests {
         state.delete(&id).expect("delete");
         assert!(view(&state).tunnels.is_empty());
         assert!(state.delete(&id).is_err());
+    }
+
+    /// A saved tunnel to a server that takes the connection and says nothing.
+    fn to_a_silent_server(dir: &std::path::Path) -> (std::net::TcpListener, Hosts, Tunnels) {
+        let server = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+        let mut host = Host::new("db-01", "127.0.0.1");
+        host.port = server.local_addr().expect("addr").port();
+        host.user = Some("nobody".into());
+        let mut inv = setu_hosts::Inventory::default();
+        inv.upsert(host, None).expect("add");
+        let store = setu_hosts::HostStore::in_dir(dir);
+        store.save(&inv).expect("save");
+        (server, Hosts::with_store(store), tunnels(dir))
+    }
+
+    #[test]
+    fn stop_ends_a_tunnel_that_is_still_connecting() {
+        use std::io::Read;
+        let dir = tempfile::tempdir().expect("tempdir");
+        let (server, hosts, state) = to_a_silent_server(dir.path());
+        let vault = vault(dir.path());
+        let id = save(&state, &hosts, input("Postgres", 5433)).expect("save");
+        let start = || {
+            state
+                .start(&id, &hosts, &vault, &Extensions::default())
+                .expect("start")
+        };
+        start();
+        let (mut first, _) = server.accept().expect("accept");
+        state.stop(&id);
+        // Its connection is closed at once, not when the login times out.
+        first
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .expect("timeout");
+        let mut said = Vec::new();
+        first.read_to_end(&mut said).expect("still connected");
+        // And it can be started again.
+        start();
+        server.accept().expect("accept again");
+        assert!(state.is_live(&id));
+        state.stop(&id);
+        assert!(!state.is_live(&id));
     }
 
     #[test]

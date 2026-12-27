@@ -10,6 +10,7 @@ mod extensions;
 mod files;
 mod hosts;
 mod keys;
+mod kube_forward;
 mod kubernetes;
 mod memory;
 mod monitor;
@@ -274,6 +275,9 @@ pub fn run_with(extensions: Extensions) {
             kubernetes::server_kube_pods,
             kubernetes::server_kube_events,
             kubernetes::server_kube_logs,
+            kubernetes::server_kube_change_command,
+            kubernetes::server_kube_change,
+            kubernetes::server_kube_forward_command,
             server::server_container_logs,
             server::server_container_command,
             server::server_container_action,

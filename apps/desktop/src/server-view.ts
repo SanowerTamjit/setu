@@ -34,6 +34,8 @@ export interface ServerActions {
   hosts: () => Host[];
   /** Opens the hosts view, for an empty inventory. */
   showHosts: () => void;
+  /** Opens the Tunnels view, where a Kubernetes port-forward lives. */
+  showTunnels: () => void;
   /** Opens a shell inside a container in a new terminal tab. */
   openContainerShell: (host: string, runtime: ContainerRuntime, container: string, shell: ContainerShell, sudo: boolean) => Promise<void>;
 }
@@ -150,7 +152,7 @@ export class ServerView {
     this.keys = new KeysPane(ctx);
     this.containers = new ContainersPane(ctx, actions.openContainerShell);
     this.images = new ImagesPane(ctx);
-    this.kubernetes = new KubernetesPane(ctx);
+    this.kubernetes = new KubernetesPane(ctx, actions.showTunnels);
     const tabs = el("div", { className: "srv-tabs", role: "tablist" });
     tabs.setAttribute("aria-label", "Server");
     for (const [t, label] of TABS()) {
