@@ -57,7 +57,7 @@ pub(crate) fn too_slow(host: &str) -> String {
     format!("{host} took too long to answer")
 }
 /// Longest a change may take: systemd waits for a service to start.
-const ACTION_TIMEOUT: Duration = Duration::from_secs(120);
+pub(crate) const ACTION_TIMEOUT: Duration = Duration::from_secs(120);
 
 #[derive(Default)]
 pub struct ServerSessions {
