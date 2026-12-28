@@ -11,6 +11,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Kubernetes, read-only** (beta). A new **Kubernetes** tab in the Server view shows the clusters a saved host can reach with `kubectl` or k3s: workloads and how many pods are ready, pods with their containers, logs (also from before the last restart) and events. Cluster credentials stay on that host, and Setu never reads Secrets, ConfigMaps or a container's environment. It is read-only unless you turn on the next item. See `docs/user/server-management.md`.
 - **Kubernetes changes and port-forward** (experimental, off by default: Settings → Features). Restart or scale a workload, delete a pod, and open a pod's port on this computer, all from the Kubernetes tab. Each shows the exact `kubectl` command and asks first; scaling is refused if the number of pods changed since you looked, and nothing is ever force-deleted. A port-forward is saved with your other tunnels: it starts, stops and reconnects from the Tunnels view, and only this computer can use it. An older Setu cannot read a tunnels file that holds one; it says so and leaves the file alone. See `docs/user/server-management.md` and `docs/user/tunnels.md`.
 
+### Security
+
+- Updated `zbus`, the library Setu talks to the Linux desktop with, to 5.19.1 and 6.9.0. Before, one message from another program on the same computer could cut Setu off from the keychain and notifications until it was restarted (RUSTSEC-2026-0724). Nothing leaked, and macOS and Windows are not affected.
+- Updated the SSH library (russh 0.67). Session keys are renewed during a long connection, and the server's own key is now compared with the one you trusted each time; a server that shows a different one is disconnected. Before, it was checked only when connecting. The same key exchanges are offered as before.
+- Updated `field-offset`, used by the Linux window toolkit, to 0.3.8: its author withdrew the older versions, and the new one fixes memory-safety mistakes in them.
+
 ## [0.2.2] - 2026-12-22
 
 Setu can now update itself, and the libraries it is built on have their security updates. Everything else works as before, and your hosts, settings and vault are kept as they are.

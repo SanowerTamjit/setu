@@ -6,7 +6,7 @@ use crate::tunnel::{self, RemoteForwards, RemoteTarget};
 use crate::SshError;
 use russh::client::{self, ChannelOpenHandle, Handle, Msg};
 use russh::keys::{Algorithm, EcdsaCurve, HashAlg, PrivateKeyWithHashAlg, PublicKeyOrCertificate};
-use russh::Preferred;
+use russh::{kex, Preferred};
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -301,37 +301,59 @@ impl SshClient {
     }
 }
 
+/// Strong key exchanges that russh stopped offering by default in 0.67 because
+/// they are slow, in the order it used to offer them.
+const LARGE_DH_GROUPS: &[kex::Name] = &[
+    kex::DH_G18_SHA512,
+    kex::DH_G17_SHA512,
+    kex::DH_G16_SHA512,
+    kex::DH_G15_SHA512,
+];
+
+/// russh's own list, with [`LARGE_DH_GROUPS`] back ahead of group 14, so a
+/// server that allows nothing else can still be reached.
+fn key_exchanges() -> Vec<kex::Name> {
+    let mut names = Preferred::DEFAULT.kex.to_vec();
+    names.retain(|name| !LARGE_DH_GROUPS.contains(name));
+    let at = names
+        .iter()
+        .position(|name| *name == kex::DH_G14_SHA256)
+        .unwrap_or(names.len());
+    names.splice(at..at, LARGE_DH_GROUPS.iter().copied());
+    names
+}
+
 fn config() -> Arc<client::Config> {
-    Arc::new(client::Config {
-        // Keep idle sessions alive through NAT and firewalls.
-        keepalive_interval: Some(Duration::from_secs(30)),
-        keepalive_max: 3,
-        preferred: Preferred {
-            // Let servers that hold a host certificate present it;
-            // `check_server_key` then needs a matching `@cert-authority` line
-            // (or the certificate's own key in known_hosts) to accept it.
-            host_key_certificates: Cow::Borrowed(&[
-                Algorithm::Ed25519,
-                Algorithm::Ecdsa {
-                    curve: EcdsaCurve::NistP256,
-                },
-                Algorithm::Ecdsa {
-                    curve: EcdsaCurve::NistP384,
-                },
-                Algorithm::Ecdsa {
-                    curve: EcdsaCurve::NistP521,
-                },
-                Algorithm::Rsa {
-                    hash: Some(HashAlg::Sha512),
-                },
-                Algorithm::Rsa {
-                    hash: Some(HashAlg::Sha256),
-                },
-            ]),
-            ..Preferred::DEFAULT
-        },
-        ..Default::default()
-    })
+    let mut config = client::Config::default();
+    // Keep idle sessions alive through NAT and firewalls.
+    config.keepalive_interval = Some(Duration::from_secs(30));
+    config.keepalive_max = 3;
+    config.preferred = Preferred {
+        // Let servers that hold a host certificate present it;
+        // `check_server_key` then needs a matching `@cert-authority` line
+        // (or the certificate's own key in known_hosts) to accept it.
+        host_key_certificates: Cow::Borrowed(&[
+            Algorithm::Ed25519,
+            Algorithm::Ecdsa {
+                curve: EcdsaCurve::NistP256,
+            },
+            Algorithm::Ecdsa {
+                curve: EcdsaCurve::NistP384,
+            },
+            Algorithm::Ecdsa {
+                curve: EcdsaCurve::NistP521,
+            },
+            Algorithm::Rsa {
+                hash: Some(HashAlg::Sha512),
+            },
+            Algorithm::Rsa {
+                hash: Some(HashAlg::Sha256),
+            },
+        ]),
+        kex: Cow::Owned(key_exchanges()),
+        ..Preferred::DEFAULT
+    };
+    Arc::new(config)
 }
 
 /// Connects (through any jump hosts), verifies the host key and authenticates.
@@ -860,6 +882,23 @@ mod tests {
             }
         }
         out
+    }
+
+    /// Hardened servers may allow nothing but these.
+    #[test]
+    fn large_dh_groups_are_offered_after_the_elliptic_curves() {
+        let offered = config().preferred.kex.to_vec();
+        let at = |name| offered.iter().position(|n| *n == name);
+        let curve = at(kex::CURVE25519).expect("curve25519 is offered");
+        for group in LARGE_DH_GROUPS {
+            assert!(at(*group).expect("group is offered") > curve, "{group:?}");
+        }
+        for name in Preferred::DEFAULT.kex.iter() {
+            assert!(offered.contains(name), "{name:?} is still offered");
+        }
+        for weak in [kex::DH_G1_SHA1, kex::DH_G14_SHA1, kex::NONE] {
+            assert!(!offered.contains(&weak), "{weak:?} is not offered");
+        }
     }
 
     #[test]

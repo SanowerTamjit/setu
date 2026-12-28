@@ -9,7 +9,15 @@ yanked = "deny"
 # revisit; `cargo deny` warns when an ignored advisory no longer applies.
 # (RUSTSEC-2023-0071, the `rsa` Marvin attack, was removed on 2026-11-22:
 # it no longer matches any crate in Cargo.lock.)
-ignore = []
+ignore = [
+  # zbus: one message from another local program could cut Setu off from the
+  # keychain and notifications (Linux only, no data leaks). Cargo.lock has
+  # 5.19.1 and 6.9.0, which both fix it, but the advisory lists only 6.9.0 and
+  # later as patched. `[bans]` refuses the vulnerable versions meanwhile.
+  # Accepted by the maintainer on 2026-12-28; remove it when the advisory
+  # lists 5.19.1, and revisit by 2027-01-31.
+  { id = "RUSTSEC-2026-0724", reason = "fixed in zbus 5.19.1, which the advisory does not list yet; revisit by 2027-01-31" },
+]
 
 [licenses]
 version = 2
@@ -34,6 +42,11 @@ exceptions = [
 ]
 
 [bans]
+# The versions RUSTSEC-2026-0724 is about, while it is ignored above.
+deny = [
+  { crate = "zbus:<5.19.1", reason = "RUSTSEC-2026-0724" },
+  { crate = "zbus:>=6.0, <6.9.0", reason = "RUSTSEC-2026-0724" },
+]
 multiple-versions = "warn"
 wildcards = "deny"
 allow-wildcard-paths = true
