@@ -128,6 +128,11 @@ fn start_sshd_with(host_cert: bool) -> Option<Sshd> {
 
 /// Like [`start_sshd_with`], with the host certificate's principals chosen.
 fn start_sshd_principals(host_cert: Option<&str>) -> Option<Sshd> {
+    start_sshd_config(host_cert, "")
+}
+
+/// Like [`start_sshd_principals`], with more `sshd_config` lines.
+fn start_sshd_config(host_cert: Option<&str>, extra: &str) -> Option<Sshd> {
     if cfg!(windows) {
         return skip("sshd tests do not run on Windows");
     }
@@ -175,7 +180,7 @@ fn start_sshd_principals(host_cert: Option<&str>) -> Option<Sshd> {
         "Port {port}\nListenAddress 127.0.0.1\nHostKey {host}\nAuthorizedKeysFile {auth}\n\
          PidFile {pid}\n{host_cert_line}StrictModes no\nUsePAM no\nPasswordAuthentication no\n\
          KbdInteractiveAuthentication no\nPubkeyAuthentication yes\nPermitRootLogin yes\n\
-         TrustedUserCAKeys {ca}\nAllowTcpForwarding yes\nSubsystem sftp internal-sftp\nLogLevel ERROR\n",
+         TrustedUserCAKeys {ca}\nAllowTcpForwarding yes\nSubsystem sftp internal-sftp\nLogLevel ERROR\n{extra}",
         ca = d.join("ca_key.pub").display(),
         host = d.join("host_key").display(),
         auth = d.join("authorized_keys").display(),
@@ -323,6 +328,41 @@ async fn run_command_keeps_stderr_exit_code_and_only_the_tail() {
         .expect("run");
     assert_eq!(out.len(), 64);
     assert!(String::from_utf8_lossy(&out).ends_with("the-end\n"));
+    client.disconnect().await.expect("disconnect");
+}
+
+/// A hardened server may allow only a large Diffie-Hellman group.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_with_only_a_large_dh_group_works() {
+    let Some(sshd) = start_sshd_config(None, "KexAlgorithms diffie-hellman-group16-sha512\n")
+    else {
+        return;
+    };
+    sshd.trust().await;
+    let client = connect(&sshd.opts()).await.expect("connect");
+    let (out, _) = client.exec("echo hello").await.expect("exec");
+    assert_eq!(out, b"hello\n");
+    client.disconnect().await.expect("disconnect");
+}
+
+/// The server's key is checked again each time the session keys are renewed;
+/// the same key must not end the session.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_long_transfer_survives_new_session_keys() {
+    let Some(sshd) = start_sshd_config(None, "RekeyLimit 1M\n") else {
+        return;
+    };
+    sshd.trust().await;
+    let client = connect(&sshd.opts()).await.expect("connect");
+    let (out, code) = client
+        .run_command(
+            "head -c 8388608 /dev/zero | tr '\\0' x; echo; echo the-end",
+            64,
+        )
+        .await
+        .expect("run");
+    assert!(String::from_utf8_lossy(&out).ends_with("x\nthe-end\n"));
+    assert_eq!(code, Some(0));
     client.disconnect().await.expect("disconnect");
 }
 

@@ -943,7 +943,8 @@ mod tests {
         first.read_to_end(&mut said).expect("still connected");
         // And it can be started again.
         start();
-        server.accept().expect("accept again");
+        // Kept open: hanging up would rightly end the tunnel.
+        let _second = server.accept().expect("accept again");
         assert!(state.is_live(&id));
         state.stop(&id);
         assert!(!state.is_live(&id));

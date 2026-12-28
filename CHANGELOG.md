@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Security
 
 - Updated `zbus`, the library Setu talks to the Linux desktop with, to 5.19.1 and 6.9.0. Before, one message from another program on the same computer could cut Setu off from the keychain and notifications until it was restarted (RUSTSEC-2026-0724). Nothing leaked, and macOS and Windows are not affected.
+- Updated the SSH library (russh 0.67). Session keys are renewed during a long connection, and the server's own key is now compared with the one you trusted each time; a server that shows a different one is disconnected. Before, it was checked only when connecting. The same key exchanges are offered as before.
 - Updated `field-offset`, used by the Linux window toolkit, to 0.3.8: its author withdrew the older versions, and the new one fixes memory-safety mistakes in them.
 
 ## [0.2.2] - 2026-12-22
